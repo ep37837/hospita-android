@@ -1,0 +1,84 @@
+package com.rongchengyishu.his.data.demo
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+/** 演示用的处方流转记录：医生开方 → 药房配药 → 患者用药计划。 */
+data class RxRecord(
+    val id: String,
+    val patientName: String,
+    val gender: String,
+    val age: Int,
+    val symptom: String,
+    val doctorName: String,
+    val drugs: List<String>,
+    val status: String, // 待配药 / 已配药
+    val createdAt: String,
+    val dispensedAt: String? = null,
+)
+
+/**
+ * 单进程内的处方流转演示仓库。
+ * 医生端开方后写入，药房端据此配药；配药完成才会生成患者的用药计划（演示数据）。
+ */
+object DemoRxStore {
+    private val _records = mutableStateListOf(
+        RxRecord(
+            id = "RX-1001",
+            patientName = "刘敏",
+            gender = "女",
+            age = 34,
+            symptom = "持续发热 3 天，伴咳嗽",
+            doctorName = "张三",
+            drugs = listOf("布洛芬缓释胶囊 0.3g × 12 粒", "阿莫西林胶囊 0.5g × 18 粒"),
+            status = "待配药",
+            createdAt = "2026-12-06 08:42",
+        ),
+        RxRecord(
+            id = "RX-1002",
+            patientName = "陈雨",
+            gender = "女",
+            age = 7,
+            symptom = "手臂红疹、瘙痒",
+            doctorName = "张三",
+            drugs = listOf("氯雷他定片 10mg × 6 片"),
+            status = "已配药",
+            createdAt = "2026-12-06 08:15",
+            dispensedAt = "2026-12-06 08:38",
+        ),
+    )
+
+    val records: SnapshotStateList<RxRecord> get() = _records
+
+    fun prescribe(patientName: String, gender: String, age: Int, symptom: String, doctorName: String, drugs: List<String>) {
+        val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+        _records.add(
+            0,
+            RxRecord(
+                id = "RX-" + (1003 + _records.size),
+                patientName = patientName,
+                gender = gender,
+                age = age,
+                symptom = symptom,
+                doctorName = doctorName,
+                drugs = drugs,
+                status = "待配药",
+                createdAt = now,
+            ),
+        )
+    }
+
+    fun dispense(id: String) {
+        val index = _records.indexOfFirst { it.id == id }
+        if (index >= 0 && _records[index].status == "待配药") {
+            val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+            _records[index] = _records[index].copy(status = "已配药", dispensedAt = now)
+        }
+    }
+
+    fun hasDispensedPrescription(patientName: String): Boolean =
+        _records.any { it.patientName == patientName && it.status == "已配药" }
+}

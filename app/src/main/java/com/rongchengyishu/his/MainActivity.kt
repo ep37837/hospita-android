@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.HisTopBar
 import com.rongchengyishu.his.ui.components.LoadingBox
+import com.rongchengyishu.his.ui.screens.AdminScreen
 import com.rongchengyishu.his.ui.screens.ApiDocScreen
 import com.rongchengyishu.his.ui.screens.AppointmentsScreen
 import com.rongchengyishu.his.ui.screens.ConsultScreen
@@ -49,6 +52,7 @@ import com.rongchengyishu.his.ui.screens.DoctorScreen
 import com.rongchengyishu.his.ui.screens.HomeScreen
 import com.rongchengyishu.his.ui.screens.LoginScreen
 import com.rongchengyishu.his.ui.screens.MedicationScreen
+import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
@@ -76,12 +80,35 @@ class MainActivity : ComponentActivity() {
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
-    Tab("home", "首页", Icons.Filled.Home),
-    Tab("appointments", "预约", Icons.Filled.DateRange),
-    Tab("medication", "用药", Icons.Filled.Medication),
-    Tab("profile", "我的", Icons.Filled.Person),
-)
+private fun roleHome(ui: AppUiState): String = when (ui.session?.user?.roleCode?.uppercase()) {
+    "DOCTOR" -> "doctor"
+    "PHARMACIST" -> "pharmacy"
+    "ADMIN" -> "admin"
+    else -> "home"
+}
+
+/** 每个角色只看到自己的功能：看病相关入口仅出现在患者端。 */
+private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCode?.uppercase()) {
+    "DOCTOR" -> listOf(
+        Tab("doctor", "接诊", Icons.Filled.Medication),
+        Tab("profile", "我的", Icons.Filled.Person),
+    )
+    "PHARMACIST" -> listOf(
+        Tab("pharmacy", "配药", Icons.Filled.LocalPharmacy),
+        Tab("profile", "我的", Icons.Filled.Person),
+    )
+    "ADMIN" -> listOf(
+        Tab("admin", "管理", Icons.Filled.Assessment),
+        Tab("profile", "我的", Icons.Filled.Person),
+    )
+    else -> buildList {
+        add(Tab("home", "首页", Icons.Filled.Home))
+        add(Tab("appointments", "预约", Icons.Filled.DateRange))
+        // 只有药房已配药（存在用药计划）后才显示用药入口
+        if (ui.plans.isNotEmpty()) add(Tab("medication", "用药", Icons.Filled.Medication))
+        add(Tab("profile", "我的", Icons.Filled.Person))
+    }
+}
 
 @Composable
 fun HisApp(vm: AppViewModel) {
@@ -90,6 +117,7 @@ fun HisApp(vm: AppViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val backstack by nav.currentBackStackEntryAsState()
     val route = backstack?.destination?.route
+    val tabs = tabsFor(ui)
 
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -98,14 +126,25 @@ fun HisApp(vm: AppViewModel) {
         }
     }
 
-    LaunchedEffect(ui.loading) {
-        if (!ui.loading) {
-            val target = if (ui.session == null) "login" else "home"
-            if (nav.currentDestination?.route == null) {
-                nav.navigate(target) { popUpTo(0) { inclusive = true } }
+    // 登录成功后进入对应角色首页
+    LaunchedEffect(ui.session?.user?.id) {
+        if (ui.session != null && route == "login") {
+            nav.navigate(roleHome(ui)) {
+                popUpTo("login") { inclusive = true }
+                launchSingleTop = true
             }
         }
     }
+
+    LaunchedEffect(ui.loading) {
+        if (!ui.loading && nav.currentDestination == null) {
+            nav.navigate(if (ui.session == null) "login" else roleHome(ui)) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
+
+    val rootRoute = roleHome(ui)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -128,10 +167,8 @@ fun HisApp(vm: AppViewModel) {
                                 selected = route == tab.route,
                                 onClick = {
                                     if (route != tab.route) {
-                                        // 不保存/恢复二级页面状态：否则从「挂号预约」深栈点「首页」时，
-                                        // restoreState 会把刚被弹出的预约页恢复回来，表现为“点了没反应”。
                                         nav.navigate(tab.route) {
-                                            popUpTo("home") { inclusive = false }
+                                            popUpTo(rootRoute) { inclusive = false }
                                             launchSingleTop = true
                                         }
                                     }
@@ -163,7 +200,7 @@ fun HisApp(vm: AppViewModel) {
         }
         NavHost(
             navController = nav,
-            startDestination = if (ui.session == null) "login" else "home",
+            startDestination = if (ui.session == null) "login" else rootRoute,
             modifier = Modifier.padding(padding),
         ) {
             composable("login") { LoginScreen(ui, vm) }
@@ -206,11 +243,10 @@ fun HisApp(vm: AppViewModel) {
             composable("consult") {
                 Frame("在线咨询", onBack = { nav.popBackStack() }) { ConsultScreen(ui, vm) }
             }
-            composable("doctor") {
-                Frame("医生工作台", onBack = { nav.popBackStack() }) {
-                    DoctorScreen(ui) { nav.navigate(it) }
-                }
-            }
+            // 角色工作台是各自的一级页面，没有返回箭头
+            composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }
+            composable("pharmacy") { PharmacyScreen(ui) }
+            composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
             composable("stats") {
                 Frame("运营看板", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
             }
