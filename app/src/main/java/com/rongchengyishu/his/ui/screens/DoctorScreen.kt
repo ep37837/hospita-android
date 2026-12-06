@@ -1,6 +1,8 @@
 package com.rongchengyishu.his.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +12,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +46,7 @@ import com.rongchengyishu.his.ui.components.HisGhostButton
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
@@ -259,6 +268,14 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
         }
 
         prescribing?.let { patient ->
+            val drugs = remember(patient.name) {
+                mutableStateListOf(
+                    "布洛芬缓释胶囊 0.3g × 12 粒",
+                    "阿莫西林胶囊 0.5g × 18 粒",
+                )
+            }
+            var newDrug by remember(patient.name) { mutableStateOf("") }
+            var diagnosis by remember(patient.name) { mutableStateOf("门诊接诊 · 已开方") }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -267,36 +284,104 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 HisCard(containerColor = Paper) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 560.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                         Eyebrow("PRESCRIPTION")
                         Text("为 ${patient.name} 开方", style = MaterialTheme.typography.titleLarge, color = Ink)
-                        Spacer(Modifier.height(8.dp))
-                        Text(patient.symptom, style = MaterialTheme.typography.bodySmall, color = Muted)
-                        Spacer(Modifier.height(16.dp))
-                        Text("常用处方（演示）", style = MaterialTheme.typography.labelMedium, color = Muted)
-                        Spacer(Modifier.height(8.dp))
-                        listOf("布洛芬缓释胶囊 0.3g × 12 粒", "阿莫西林胶囊 0.5g × 18 粒").forEach {
-                            Text("· $it", style = MaterialTheme.typography.bodySmall, color = Ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text("${patient.gender} · ${patient.age} 岁 · ${patient.symptom}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        Spacer(Modifier.height(14.dp))
+                        Text("处方内容（可自定义）", style = MaterialTheme.typography.labelMedium, color = Muted)
+                        Spacer(Modifier.height(6.dp))
+                        if (drugs.isEmpty()) {
+                            Text("还没有药品，请在下方添加。", style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
+                        drugs.forEachIndexed { index, drug ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("· $drug", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Ink)
+                                Text(
+                                    "删除",
+                                    modifier = Modifier.clickable { drugs.removeAt(index) },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Muted,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = newDrug,
+                                onValueChange = { newDrug = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = { Text("如：头孢克肟 0.1g × 6 粒", style = MaterialTheme.typography.bodySmall) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            HisGhostButton(text = "添加", onClick = {
+                                if (newDrug.isNotBlank()) {
+                                    drugs.add(newDrug.trim())
+                                    newDrug = ""
+                                }
+                            })
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "阿莫西林" to "阿莫西林胶囊 0.5g × 18 粒",
+                                "布洛芬" to "布洛芬缓释胶囊 0.3g × 12 粒",
+                                "氯雷他定" to "氯雷他定片 10mg × 6 片",
+                                "蒙脱石散" to "蒙脱石散 3g × 10 袋",
+                                "奥美拉唑" to "奥美拉唑肠溶胶囊 20mg × 14 粒",
+                            ).forEach { (label, full) ->
+                                Box(
+                                    modifier = Modifier
+                                        .clickable { if (full !in drugs) drugs.add(full) }
+                                        .background(CreamDeep, RoundedCornerShape(50))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text("+ $label", style = MaterialTheme.typography.labelSmall, color = Ink)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = diagnosis,
+                            onValueChange = { diagnosis = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("诊断 / 医嘱") },
+                            textStyle = MaterialTheme.typography.bodySmall,
+                        )
                         Spacer(Modifier.height(16.dp))
                         HisPrimaryButton(text = "确认开方，送药房配药", onClick = {
-                            DemoRxStore.prescribe(
-                                patientName = patient.name,
-                                gender = patient.gender,
-                                age = patient.age,
-                                symptom = patient.symptom,
-                                doctorName = doctorName,
-                                drugs = listOf("布洛芬缓释胶囊 0.3g × 12 粒", "阿莫西林胶囊 0.5g × 18 粒"),
-                            )
-                            DemoRxStore.completeVisit(
-                                patientName = patient.name,
-                                gender = patient.gender,
-                                age = patient.age,
-                                symptom = patient.symptom,
-                                doctorName = doctorName,
-                                diagnosis = "门诊接诊 · 已开方",
-                            )
-                            prescribing = null
+                            if (drugs.isNotEmpty()) {
+                                DemoRxStore.prescribe(
+                                    patientName = patient.name,
+                                    gender = patient.gender,
+                                    age = patient.age,
+                                    symptom = patient.symptom,
+                                    doctorName = doctorName,
+                                    drugs = drugs.toList(),
+                                )
+                                DemoRxStore.completeVisit(
+                                    patientName = patient.name,
+                                    gender = patient.gender,
+                                    age = patient.age,
+                                    symptom = patient.symptom,
+                                    doctorName = doctorName,
+                                    diagnosis = diagnosis.ifBlank { "门诊接诊 · 已开方" },
+                                )
+                                prescribing = null
+                            }
                         })
                         Spacer(Modifier.height(8.dp))
                         HisGhostButton(text = "取消", onClick = { prescribing = null })
