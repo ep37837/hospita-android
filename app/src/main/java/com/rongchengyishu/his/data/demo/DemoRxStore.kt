@@ -1,9 +1,10 @@
-package com.rongchengyishu.his.data.demo
+﻿package com.rongchengyishu.his.data.demo
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** 演示用的处方流转记录：医生开方 → 药房配药 → 患者用药计划。 */
@@ -20,11 +21,31 @@ data class RxRecord(
     val dispensedAt: String? = null,
 )
 
+/** 今日已完成出诊的记录。 */
+data class TodayVisit(
+    val patientName: String,
+    val gender: String,
+    val age: Int,
+    val symptom: String,
+    val doctorName: String,
+    val finishedAt: String,
+    val diagnosis: String,
+)
+
 /**
  * 单进程内的处方流转演示仓库。
  * 医生端开方后写入，药房端据此配药；配药完成才会生成患者的用药计划（演示数据）。
  */
 object DemoRxStore {
+    private val _completedVisits = mutableStateListOf(
+        TodayVisit("李建国", "男", 61, "头晕、血压偏高", "张三", "11:20", "高血压随访"),
+        TodayVisit("孙丽", "女", 45, "反复胃痛、反酸", "张三", "10:48", "慢性胃炎"),
+        TodayVisit("周涛", "男", 33, "咽痛、低热两天", "张三", "10:12", "急性咽炎"),
+        TodayVisit("吴芳", "女", 27, "咳嗽、鼻塞一周", "张三", "09:40", "上呼吸道感染"),
+        TodayVisit("郑浩", "男", 54, "血糖控制不佳复诊", "张三", "09:05", "2 型糖尿病随访"),
+        TodayVisit("冯雪", "女", 38, "失眠、心慌两周", "张三", "08:26", "睡眠障碍"),
+    )
+
     private val _records = mutableStateListOf(
         RxRecord(
             id = "RX-0998",
@@ -68,9 +89,18 @@ object DemoRxStore {
     )
 
     val records: SnapshotStateList<RxRecord> get() = _records
+    val completedVisits: SnapshotStateList<TodayVisit> get() = _completedVisits
+
+    fun completeVisit(patientName: String, gender: String, age: Int, symptom: String, doctorName: String, diagnosis: String = "门诊接诊") {
+        val now = LocalTime.now(ZoneId.of("Asia/Shanghai")).format(DateTimeFormatter.ofPattern("HH:mm"))
+        _completedVisits.add(
+            0,
+            TodayVisit(patientName, gender, age, symptom, doctorName, now, diagnosis),
+        )
+    }
 
     fun prescribe(patientName: String, gender: String, age: Int, symptom: String, doctorName: String, drugs: List<String>) {
-        val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+        val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now(ZoneId.of("Asia/Shanghai")).format(DateTimeFormatter.ofPattern("HH:mm"))
         _records.add(
             0,
             RxRecord(
@@ -90,7 +120,7 @@ object DemoRxStore {
     fun dispense(id: String) {
         val index = _records.indexOfFirst { it.id == id }
         if (index >= 0 && _records[index].status == "待配药") {
-            val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+            val now = LocalDate.now().toString().takeLast(5) + " " + LocalTime.now(ZoneId.of("Asia/Shanghai")).format(DateTimeFormatter.ofPattern("HH:mm"))
             _records[index] = _records[index].copy(status = "已配药", dispensedAt = now)
         }
     }

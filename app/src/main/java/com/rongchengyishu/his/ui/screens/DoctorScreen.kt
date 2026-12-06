@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +70,11 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
     val doctorName = sessionUser?.realName?.takeIf { it.isNotBlank() } ?: doctor?.name ?: "医生"
     val doctorTitle = doctor?.title ?: "医生"
     var prescribing by remember { mutableStateOf<WaitingPatient?>(null) }
+    var tab by remember { mutableStateOf(0) }
+    val completed = DemoRxStore.completedVisits
+    val pending = waitingPatients.filter { patient ->
+        completed.none { it.patientName == patient.name }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
         LazyColumn(
@@ -84,7 +90,7 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         color = Pine,
                     )
                     Text(
-                        "${doctorName} · ${doctorTitle} · 今日已接诊 11 人",
+                        "${doctorName} · ${doctorTitle} · 今日已完成 ${completed.size} 人",
                         style = MaterialTheme.typography.bodySmall,
                         color = Muted,
                     )
@@ -106,7 +112,7 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(doctorName, style = MaterialTheme.typography.titleMedium, color = Ink)
                             Text(
-                                "候诊 ${waitingPatients.count { it.status != "诊中" }} 人 · 优先 1 人",
+                                "候诊 ${pending.size} 人 · 已完成 ${completed.size} 人 · 优先 1 人",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Muted,
                             )
@@ -116,62 +122,139 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                 }
             }
             item {
-                Text("候诊队列", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        label = { Text("候诊队列 ${pending.size}") },
+                    )
+                    FilterChip(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        label = { Text("今日已完成 ${completed.size}") },
+                    )
+                }
             }
-            items(waitingPatients) { patient ->
-                val rx = DemoRxStore.records.firstOrNull { it.patientName == patient.name }
-                HisCard {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Pine.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(patient.name.take(1), fontWeight = FontWeight.Bold, color = Pine)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(patient.name, style = MaterialTheme.typography.titleMedium, color = Ink)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        "${patient.gender} · ${patient.age} 岁",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Muted,
-                                    )
-                                }
-                                Text(patient.symptom, style = MaterialTheme.typography.bodySmall, color = Muted)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Pill(text = patient.status, positive = patient.status == "已签到")
-                                if (patient.risk == "优先") {
-                                    Spacer(Modifier.height(4.dp))
-                                    Pill(text = "优先", containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.tertiary)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        if (rx != null) {
+            if (tab == 0) {
+                item {
+                    Text("候诊队列", style = MaterialTheme.typography.titleMedium, color = Ink)
+                }
+                items(pending) { patient ->
+                    val rx = DemoRxStore.records.firstOrNull { it.patientName == patient.name }
+                    HisCard {
+                        Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Pill(text = butlerStatus(rx.status), containerColor = Pine.copy(alpha = 0.08f), contentColor = Pine)
-                                Spacer(Modifier.width(8.dp))
-                                Text("处方 ${rx.drugs.size} 项 · ${rx.status}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Pine.copy(alpha = 0.1f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(patient.name.take(1), fontWeight = FontWeight.Bold, color = Pine)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(patient.name, style = MaterialTheme.typography.titleMedium, color = Ink)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "${patient.gender} · ${patient.age} 岁",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Muted,
+                                        )
+                                    }
+                                    Text(patient.symptom, style = MaterialTheme.typography.bodySmall, color = Muted)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Pill(text = patient.status, positive = patient.status == "已签到")
+                                    if (patient.risk == "优先") {
+                                        Spacer(Modifier.height(4.dp))
+                                        Pill(text = "优先", containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.tertiary)
+                                    }
+                                }
                             }
-                        } else {
-                            HisPrimaryButton(text = "接诊并开方", onClick = { prescribing = patient })
+                            Spacer(Modifier.height(12.dp))
+                            if (rx != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Pill(text = butlerStatus(rx.status), containerColor = Pine.copy(alpha = 0.08f), contentColor = Pine)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("处方 ${rx.drugs.size} 项 · ${rx.status}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                }
+                            } else {
+                                HisPrimaryButton(text = "接诊并开方", onClick = { prescribing = patient })
+                            }
                         }
                     }
                 }
-            }
-            item {
-                Text(
-                    "开方后处方进入药房「待配药」，药房配药完成患者端才会出现用药计划。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
-                )
+                item {
+                    Text(
+                        "开方后患者进入「今日已完成」，处方同时进入药房「待配药」；药房配药完成患者端才会出现用药计划。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
+                    )
+                }
+            } else {
+                item {
+                    Text("今日已完成出诊", style = MaterialTheme.typography.titleMedium, color = Ink)
+                }
+                if (completed.isEmpty()) {
+                    item {
+                        HisCard {
+                            Text("今天还没有完成的接诊。", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                    }
+                } else {
+                    items(completed) { visit ->
+                        val rx = DemoRxStore.records.firstOrNull { it.patientName == visit.patientName }
+                        HisCard {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(Pine.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(visit.patientName.take(1), fontWeight = FontWeight.Bold, color = Pine)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(visit.patientName, style = MaterialTheme.typography.titleMedium, color = Ink)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "${visit.gender} · ${visit.age} 岁",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Muted,
+                                            )
+                                        }
+                                        Text(visit.symptom, style = MaterialTheme.typography.bodySmall, color = Muted)
+                                    }
+                                    Text("完成于 ${visit.finishedAt}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Pill(text = "已完成", containerColor = Pine.copy(alpha = 0.08f), contentColor = Pine)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(visit.diagnosis, style = MaterialTheme.typography.labelSmall, color = Ink)
+                                    if (rx != null) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("· ${butlerStatus(rx.status)}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        "统计口径：仅显示今天已完成接诊的患者，按完成时间倒序；开方后自动归入此列表。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
+                    )
+                }
             }
         }
 
@@ -204,6 +287,14 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                                 symptom = patient.symptom,
                                 doctorName = doctorName,
                                 drugs = listOf("布洛芬缓释胶囊 0.3g × 12 粒", "阿莫西林胶囊 0.5g × 18 粒"),
+                            )
+                            DemoRxStore.completeVisit(
+                                patientName = patient.name,
+                                gender = patient.gender,
+                                age = patient.age,
+                                symptom = patient.symptom,
+                                doctorName = doctorName,
+                                diagnosis = "门诊接诊 · 已开方",
                             )
                             prescribing = null
                         })
