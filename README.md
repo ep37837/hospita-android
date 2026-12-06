@@ -76,6 +76,8 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - 关闭演示模式后请用真实账号：`A001 / K001 / Y001`（员工），患者用手机号 `13800000012`，口令均为 `123456`；`H001` 仅演示模式可用。
 - 连续输错密码后服务端会要求图形验证码（`GET /api/v1/auth/captcha`，PNG）：App 登录页会自动展示验证码图片与输入框，可「换一张」后重新提交。
 - 78 个后端端点的完整清单：`docs/BACKEND_API.md`，App 内「接口清单」页可离线查阅。
+- 短信验证码默认是本机演示回显（`SMS_MOCK=true`，仅回环地址会带回 `devCode` 并自动填入）。要真实发短信，改后端环境变量后重启即可，无需改代码：
+  `SMS_MOCK=false`、`ALIYUN_SMS_ACCESS_KEY_ID`、`ALIYUN_SMS_ACCESS_KEY_SECRET`、`ALIYUN_SMS_SIGN_NAME`、`ALIYUN_SMS_TEMPLATE_CODE`（模板内容需含 `${code}`，如「您的验证码为${code}，5分钟内有效」），区域默认 `cn-hangzhou`，可选 `ALIYUN_SMS_REGION_ID`。四项未配齐时接口会明确返回「短信通道未配置」。
 - 本项目已在 Windows + MySQL 8.4 + Spring Boot 3.3 的本地环境实测：关掉演示模式后用 `A001/123456` 登录，首页显示「系统管理员 · 在线」；未接后端时打开演示模式同样可完整演示。
 
 ## 6. 架构与关键实现
