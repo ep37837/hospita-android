@@ -384,6 +384,16 @@ class HisRepository(
         )
         current.add(0, appointment)
         store.saveAppointments(current)
+        // 挂号即写入就诊流转：医生端候诊队列、管理员统计都读这份共享数据。
+        currentSession()?.user?.let { user ->
+            DemoRxStore.book(
+                userId = user.id,
+                patientName = user.realName,
+                department = department.name,
+                doctorName = doctor.name,
+                symptom = "预约 ${department.name} · ${doctor.name}",
+            )
+        }
         return appointment
     }
 
@@ -392,6 +402,9 @@ class HisRepository(
             if (it.id == appointmentId) it.copy(status = "已取消") else it
         }
         store.saveAppointments(updated)
+        if (updated.none { it.status == "已预约" }) {
+            currentSession()?.user?.let { DemoRxStore.cancelBooking(it.id) }
+        }
     }
 
     suspend fun queue(): QueueTicket {
@@ -409,17 +422,25 @@ class HisRepository(
 
     /* ---------------- 用药 ---------------- */
 
-    /** 用药计划只来自「药房已配药」的处方：演示患者 12（刘小明）内置历史处方，其余患者按姓名匹配发药记录。 */
+    /**
+     * 用药计划只来自「药房已配药」的就诊记录：
+     * 药房未配药前没有任何计划，患者端只会看到「请前往药房取药」的提示。
+     */
     suspend fun medicationPlans(): List<MedicationPlan> {
         val user = currentSession()?.user ?: return emptyList()
-        if (user.id == 12) return DemoData.medicationPlans
-        return DemoRxStore.dispensedDrugsFor(user.realName).mapIndexed { index, drug ->
+        val case = DemoRxStore.recordForPatient(user.id)
+        val drugs = if (case?.status == "已配药") {
+            case.drugs.map { it.substringBefore(" ").trim() }
+        } else {
+            DemoRxStore.dispensedDrugsFor(user.realName)
+        }
+        return drugs.distinct().mapIndexed { index, drug ->
             MedicationPlan(
-                id = "RX-$index-${drug.hashCode()}",
+                id = "RX-${case?.id ?: user.id}-$index",
                 name = drug,
                 dosage = "按处方剂量",
                 timesPerDay = if (drug.contains("布洛芬")) 2 else 3,
-                remark = "药房已配药，请按医嘱服用",
+                remark = case?.diagnosis?.takeIf { it.isNotBlank() } ?: "药房已配药，请按医嘱服用",
             )
         }
     }

@@ -106,8 +106,8 @@ private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCod
     else -> buildList {
         add(Tab("home", "首页", Icons.Filled.Home))
         add(Tab("appointments", "预约", Icons.Filled.DateRange))
-        // 只有药房已配药（存在用药计划）后才显示用药入口
-        if (ui.plans.isNotEmpty()) add(Tab("medication", "用药", Icons.Filled.Medication))
+        // 用药页始终可见：未挂号/未接诊/未配药时由页面给出对应提示
+        add(Tab("medication", "用药", Icons.Filled.Medication))
         add(Tab("profile", "我的", Icons.Filled.Person))
     }
 }
@@ -233,7 +233,7 @@ fun HisApp(vm: AppViewModel) {
             composable("appointments") {
                 AppointmentsScreen(ui, vm) { nav.navigate(it) }
             }
-            composable("medication") { MedicationScreen(ui, vm) }
+            composable("medication") { MedicationScreen(ui, vm) { nav.navigate(it) } }
             composable("profile") {
                 ProfileScreen(ui, vm) { nav.navigate(it) }
             }

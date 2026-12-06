@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,14 +31,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rongchengyishu.his.data.demo.DemoRxStore
+import com.rongchengyishu.his.data.demo.RxRecord
+import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
+import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamOnPine
+import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.Mint
 import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
@@ -47,11 +53,30 @@ import com.rongchengyishu.his.ui.theme.PineDeep
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
+/**
+ * 患者端用药页：完全由「就诊流转」驱动。
+ * 未挂号 → 提示先挂号；已挂号未接诊 → 提示前往科室；医生已开方未配药 → 提示去药房取药；
+ * 只有药房「已配药」后才显示用药计划与打卡。
+ */
 @Composable
-fun MedicationScreen(ui: AppUiState, vm: AppViewModel) {
+fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
     val today = LocalDate.now().toString()
     val todayChecks = ui.checkIns.filter { it.date == today }
-    val totalSlots = ui.plans.sumOf { it.timesPerDay }.coerceAtLeast(1)
+    val myCase = ui.session?.user?.let { DemoRxStore.recordForPatient(it.id) }
+    val plans: List<MedicationPlan> = when {
+        myCase == null -> emptyList()
+        myCase.status == "已配药" -> myCase.drugs.distinct().mapIndexed { index, drug ->
+            MedicationPlan(
+                id = "RX-${myCase.id}-$index",
+                name = drug.substringBefore(" ").trim(),
+                dosage = "按处方剂量",
+                timesPerDay = if (drug.contains("布洛芬")) 2 else 3,
+                remark = myCase.diagnosis.ifBlank { "药房已配药，请按医嘱服用" },
+            )
+        }
+        else -> emptyList()
+    }
+    val totalSlots = plans.sumOf { it.timesPerDay }.coerceAtLeast(1)
     val doneCount = todayChecks.size
     val percent = (doneCount * 100f / totalSlots).coerceIn(0f, 100f)
 
@@ -59,7 +84,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .background(Cream),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+        contentPadding = PaddingValues(
             start = 18.dp, end = 18.dp, top = 26.dp, bottom = 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -73,131 +98,233 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel) {
                 color = PineDeep,
             )
             Text(
-                "今日已完成 $doneCount / $totalSlots 次，按医嘱坚持服药。",
+                when {
+                    myCase == null -> "还没有就诊记录，挂号就诊后这里会出现用药计划。"
+                    myCase.status == "已挂号" -> "已挂号，等待 ${myCase.department} 医生接诊。"
+                    myCase.status == "待配药" -> "处方已开好，请先去药房取药，配药后按医嘱服药。"
+                    else -> "今日已完成 $doneCount / $totalSlots 次，按医嘱坚持服药。"
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Muted,
             )
         }
 
-        item {
-            HisCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "${percent.roundToInt()}%",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = Pine,
-                        )
-                        Text(
-                            "今日依从率",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Muted,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = { percent / 100f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = Pine,
-                            trackColor = MintSoft,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            if (percent >= 100f) "太棒了，今日用药全部完成。" else "还有 ${totalSlots - doneCount} 次待服用，记得打卡。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(Brush.verticalGradient(listOf(Pine, PineDeep))),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("💊", style = MaterialTheme.typography.headlineSmall)
-                    }
-                }
-            }
-        }
-
-        items(ui.plans, key = { it.id }) { plan ->
-            val done = todayChecks.count { it.planId == plan.id }
-            HisCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBubble("💊", tint = MintSoft)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(plan.name, style = MaterialTheme.typography.titleMedium, color = PineDeep)
-                        Text(
-                            plan.dosage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                    }
-                    Pill(
-                        text = if (done >= plan.timesPerDay) "已完成" else "进行中",
-                        positive = done >= plan.timesPerDay,
+        when {
+            myCase == null -> {
+                item {
+                    StatusPrompt(
+                        title = "请先挂号",
+                        body = "挂号后由医生接诊、开方，药房配药完成后，这里才会显示你的用药计划。",
+                        actionText = "去挂号",
+                        onAction = { onNavigate("register") },
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(plan.timesPerDay) { index ->
-                        val checked = todayChecks.any { it.planId == plan.id && it.slot == index }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (checked) Pine else Paper)
-                                .clickable { vm.toggleCheckIn(plan.id, index) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+            }
+            myCase.status == "已挂号" -> {
+                item {
+                    StatusPrompt(
+                        title = "请先前往${myCase.department}接诊",
+                        body = "你的挂号已生效，医生 ${myCase.doctorName} 正在出诊。请先前往「${myCase.department}」完成接诊，医生开方后药房才能配药。",
+                        actionText = "查看候诊",
+                        onAction = { onNavigate("queue") },
+                    )
+                }
+            }
+            myCase.status == "待配药" -> {
+                item {
+                    StatusPrompt(
+                        title = "请前往药房取药",
+                        body = "医生 ${myCase.doctorName} 已为你开好处方，药房配药完成后，用药计划会自动出现在这里。",
+                        actionText = "查看我的预约",
+                        onAction = { onNavigate("appointments") },
+                    )
+                }
+                item {
+                    PrescriptionDetail(myCase, dispensed = false)
+                }
+            }
+            else -> {
+                item {
+                    HisCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${percent.roundToInt()}%",
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = Pine,
+                                )
+                                Text(
+                                    "今日依从率",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Muted,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                LinearProgressIndicator(
+                                    progress = { percent / 100f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                    color = Pine,
+                                    trackColor = MintSoft,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    if (percent >= 100f) "太棒了，今日用药全部完成。" else "还有 ${totalSlots - doneCount} 次待服用，记得打卡。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(16.dp)
+                                    .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(if (checked) Mint else MintSoft),
+                                    .background(Brush.verticalGradient(listOf(Pine, PineDeep))),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (checked) {
-                                    Icon(
-                                        Icons.Filled.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                        tint = PineDeep,
+                                Text("💊", style = MaterialTheme.typography.headlineSmall)
+                            }
+                        }
+                    }
+                }
+                item {
+                    PrescriptionDetail(myCase, dispensed = true)
+                }
+                items(plans, key = { it.id }) { plan ->
+                    val done = todayChecks.count { it.planId == plan.id }
+                    HisCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBubble("💊", tint = MintSoft)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(plan.name, style = MaterialTheme.typography.titleMedium, color = PineDeep)
+                                Text(
+                                    plan.dosage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            Pill(
+                                text = if (done >= plan.timesPerDay) "已完成" else "进行中",
+                                positive = done >= plan.timesPerDay,
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(plan.timesPerDay) { index ->
+                                val checked = todayChecks.any { it.planId == plan.id && it.slot == index }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (checked) Pine else Paper)
+                                        .clickable { vm.toggleCheckIn(plan.id, index) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(if (checked) Mint else MintSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (checked) {
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(11.dp),
+                                                tint = PineDeep,
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "第 ${index + 1} 次",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (checked) CreamOnPine else Muted,
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(6.dp))
+                        }
+                        if (plan.remark.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
                             Text(
-                                "第 ${index + 1} 次",
+                                "医嘱：${plan.remark}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (checked) CreamOnPine else Muted,
+                                color = Muted,
                             )
                         }
                     }
                 }
-                if (plan.remark.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
+                item {
+                    HisCard(containerColor = MintSoft) {
+                        Text("为什么会漏服？", style = MaterialTheme.typography.titleMedium, color = PineDeep)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "App 会在 8:00–21:00 每 6 小时检查一次计划；建议同时开启系统通知权限，避免提醒被拦截。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Pine,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPrompt(
+    title: String,
+    body: String,
+    actionText: String,
+    onAction: () -> Unit,
+) {
+    HisCard(containerColor = Paper) {
+        Column {
+            Eyebrow("MEDICATION")
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = PineDeep)
+            Spacer(Modifier.height(8.dp))
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = Muted)
+            Spacer(Modifier.height(16.dp))
+            HisPrimaryButton(text = actionText, onClick = onAction)
+        }
+    }
+}
+
+/** 处方详情：药房出药前只展示「药方内容」，出药后才带「已配药」状态。 */
+@Composable
+private fun PrescriptionDetail(case: RxRecord, dispensed: Boolean) {
+    HisCard(containerColor = Paper) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("我的处方", style = MaterialTheme.typography.titleMedium, color = Ink)
                     Text(
-                        "医嘱：${plan.remark}",
+                        "${case.department} · ${case.doctorName} 医生 · 开方 ${case.createdAt}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Muted,
                     )
                 }
+                Pill(
+                    text = if (dispensed) "已配药" else "待配药",
+                    positive = dispensed,
+                )
             }
-        }
-
-        item {
-            HisCard(containerColor = MintSoft) {
-                Text("为什么会漏服？", style = MaterialTheme.typography.titleMedium, color = PineDeep)
-                Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
+            case.drugs.forEach { drug ->
+                Text("· $drug", style = MaterialTheme.typography.bodySmall, color = Ink)
+                Spacer(Modifier.height(4.dp))
+            }
+            if (case.diagnosis.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text("诊断 / 医嘱：${case.diagnosis}", style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+            if (dispensed) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "App 会在 8:00–21:00 每 6 小时检查一次计划；建议同时开启系统通知权限，避免提醒被拦截。",
-                    style = MaterialTheme.typography.bodySmall,
+                    "药房配药完成：${case.dispensedAt ?: ""}",
+                    style = MaterialTheme.typography.labelSmall,
                     color = Pine,
                 )
             }
