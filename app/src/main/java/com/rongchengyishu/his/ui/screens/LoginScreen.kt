@@ -347,13 +347,6 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                "关闭演示模式后连接后端（默认 http://10.0.2.2:8080，可在「我的-连接设置」修改）。" +
-                    "连续输错后需输入图形验证码。",
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-                textAlign = TextAlign.Start,
-            )
             Spacer(Modifier.height(28.dp))
             Text(
                 "© 2026 蓉城医家 · 教学演示项目",

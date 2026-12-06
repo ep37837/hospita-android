@@ -99,12 +99,10 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             }
         }
 
-        item {
-            HisCard {
-                Column {
-                    MenuRow(Icons.Filled.Settings, "连接设置", "后端地址、演示模式") { onNavigate("settings") }
-                    if (user?.roleCode.equals("ADMIN", true)) {
-                        DividerLine()
+        if (user?.roleCode.equals("ADMIN", true)) {
+            item {
+                HisCard {
+                    Column {
                         MenuRow(Icons.Filled.Description, "后端接口清单", "78 个接口说明文档") { onNavigate("api-doc") }
                         DividerLine()
                         MenuRow(Icons.Filled.Refresh, "重置演示数据", "清空预约、打卡、消息") { vm.resetData() }
@@ -127,26 +125,6 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
         }
 
         item {
-            HisCard {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
-                        Text("关于", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "蓉城医枢 · Android 版 v${BuildConfig.VERSION_NAME}（课堂作业重构版）\n" +
-                            "技术栈：Kotlin + Jetpack Compose + Navigation + ViewModel + DataStore + Retrofit + WorkManager。\n" +
-                            "数据来源：Spring Boot 后端（在线）或内置演示数据（离线）。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        item {
             OutlinedButton(
                 onClick = { vm.logout() },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -157,14 +135,6 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 Spacer(Modifier.width(8.dp))
                 Text("退出登录")
             }
-        }
-
-        item {
-            Text(
-                "本应用为《软件体系结构》课程作业重构成果，界面与数据仅用于教学演示。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
