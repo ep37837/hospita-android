@@ -83,7 +83,7 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
         item { Text("管理功能", style = MaterialTheme.typography.titleMedium, color = Ink) }
         item {
             AdminAction("👥", "用户与角色", "查看在册用户、角色与权限分配") {
-                onNavigate("stats")
+                onNavigate("staff")
             }
         }
         item {

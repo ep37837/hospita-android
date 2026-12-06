@@ -12,11 +12,14 @@ import com.rongchengyishu.his.data.model.ConsultMessage
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
+import com.rongchengyishu.his.data.model.User
 import com.rongchengyishu.his.data.remote.ApiFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +51,8 @@ data class AppUiState(
     val captchaRequired: Boolean = false,
     val captchaId: String? = null,
     val captchaImageBase64: String? = null,
+    /** 管理员端：可管理的职工账号。 */
+    val staffAccounts: List<User> = emptyList(),
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -160,6 +165,119 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                         state2.copy(busy = false, message = "登录失败：${error.message ?: "请检查网络"}")
                     }
                 }
+            }
+        }
+    }
+
+    /** 患者自助注册：成功后直接进入患者首页。 */
+    fun registerPatient(
+        realName: String,
+        phone: String,
+        gender: String,
+        birthdate: String,
+        age: Int,
+        cardNumber: String,
+        homeAddress: String,
+        password: String,
+        confirmPassword: String,
+    ) {
+        if (realName.isBlank()) return toast("请输入姓名")
+        if (!phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
+        if (!birthdate.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return toast("出生日期格式应为 yyyy-MM-dd")
+        if (age <= 0 || age > 150) return toast("请输入正确的年龄")
+        if (homeAddress.isBlank()) return toast("请输入居住地址")
+        if (!password.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$"))) {
+            return toast("密码需 8~64 位且同时包含字母与数字")
+        }
+        if (password != confirmPassword) return toast("两次输入的密码不一致")
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            val state = _ui.value
+            val result = runCatching {
+                repo.registerPatient(
+                    baseUrl = state.config.baseUrl,
+                    body = PatientRegisterDto(
+                        phoneNumber = phone.trim(),
+                        password = password,
+                        realName = realName.trim(),
+                        gender = gender,
+                        birthdate = birthdate.trim(),
+                        age = age,
+                        cardNumber = cardNumber.trim().takeIf { it.isNotEmpty() },
+                        homeAddress = homeAddress.trim(),
+                        captchaId = state.captchaId,
+                        captchaCode = null,
+                    ),
+                )
+            }
+            result.onSuccess { (session, card) ->
+                val config = _ui.value.config.copy(demoMode = false)
+                repo.saveConfig(config)
+                repo.saveSession(session)
+                _ui.update {
+                    it.copy(
+                        session = session,
+                        config = config,
+                        online = repo.serverReachable(config.baseUrl),
+                        busy = false,
+                        message = if (card.isNullOrBlank()) "注册成功，欢迎" else "注册成功，就诊卡号 $card",
+                    )
+                }
+                refreshBusiness()
+            }.onFailure { error ->
+                _ui.update { it.copy(busy = false, message = "注册失败：${error.message ?: "请检查网络"}") }
+            }
+        }
+    }
+
+    /** 管理员端：加载职工账号。 */
+    fun loadStaffAccounts() {
+        val token = _ui.value.session?.token ?: return
+        viewModelScope.launch {
+            runCatching { repo.staffList(_ui.value.config.baseUrl, token) }
+                .onSuccess { list -> _ui.update { it.copy(staffAccounts = list) } }
+                .onFailure { error -> toast("账号列表加载失败：${error.message}") }
+        }
+    }
+
+    /** 管理员端：开通医生 / 药房账号。 */
+    fun createStaffAccount(
+        realName: String,
+        phone: String,
+        roleCode: String,
+        deptName: String,
+        registLevel: String,
+        password: String,
+    ) {
+        val token = _ui.value.session?.token ?: return toast("请先登录管理员账号")
+        if (realName.isBlank()) return toast("请输入姓名")
+        if (!phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
+        if (!password.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$"))) {
+            return toast("初始密码需 8~64 位且同时包含字母与数字")
+        }
+        if (roleCode == "DOCTOR" && (deptName.isBlank() || registLevel.isBlank())) {
+            return toast("医生账号需填写科室与号别")
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            runCatching {
+                repo.createStaff(
+                    baseUrl = _ui.value.config.baseUrl,
+                    token = token,
+                    body = StaffCreateDto(
+                        realName = realName.trim(),
+                        phoneNumber = phone.trim(),
+                        password = password,
+                        roleCode = roleCode,
+                        deptName = deptName.trim().takeIf { it.isNotEmpty() },
+                        registLevel = registLevel.trim().takeIf { it.isNotEmpty() },
+                    ),
+                )
+            }.onSuccess { created ->
+                _ui.update { it.copy(busy = false, message = "已开通：${created.loginCode}（${created.roleLabel}）") }
+                loadStaffAccounts()
+            }.onFailure { error ->
+                _ui.update { it.copy(busy = false, message = "开通失败：${error.message}") }
             }
         }
     }

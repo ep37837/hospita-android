@@ -57,6 +57,8 @@ import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.ui.screens.SettingsScreen
+import com.rongchengyishu.his.ui.screens.SignupScreen
+import com.rongchengyishu.his.ui.screens.StaffAccountsScreen
 import com.rongchengyishu.his.ui.screens.StatsScreen
 import com.rongchengyishu.his.ui.screens.TriageScreen
 import com.rongchengyishu.his.ui.theme.HisTheme
@@ -203,7 +205,10 @@ fun HisApp(vm: AppViewModel) {
             startDestination = if (ui.session == null) "login" else rootRoute,
             modifier = Modifier.padding(padding),
         ) {
-            composable("login") { LoginScreen(ui, vm) }
+            composable("login") { LoginScreen(ui, vm) { nav.navigate(it) } }
+            composable("signup") {
+                SignupScreen(ui, vm, onBack = { nav.popBackStack() })
+            }
             composable("home") {
                 HomeScreen(ui) { target ->
                     when (target) {
@@ -247,6 +252,9 @@ fun HisApp(vm: AppViewModel) {
             composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }
             composable("pharmacy") { PharmacyScreen(ui) }
             composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
+            composable("staff") {
+                StaffAccountsScreen(ui, vm)
+            }
             composable("stats") {
                 Frame("运营看板", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
             }

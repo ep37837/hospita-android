@@ -64,9 +64,10 @@ private val waitingPatients = listOf(
  */
 @Composable
 fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
-    val doctor = ui.doctors.firstOrNull { it.id == ui.session?.user?.doctorId }
-        ?: ui.doctors.firstOrNull { it.id == "K001" }
-    val doctorName = doctor?.name ?: "医生"
+    val sessionUser = ui.session?.user
+    val doctor = ui.doctors.firstOrNull { it.id == sessionUser?.doctorId }
+    val doctorName = sessionUser?.realName?.takeIf { it.isNotBlank() } ?: doctor?.name ?: "医生"
+    val doctorTitle = doctor?.title ?: "医生"
     var prescribing by remember { mutableStateOf<WaitingPatient?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
@@ -83,7 +84,7 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         color = Pine,
                     )
                     Text(
-                        "${doctorName}${doctor?.title ?: ""} · 今日已接诊 11 人",
+                        "${doctorName} · ${doctorTitle} · 今日已接诊 11 人",
                         style = MaterialTheme.typography.bodySmall,
                         color = Muted,
                     )

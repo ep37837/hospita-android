@@ -6,6 +6,10 @@ import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
+import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.PatientRegisterDto
+import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -14,6 +18,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Query
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
@@ -40,6 +45,21 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: AdviceRequestDto,
     ): ApiEnvelope<AiResponseDto>
+
+    @POST("/api/v1/patients/register")
+    suspend fun registerPatient(@Body body: PatientRegisterDto): ApiEnvelope<PatientRegisterResponseDto>
+
+    @GET("/api/v1/users")
+    suspend fun users(
+        @Header("Authorization") bearer: String,
+        @Query("roleCode") roleCode: String? = null,
+    ): ApiEnvelope<PageResultDto<UserSummaryDto>>
+
+    @POST("/api/v1/users")
+    suspend fun createStaff(
+        @Header("Authorization") bearer: String,
+        @Body body: StaffCreateDto,
+    ): ApiEnvelope<UserSummaryDto>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

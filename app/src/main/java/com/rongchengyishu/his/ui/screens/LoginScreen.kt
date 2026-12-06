@@ -1,4 +1,4 @@
-﻿package com.rongchengyishu.his.ui.screens
+package com.rongchengyishu.his.ui.screens
 
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -76,7 +76,7 @@ import com.rongchengyishu.his.ui.theme.PineSoft
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
+fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
     var loginId by rememberSaveable { mutableStateOf("13800000012") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var demoMode by rememberSaveable { mutableStateOf(false) }
@@ -290,6 +290,23 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
                     HisPrimaryButton(
                         text = "登 录",
                         onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }) },
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("还没有账号？", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Text(
+                        "注册患者账号",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Pine,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .clickable { onNavigate("signup") },
                     )
                 }
                 if (ui.message != null) {

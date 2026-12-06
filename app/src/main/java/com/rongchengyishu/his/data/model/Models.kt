@@ -56,6 +56,45 @@ data class LoginResponseDto(
     @SerializedName("user") val user: UserSummaryDto? = null,
 )
 
+/* ---------------- 患者注册 ---------------- */
+
+data class PatientRegisterDto(
+    @SerializedName("phoneNumber") val phoneNumber: String,
+    @SerializedName("password") val password: String,
+    @SerializedName("realName") val realName: String,
+    @SerializedName("gender") val gender: String,
+    @SerializedName("birthdate") val birthdate: String,
+    @SerializedName("age") val age: Int,
+    @SerializedName("cardNumber") val cardNumber: String? = null,
+    @SerializedName("homeAddress") val homeAddress: String,
+    @SerializedName("captchaId") val captchaId: String? = null,
+    @SerializedName("captchaCode") val captchaCode: String? = null,
+)
+
+data class PatientRegisterResponseDto(
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("user") val user: UserSummaryDto? = null,
+    @SerializedName("cardNumber") val cardNumber: String? = null,
+)
+
+/* ---------------- 管理员开通职工账号 ---------------- */
+
+data class StaffCreateDto(
+    @SerializedName("realName") val realName: String,
+    @SerializedName("phoneNumber") val phoneNumber: String,
+    @SerializedName("password") val password: String,
+    @SerializedName("roleCode") val roleCode: String,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("registLevel") val registLevel: String? = null,
+)
+
+data class PageResultDto<T>(
+    @SerializedName("list") val list: List<T>? = null,
+    @SerializedName("total") val total: Long = 0,
+    @SerializedName("page") val page: Int = 1,
+    @SerializedName("size") val size: Int = 20,
+)
+
 /* ---------------- 智能分诊 ---------------- */
 
 data class AdviceRequestDto(

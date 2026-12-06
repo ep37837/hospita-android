@@ -14,12 +14,17 @@ import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.PatientRegisterDto
+import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
 import com.rongchengyishu.his.data.model.User
+import com.rongchengyishu.his.data.model.UserSummaryDto
 import com.rongchengyishu.his.data.remote.ApiFactory
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
@@ -149,6 +154,70 @@ class HisRepository(
         val env = ApiFactory.api(baseUrl).captcha()
         if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码获取失败")
         env.data ?: throw IllegalStateException("验证码数据为空")
+    }
+
+    /** 患者自助注册；成功后直接返回可用的会话（后端已签发令牌）。 */
+    suspend fun registerPatient(baseUrl: String, body: PatientRegisterDto): Pair<Session, String?> =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).registerPatient(body)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "注册失败，请稍后重试"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException(
+                    "无法连接服务器（${e.message ?: "网络异常"}），注册需要后端在线",
+                    e,
+                )
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "注册失败")
+            val data = env.data ?: throw IllegalStateException("注册返回数据为空")
+            val token = data.token ?: throw IllegalStateException("注册令牌缺失")
+            val user = User.from(data.user ?: throw IllegalStateException("注册用户信息缺失"))
+            Session(token, user, demo = false) to data.cardNumber
+        }
+
+    /** 管理员查看职工账号（医生 / 药房）。 */
+    suspend fun staffList(baseUrl: String, token: String): List<User> = withContext(Dispatchers.IO) {
+        val env = try {
+            ApiFactory.api(baseUrl).users(bearer(token), roleCode = null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            throw IllegalStateException(apiError(e, "账号列表加载失败"), e)
+        } catch (e: Exception) {
+            throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+        }
+        if (!env.isSuccess) throw IllegalStateException(env.message ?: "账号列表加载失败")
+        (env.data?.list ?: emptyList())
+            .filter { it.roleCode?.uppercase() in setOf("ADMIN", "DOCTOR", "PHARMACIST") }
+            .map { User.from(it) }
+    }
+
+    /** 管理员开通职工账号（医生 / 药房）。 */
+    suspend fun createStaff(baseUrl: String, token: String, body: StaffCreateDto): User =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).createStaff(bearer(token), body)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "开通账号失败"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "开通账号失败")
+            User.from(env.data ?: throw IllegalStateException("账号数据为空"))
+        }
+
+    private fun bearer(token: String) = "Bearer $token"
+
+    private fun apiError(e: HttpException, fallback: String): String {
+        val payload = runCatching {
+            e.response()?.errorBody()?.string()?.let { Gson().fromJson(it, ApiEnvelope::class.java) }
+        }.getOrNull()
+        return payload?.message?.takeIf { it.isNotBlank() } ?: fallback
     }
 
     /**
