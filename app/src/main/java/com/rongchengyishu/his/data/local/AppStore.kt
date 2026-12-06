@@ -28,10 +28,19 @@ class AppStore(private val context: Context) {
         val TOKEN = stringPreferencesKey("token")
         val USER = stringPreferencesKey("user")
         val DEMO = stringPreferencesKey("demo")
+        val BIZ_OWNER = stringPreferencesKey("biz_owner")
         val APPOINTMENTS = stringPreferencesKey("appointments")
         val CHECK_INS = stringPreferencesKey("check_ins")
         val MESSAGES = stringPreferencesKey("messages")
     }
+
+    /** 业务数据按登录用户隔离，换账号登录不会串数据。 */
+    suspend fun setBizOwner(userId: Int) {
+        context.dataStore.edit { it[Keys.BIZ_OWNER] = userId.toString() }
+    }
+
+    private suspend fun ownerTag(): String =
+        context.dataStore.data.first()[Keys.BIZ_OWNER] ?: "0"
 
     suspend fun baseUrl(default: String): String =
         context.dataStore.data.first()[Keys.BASE_URL] ?: default
@@ -55,32 +64,45 @@ class AppStore(private val context: Context) {
         }
     }
 
-    suspend fun appointments(): List<Appointment> =
-        decode(context.dataStore.data.first()[Keys.APPOINTMENTS])
+    private fun ownerKey(base: Preferences.Key<String>, tag: String) =
+        stringPreferencesKey("${base.name}_$tag")
+
+    suspend fun appointments(): List<Appointment> {
+        val tag = ownerTag()
+        return decode(context.dataStore.data.first()[ownerKey(Keys.APPOINTMENTS, tag)])
+    }
 
     suspend fun saveAppointments(list: List<Appointment>) {
-        context.dataStore.edit { it[Keys.APPOINTMENTS] = gson.toJson(list) }
+        val tag = ownerTag()
+        context.dataStore.edit { it[ownerKey(Keys.APPOINTMENTS, tag)] = gson.toJson(list) }
     }
 
-    suspend fun checkIns(): List<CheckInRecord> =
-        decode(context.dataStore.data.first()[Keys.CHECK_INS])
+    suspend fun checkIns(): List<CheckInRecord> {
+        val tag = ownerTag()
+        return decode(context.dataStore.data.first()[ownerKey(Keys.CHECK_INS, tag)])
+    }
 
     suspend fun saveCheckIns(list: List<CheckInRecord>) {
-        context.dataStore.edit { it[Keys.CHECK_INS] = gson.toJson(list) }
+        val tag = ownerTag()
+        context.dataStore.edit { it[ownerKey(Keys.CHECK_INS, tag)] = gson.toJson(list) }
     }
 
-    suspend fun messages(): List<ConsultMessage> =
-        decode(context.dataStore.data.first()[Keys.MESSAGES])
+    suspend fun messages(): List<ConsultMessage> {
+        val tag = ownerTag()
+        return decode(context.dataStore.data.first()[ownerKey(Keys.MESSAGES, tag)])
+    }
 
     suspend fun saveMessages(list: List<ConsultMessage>) {
-        context.dataStore.edit { it[Keys.MESSAGES] = gson.toJson(list) }
+        val tag = ownerTag()
+        context.dataStore.edit { it[ownerKey(Keys.MESSAGES, tag)] = gson.toJson(list) }
     }
 
     suspend fun clearBusinessData() {
+        val tag = ownerTag()
         context.dataStore.edit {
-            it.remove(Keys.APPOINTMENTS)
-            it.remove(Keys.CHECK_INS)
-            it.remove(Keys.MESSAGES)
+            it.remove(ownerKey(Keys.APPOINTMENTS, tag))
+            it.remove(ownerKey(Keys.CHECK_INS, tag))
+            it.remove(ownerKey(Keys.MESSAGES, tag))
         }
     }
 

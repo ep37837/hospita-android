@@ -93,7 +93,10 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     doctors = repo.doctors(null),
                 )
             }
-            if (session != null) refreshBusiness()
+            if (session != null) {
+                repo.ensureBusinessSeed()
+                refreshBusiness()
+            }
         }
     }
 
@@ -142,6 +145,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                 val config = _ui.value.config.copy(demoMode = usedDemo)
                 repo.saveConfig(config)
                 repo.saveSession(session)
+                repo.ensureBusinessSeed()
                 val online = if (usedDemo) false else repo.serverReachable(config.baseUrl)
                 _ui.update {
                     it.copy(
@@ -214,6 +218,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                 val config = _ui.value.config.copy(demoMode = false)
                 repo.saveConfig(config)
                 repo.saveSession(session)
+                repo.ensureBusinessSeed()
                 _ui.update {
                     it.copy(
                         session = session,

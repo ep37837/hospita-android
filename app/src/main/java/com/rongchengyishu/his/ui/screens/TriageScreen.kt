@@ -157,12 +157,13 @@ fun TriageScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(result.advice, style = MaterialTheme.typography.bodyMedium)
+                Text(cleanAdvice(result.advice), style = MaterialTheme.typography.bodyMedium)
 
-                if (result.alternatives.isNotEmpty()) {
+                val alternatives = result.alternatives.filter { it.second >= 0.05 }.take(3)
+                if (alternatives.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Text("其他可能科室", style = MaterialTheme.typography.labelLarge)
-                    result.alternatives.take(3).forEach { (n, c) ->
+                    alternatives.forEach { (n, c) ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -201,4 +202,13 @@ private fun sourceLabel(source: String): String = when (source) {
     "rule" -> "本地规则"
     "demo" -> "演示数据"
     else -> source
+}
+
+/** 后端建议文本带 [Primary]/[Secondary]/[Tertiary]/[Risk] 结构标记，展示前去掉标记并按行排版。 */
+private fun cleanAdvice(raw: String): String {
+    var text = raw
+    listOf("[Primary]", "[Secondary]", "[Tertiary]", "[Risk]").forEach { marker ->
+        text = text.replace(marker, "\n")
+    }
+    return text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 }

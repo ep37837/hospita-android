@@ -1,6 +1,7 @@
 package com.rongchengyishu.his.data
 
 import com.rongchengyishu.his.data.demo.DemoData
+import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
 import com.rongchengyishu.his.data.model.AdviceRequestDto
@@ -59,13 +60,9 @@ class HisRepository(
     }
 
     suspend fun saveSession(session: Session) {
-        val cachedUserId = store.userJson()?.let { json ->
-            runCatching { Gson().fromJson(json, User::class.java)?.id }.getOrNull()
-        }
+        // 业务数据按用户隔离（键带 userId 后缀），换账号无需清空上一位用户的数据。
+        store.setBizOwner(session.user.id)
         // 跨账号登录：上一个账号的预约 / 打卡 / 咨询缓存不能留给新账号。
-        if (cachedUserId != null && cachedUserId != session.user.id) {
-            store.clearBusinessData()
-        }
         store.saveSession(session.token, Gson().toJson(session.user), session.demo)
     }
 
@@ -73,13 +70,13 @@ class HisRepository(
         val token = store.token() ?: return null
         val json = store.userJson() ?: return null
         val user = runCatching { Gson().fromJson(json, User::class.java) }.getOrNull() ?: return null
+        store.setBizOwner(user.id)
         return Session(token, user, store.demoFlag())
     }
 
     /** 退出登录：同时清除会话与预约 / 打卡 / 咨询等业务缓存，避免被下一个账号看到。 */
     suspend fun clearSession() {
         store.saveSession(null, null, false)
-        store.clearBusinessData()
     }
 
     /** 探测后端健康检查接口，2 秒内无响应视为离线。 */
@@ -344,6 +341,29 @@ class HisRepository(
 
     /* ---------------- 预约 / 候诊 ---------------- */
 
+    /** 演示患者 12（刘小明）首次进入时补一条示例预约，避免演示数据全是空的。 */
+    suspend fun ensureBusinessSeed() {
+        val user = currentSession()?.user ?: return
+        if (user.id != 12) return
+        if (store.appointments().isEmpty()) {
+            store.saveAppointments(
+                listOf(
+                    Appointment(
+                        id = "A-DEMO-1",
+                        doctorName = "张三",
+                        doctorTitle = "主任医师",
+                        departmentName = "内科",
+                        date = LocalDate.now().plusDays(1).toString(),
+                        period = "上午 08:00-12:00",
+                        status = "已预约",
+                        fee = 30,
+                        queueNumber = "A012",
+                    ),
+                ),
+            )
+        }
+    }
+
     suspend fun appointments(): List<Appointment> = store.appointments()
 
     suspend fun book(slot: ScheduleSlot, doctor: Doctor, department: Department): Appointment {
@@ -387,7 +407,20 @@ class HisRepository(
 
     /* ---------------- 用药 ---------------- */
 
-    fun medicationPlans(): List<MedicationPlan> = DemoData.medicationPlans
+    /** 用药计划只来自「药房已配药」的处方：演示患者 12（刘小明）内置历史处方，其余患者按姓名匹配发药记录。 */
+    suspend fun medicationPlans(): List<MedicationPlan> {
+        val user = currentSession()?.user ?: return emptyList()
+        if (user.id == 12) return DemoData.medicationPlans
+        return DemoRxStore.dispensedDrugsFor(user.realName).mapIndexed { index, drug ->
+            MedicationPlan(
+                id = "RX-$index-${drug.hashCode()}",
+                name = drug,
+                dosage = "按处方剂量",
+                timesPerDay = if (drug.contains("布洛芬")) 2 else 3,
+                remark = "药房已配药，请按医嘱服用",
+            )
+        }
+    }
 
     suspend fun checkIns(): List<CheckInRecord> = store.checkIns()
 
@@ -403,7 +436,9 @@ class HisRepository(
 
     suspend fun messages(): List<ConsultMessage> {
         val saved = store.messages()
-        return if (saved.isEmpty()) DemoData.consultSeed else saved
+        if (saved.isNotEmpty()) return saved
+        // 仅演示患者 12（刘小明）有内置问诊记录；新注册患者从空白开始。
+        return if (currentSession()?.user?.id == 12) DemoData.consultSeed else emptyList()
     }
 
     suspend fun sendMessage(text: String): ConsultMessage {

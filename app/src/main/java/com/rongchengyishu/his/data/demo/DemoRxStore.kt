@@ -27,6 +27,22 @@ data class RxRecord(
 object DemoRxStore {
     private val _records = mutableStateListOf(
         RxRecord(
+            id = "RX-0998",
+            patientName = "刘小明",
+            gender = "男",
+            age = 28,
+            symptom = "发热咳嗽、皮疹瘙痒（历史处方）",
+            doctorName = "张三",
+            drugs = listOf(
+                "阿莫西林胶囊 0.5g × 18 粒",
+                "布洛芬缓释胶囊 0.3g × 12 粒",
+                "氯雷他定片 10mg × 6 片",
+            ),
+            status = "已配药",
+            createdAt = "2026-12-05 09:02",
+            dispensedAt = "2026-12-05 09:12",
+        ),
+        RxRecord(
             id = "RX-1001",
             patientName = "刘敏",
             gender = "女",
@@ -81,4 +97,12 @@ object DemoRxStore {
 
     fun hasDispensedPrescription(patientName: String): Boolean =
         _records.any { it.patientName == patientName && it.status == "已配药" }
+
+    /** 该患者「药房已配药」处方里的药品（去掉剂量后缀，供用药计划展示）。 */
+    fun dispensedDrugsFor(patientName: String): List<String> =
+        _records
+            .filter { it.patientName == patientName && it.status == "已配药" }
+            .flatMap { it.drugs }
+            .map { it.substringBefore(" ").trim() }
+            .distinct()
 }

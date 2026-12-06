@@ -106,7 +106,10 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            SignupField("出生日期（yyyy-MM-dd）", birthdate) { birthdate = it }
+            SignupField("出生日期（yyyy-MM-dd）", birthdate) {
+                birthdate = it
+                calcAge(it)?.let { years -> age = years.toString() }
+            }
             SignupField("年龄", age, KeyboardType.Number) { age = it }
             SignupField("就诊卡号（选填）", cardNumber) { cardNumber = it }
             SignupField("居住地址", address) { address = it }
@@ -204,3 +207,9 @@ private fun SignupField(
         ),
     )
 }
+
+/** 根据出生日期自动推算年龄，避免与后端校验不一致。 */
+private fun calcAge(birthdate: String): Int? = runCatching {
+    val birth = java.time.LocalDate.parse(birthdate.trim())
+    java.time.Period.between(birth, java.time.LocalDate.now()).years
+}.getOrNull()

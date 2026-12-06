@@ -150,7 +150,18 @@ fun HisApp(vm: AppViewModel) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                androidx.compose.material3.Snackbar(
+                    snackbarData = data,
+                    containerColor = com.rongchengyishu.his.ui.theme.Paper,
+                    contentColor = com.rongchengyishu.his.ui.theme.Ink,
+                    actionColor = com.rongchengyishu.his.ui.theme.Pine,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+        },
         bottomBar = {
             if (route in tabs.map { it.route }) {
                 androidx.compose.foundation.layout.Column {

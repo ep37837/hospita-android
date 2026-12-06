@@ -98,25 +98,12 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             HisCard {
                 Column {
                     MenuRow(Icons.Filled.Settings, "连接设置", "后端地址、演示模式") { onNavigate("settings") }
-                    DividerLine()
-                    MenuRow(Icons.Filled.Description, "后端接口清单", "78 个接口说明文档") { onNavigate("api-doc") }
-                    DividerLine()
-                    MenuRow(Icons.Filled.Refresh, "重置演示数据", "清空预约、打卡、消息") { vm.resetData() }
-                }
-            }
-        }
-
-        if (user?.roleCode.equals("DOCTOR", true)) {
-            item {
-                HisCard {
-                    MenuRow(Icons.Filled.Info, "医生工作台", "候诊队列与患者随访") { onNavigate("doctor") }
-                }
-            }
-        }
-        if (user?.roleCode.equals("ADMIN", true) || user?.roleCode.equals("PHARMACIST", true)) {
-            item {
-                HisCard {
-                    MenuRow(Icons.Filled.Info, "运营看板", "挂号量、就诊量、打卡率") { onNavigate("stats") }
+                    if (user?.roleCode.equals("ADMIN", true)) {
+                        DividerLine()
+                        MenuRow(Icons.Filled.Description, "后端接口清单", "78 个接口说明文档") { onNavigate("api-doc") }
+                        DividerLine()
+                        MenuRow(Icons.Filled.Refresh, "重置演示数据", "清空预约、打卡、消息") { vm.resetData() }
+                    }
                 }
             }
         }
