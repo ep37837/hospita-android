@@ -320,6 +320,41 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
+    /** 修改当前账号密码；成功后其它设备的会话会被后端撤销，当前设备保持登录。 */
+    fun changePassword(
+        oldPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+        onResult: (Boolean, String) -> Unit,
+    ) {
+        if (oldPassword.isBlank()) {
+            onResult(false, "请输入原密码")
+            return
+        }
+        if (newPassword.length < 8 || !newPassword.any { it.isLetter() } || !newPassword.any { it.isDigit() }) {
+            onResult(false, "新密码需 8~64 位，且同时包含字母和数字")
+            return
+        }
+        if (newPassword != confirmPassword) {
+            onResult(false, "两次输入的新密码不一致")
+            return
+        }
+        viewModelScope.launch {
+            val session = repo.currentSession()
+            if (session == null) {
+                onResult(false, "登录状态已失效，请重新登录")
+                return@launch
+            }
+            runCatching {
+                repo.changePassword(_ui.value.config.baseUrl, session.token, oldPassword, newPassword)
+            }.onSuccess {
+                onResult(true, "密码已修改")
+            }.onFailure {
+                onResult(false, it.message ?: "密码修改失败")
+            }
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             repo.clearSession()

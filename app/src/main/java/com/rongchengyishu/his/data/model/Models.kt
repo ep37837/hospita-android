@@ -56,6 +56,12 @@ data class LoginResponseDto(
     @SerializedName("user") val user: UserSummaryDto? = null,
 )
 
+/** 修改密码：新密码需 8~64 位且同时包含字母与数字（与后端校验一致）。 */
+data class ChangePasswordDto(
+    @SerializedName("oldPassword") val oldPassword: String,
+    @SerializedName("newPassword") val newPassword: String,
+)
+
 /* ---------------- 患者注册 ---------------- */
 
 data class PatientRegisterDto(

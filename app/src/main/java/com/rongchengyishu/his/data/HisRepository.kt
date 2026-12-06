@@ -11,6 +11,7 @@ import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
 import com.rongchengyishu.his.data.model.CaptchaDto
+import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
 import com.rongchengyishu.his.data.model.Department
@@ -161,6 +162,20 @@ class HisRepository(
         val env = ApiFactory.api(baseUrl).captcha()
         if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码获取失败")
         env.data ?: throw IllegalStateException("验证码数据为空")
+    }
+
+    /** 修改当前登录账号的密码；成功后后端会撤销其它设备上的会话。 */
+    suspend fun changePassword(
+        baseUrl: String,
+        token: String,
+        oldPassword: String,
+        newPassword: String,
+    ) = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).changePassword(
+            "Bearer $token",
+            ChangePasswordDto(oldPassword = oldPassword, newPassword = newPassword),
+        )
+        if (!env.isSuccess) throw IllegalStateException(env.message ?: "密码修改失败")
     }
 
     /** 患者自助注册；成功后直接返回可用的会话（后端已签发令牌）。 */

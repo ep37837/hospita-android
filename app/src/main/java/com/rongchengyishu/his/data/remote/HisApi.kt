@@ -4,6 +4,7 @@ import com.rongchengyishu.his.data.model.AdviceRequestDto
 import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
+import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.PageResultDto
@@ -18,6 +19,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 import java.net.URI
 import java.util.concurrent.TimeUnit
@@ -60,6 +62,12 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: StaffCreateDto,
     ): ApiEnvelope<UserSummaryDto>
+
+    @PUT("/api/v1/users/me/password")
+    suspend fun changePassword(
+        @Header("Authorization") bearer: String,
+        @Body body: ChangePasswordDto,
+    ): ApiEnvelope<Any>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */
