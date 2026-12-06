@@ -181,6 +181,18 @@ object DemoRxStore {
                     status = "已挂号",
                     createdAt = "12-06 08:58",
                 ),
+            RxRecord(
+                    id = "RX-1005",
+                    patientUserId = 12,
+                    patientName = "刘小明",
+                    gender = "男",
+                    age = 28,
+                    symptom = "复诊：咳嗽未愈，需调整用药",
+                    department = "内科",
+                    doctorName = "张三",
+                    status = "已挂号",
+                    createdAt = "12-06 09:05",
+                ),
             ),
         )
     }

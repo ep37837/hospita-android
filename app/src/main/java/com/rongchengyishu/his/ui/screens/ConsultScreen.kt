@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.demo.ConsultMessage
 import com.rongchengyishu.his.data.demo.ConsultStore
+import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.demo.ConsultThread
 import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.ui.AppUiState
@@ -66,14 +67,20 @@ import com.rongchengyishu.his.ui.theme.PineDeep
  * 患者端在线咨询：先选科室与医生发起会话，再在会话里提问；医生端看到同一份会话并回复。
  */
 @Composable
-fun ConsultScreen(ui: AppUiState, vm: AppViewModel) {
+fun ConsultScreen(ui: AppUiState, vm: AppViewModel, initialThreadId: String? = null) {
     val user = ui.session?.user ?: return
-    var activeId by remember { mutableStateOf<String?>(null) }
+    var activeId by remember(initialThreadId) { mutableStateOf(initialThreadId) }
     var picking by remember { mutableStateOf(false) }
 
     // 读取快照列表，消息变化时自动重组
     val threads = ConsultStore.threadsForPatient(user.id)
     val active = activeId?.let { id -> ConsultStore.threads.firstOrNull { it.id == id } }
+
+    LaunchedEffect(active?.id) {
+        if (active != null) {
+            NotificationStore.markThreadRead(active.id, user.realName)
+        }
+    }
 
     when {
         active != null -> PatientChat(
@@ -315,8 +322,10 @@ fun DoctorConsultScreen(ui: AppUiState) {
                 items(active.messages) { m -> MessageBubble(m, mine = m.from == "doctor", otherLabel = "患者") }
             }
             ChatInput(input = input, onChange = { input = it }) {
-                if (input.isNotBlank()) {
-                    ConsultStore.send(active.id, "doctor", input)
+                val text = input.trim()
+                if (text.isNotEmpty()) {
+                    ConsultStore.send(active.id, "doctor", text)
+                    NotificationStore.notifyConsultReply(active, text)
                     input = ""
                 }
             }

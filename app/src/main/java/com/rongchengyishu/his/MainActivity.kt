@@ -53,6 +53,7 @@ import com.rongchengyishu.his.ui.screens.DoctorConsultScreen
 import com.rongchengyishu.his.ui.screens.DoctorScreen
 import com.rongchengyishu.his.ui.screens.HomeScreen
 import com.rongchengyishu.his.ui.screens.LoginScreen
+import com.rongchengyishu.his.ui.screens.NotificationsScreen
 import com.rongchengyishu.his.ui.screens.MedicationScreen
 import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
@@ -261,6 +262,25 @@ fun HisApp(vm: AppViewModel) {
             }
             composable("consult") {
                 Frame("在线咨询", onBack = { nav.popBackStack() }) { ConsultScreen(ui, vm) }
+            }
+            composable("consult/{threadId}") { entry ->
+                Frame("在线咨询", onBack = { nav.popBackStack() }) {
+                    ConsultScreen(ui, vm, initialThreadId = entry.arguments?.getString("threadId"))
+                }
+            }
+            composable("notifications") {
+                Frame("", onBack = { nav.popBackStack() }) {
+                    NotificationsScreen(
+                        ui,
+                        onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
+                        onOpenMedication = {
+                            nav.navigate("medication") {
+                                popUpTo(rootRoute) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
             }
             // 角色工作台是各自的一级页面，没有返回箭头
             composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }

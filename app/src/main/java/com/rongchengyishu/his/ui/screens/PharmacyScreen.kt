@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.data.demo.DemoRxStore
+import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
@@ -116,7 +117,13 @@ fun PharmacyScreen(ui: AppUiState) {
                     }
                     if (rx.status == "待配药") {
                         Spacer(Modifier.height(12.dp))
-                        HisPrimaryButton(text = "核对处方并配药", onClick = { DemoRxStore.dispense(rx.id) })
+                        HisPrimaryButton(
+                            text = "核对处方并配药",
+                            onClick = {
+                                DemoRxStore.dispense(rx.id)
+                                NotificationStore.notifyDispensed(rx)
+                            },
+                        )
                     } else {
                         Spacer(Modifier.height(10.dp))
                         Text(

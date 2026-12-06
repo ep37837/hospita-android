@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
+import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
@@ -66,6 +70,8 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
         in 14..17 -> "下午好"
         else -> "晚上好"
     }
+    val patientName = session?.user?.realName.orEmpty()
+    val unread = if (isStaff) 0 else NotificationStore.unreadCount(patientName)
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Cream),
         contentPadding = PaddingValues(bottom = 28.dp),
@@ -112,6 +118,34 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (ui.online) Mint else CreamOnPine.copy(alpha = 0.8f),
                             )
+                        }
+                        if (!isStaff) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .clickable { onNavigate("notifications") },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Notifications,
+                                    contentDescription = "消息中心",
+                                    tint = CreamOnPine,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                if (unread > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-7).dp, y = 7.dp)
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(Mint),
+                                    )
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.height(22.dp))
@@ -173,6 +207,58 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                                 contentDescription = null,
                                 tint = PineDeep,
                                 modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!isStaff) {
+            item {
+                Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    HisCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onNavigate("notifications") }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(MintSoft),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("🔔", style = MaterialTheme.typography.titleMedium)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "消息中心",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Ink,
+                                    )
+                                    if (unread > 0) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Pill("$unread 条未读", containerColor = Pine, contentColor = Mint)
+                                    }
+                                }
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    if (unread > 0) "医生回复、配药完成的最新提醒" else "医生回复与配药提醒 / 历史咨询记录",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Muted,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
