@@ -289,7 +289,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 } else {
                     HisPrimaryButton(
                         text = "登 录",
-                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }) },
+                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }, isPatient) },
                     )
                 }
                 Spacer(Modifier.height(4.dp))

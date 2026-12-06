@@ -1,4 +1,4 @@
-﻿package com.rongchengyishu.his.data
+package com.rongchengyishu.his.data
 
 import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.ConsultStore
@@ -105,6 +105,7 @@ class HisRepository(
         demoMode: Boolean,
         captchaId: String? = null,
         captchaCode: String? = null,
+        portal: String? = null,
     ): Pair<Session, Boolean> = withContext(Dispatchers.IO) {
         if (demoMode) {
             // 演示登录必须由用户显式开启演示模式，且真实校验演示口令。
@@ -115,8 +116,8 @@ class HisRepository(
                 LoginRequestDto(
                     loginId = loginId.trim(),
                     password = password,
-                    // 手机号登录走患者入口，其余（工号/管理员号）走员工入口。
-                    portal = if (loginId.trim().matches(Regex("^1\\d{11}$"))) "patient" else "staff",
+                    // 入口由登录页页签显式决定；未指定时按手机号推断。
+                    portal = portal ?: if (loginId.trim().matches(Regex("^1\\d{10}$"))) "patient" else "staff",
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
                 ),

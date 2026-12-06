@@ -123,7 +123,13 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
-    fun login(loginId: String, password: String, demoMode: Boolean, captchaCode: String? = null) {
+    fun login(
+        loginId: String,
+        password: String,
+        demoMode: Boolean,
+        captchaCode: String? = null,
+        isPatient: Boolean = true,
+    ) {
         if (loginId.isBlank()) {
             toast("请输入账号")
             return
@@ -139,6 +145,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     demoMode = demoMode,
                     captchaId = state.captchaId,
                     captchaCode = captchaCode,
+                    portal = if (isPatient) "patient" else "staff",
                 )
             }
             result.onSuccess { (session, usedDemo) ->
