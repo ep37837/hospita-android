@@ -208,7 +208,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         emailCode: String,
     ) {
         if (realName.isBlank()) return toast("请输入姓名")
-        if (!phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
+        if (phone.isNotBlank() && !phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
         if (!email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) return toast("请输入正确的邮箱地址")
         if (emailCode.isBlank()) return toast("请先获取并填写邮箱验证码")
         if (!birthdate.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return toast("出生日期格式应为 yyyy-MM-dd")

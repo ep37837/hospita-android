@@ -46,6 +46,7 @@ data class UserSummaryDto(
     @SerializedName("roleCode") val roleCode: String? = null,
     @SerializedName("enabled") val enabled: Boolean? = null,
     @SerializedName("phoneNumber") val phoneNumber: String? = null,
+    @SerializedName("email") val email: String? = null,
     @SerializedName("doctorId") val doctorId: String? = null,
 )
 

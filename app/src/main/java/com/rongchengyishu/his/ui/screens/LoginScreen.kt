@@ -173,7 +173,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (isPatient) "手机号 + 就诊卡密码，查看预约与报告"
+                    if (isPatient) "手机号或邮箱 + 密码，查看预约与报告"
                     else "工号 + 密码，进入医生 / 药房 / 管理后台",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
@@ -183,7 +183,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 PillField(
                     value = loginId,
                     onValueChange = { loginId = it },
-                    placeholder = if (isPatient) "手机号 / 就诊卡号" else "工号 / 手机号",
+                    placeholder = if (isPatient) "手机号 / 邮箱" else "工号 / 手机号",
                     keyboardType = if (isPatient) KeyboardType.Phone else KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 )

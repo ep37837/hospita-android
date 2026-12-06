@@ -68,7 +68,6 @@ import androidx.compose.ui.window.DialogProperties
 @Composable
 fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var realName by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var emailCode by remember { mutableStateOf("") }
     var emailNotice by remember { mutableStateOf<String?>(null) }
@@ -118,7 +117,6 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(18.dp))
 
             SignupField("姓名", realName) { realName = it }
-            SignupField("手机号", phone, KeyboardType.Phone) { phone = it }
             SignupField("邮箱（接收注册验证码）", email, KeyboardType.Email) { email = it }
             Spacer(Modifier.height(10.dp))
             Row(
@@ -260,7 +258,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                     onClick = {
                         vm.registerPatient(
                             realName = realName,
-                            phone = phone,
+                            phone = "",
                             gender = gender,
                             birthdate = birthdate,
                             age = age.trim().toIntOrNull() ?: 0,
