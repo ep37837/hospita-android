@@ -10,6 +10,8 @@ import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
+import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
 import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
 import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
@@ -75,6 +77,11 @@ interface HisApi {
     suspend fun sendSmsCode(
         @Body body: SmsCodeSendRequestDto,
     ): ApiEnvelope<SmsCodeSendResponseDto>
+
+    @POST("/api/v1/auth/email-code")
+    suspend fun sendEmailCode(
+        @Body body: EmailCodeSendRequestDto,
+    ): ApiEnvelope<EmailCodeSendResponseDto>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

@@ -24,6 +24,8 @@ import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
+import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
 import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
 import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
@@ -187,6 +189,24 @@ class HisRepository(
             val env = try {
                 ApiFactory.api(baseUrl).sendSmsCode(
                     SmsCodeSendRequestDto(phoneNumber = phone.trim(), scene = "REGISTER"),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "验证码发送失败"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码发送失败")
+            env.data ?: throw IllegalStateException("验证码发送失败")
+        }
+
+    /** 发送注册邮箱验证码；本机演示环境后端会回显 devCode，公网不会。 */
+    suspend fun sendEmailCode(baseUrl: String, email: String): EmailCodeSendResponseDto =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).sendEmailCode(
+                    EmailCodeSendRequestDto(email = email.trim(), scene = "REGISTER"),
                 )
             } catch (e: CancellationException) {
                 throw e

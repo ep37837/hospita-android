@@ -62,16 +62,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * 患者自助注册：手机号 + 姓名 + 性别 + 出生日期 + 年龄 + 住址 + 密码。
+ * 患者自助注册：手机号 + 邮箱验证码 + 姓名 + 性别 + 出生日期 + 年龄 + 住址 + 密码。
  * 注册成功直接返回患者首页；医生 / 药房账号只能由管理员开通。
  */
 @Composable
 fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var realName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var smsCode by remember { mutableStateOf("") }
-    var smsNotice by remember { mutableStateOf<String?>(null) }
-    var smsNoticeIsError by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var emailCode by remember { mutableStateOf("") }
+    var emailNotice by remember { mutableStateOf<String?>(null) }
+    var emailNoticeIsError by remember { mutableStateOf(false) }
     var countdown by remember { mutableStateOf(0) }
     var gender by remember { mutableStateOf("男") }
     var birthdate by remember { mutableStateOf("") }
@@ -118,16 +119,17 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
 
             SignupField("姓名", realName) { realName = it }
             SignupField("手机号", phone, KeyboardType.Phone) { phone = it }
+            SignupField("邮箱（接收注册验证码）", email, KeyboardType.Email) { email = it }
             Spacer(Modifier.height(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 TextField(
-                    value = smsCode,
-                    onValueChange = { smsCode = it.filter(Char::isDigit).take(6) },
+                    value = emailCode,
+                    onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("短信验证码", color = Muted, fontSize = 14.sp) },
+                    placeholder = { Text("邮箱验证码", color = Muted, fontSize = 14.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -142,14 +144,14 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 TextButton(
                     enabled = countdown == 0,
                     onClick = {
-                        smsNotice = null
-                        vm.sendRegisterSmsCode(phone) { ok, message, devCode ->
-                            smsNotice = message
-                            smsNoticeIsError = !ok
+                        emailNotice = null
+                        vm.sendRegisterEmailCode(email) { ok, message, devCode ->
+                            emailNotice = message
+                            emailNoticeIsError = !ok
                             if (ok) {
                                 countdown = 60
                                 // 本机演示环境后端会回显验证码，直接填入，免去翻日志
-                                if (!devCode.isNullOrBlank()) smsCode = devCode
+                                if (!devCode.isNullOrBlank()) emailCode = devCode
                             }
                         }
                     },
@@ -161,12 +163,12 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                     )
                 }
             }
-            smsNotice?.let {
+            emailNotice?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (smsNoticeIsError) MaterialTheme.colorScheme.error else Muted,
+                    color = if (emailNoticeIsError) MaterialTheme.colorScheme.error else Muted,
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -266,7 +268,8 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                             homeAddress = address,
                             password = password,
                             confirmPassword = confirm,
-                            smsCode = smsCode,
+                            email = email,
+                            emailCode = emailCode,
                         )
                     },
                 )

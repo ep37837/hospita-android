@@ -70,6 +70,20 @@ data class SmsCodeSendRequestDto(
     @SerializedName("scene") val scene: String = "REGISTER",
 )
 
+data class EmailCodeSendRequestDto(
+    @SerializedName("email") val email: String,
+    /** 场景：LOGIN / REGISTER。 */
+    @SerializedName("scene") val scene: String = "REGISTER",
+)
+
+data class EmailCodeSendResponseDto(
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Int = 0,
+    @SerializedName("mock") val mock: Boolean = false,
+    @SerializedName("hint") val hint: String? = null,
+    /** 仅本机演示环境回显；公网请求为空。 */
+    @SerializedName("devCode") val devCode: String? = null,
+)
+
 data class SmsCodeSendResponseDto(
     @SerializedName("expiresInSeconds") val expiresInSeconds: Int = 0,
     @SerializedName("mock") val mock: Boolean = false,
@@ -90,6 +104,8 @@ data class PatientRegisterDto(
     @SerializedName("cardNumber") val cardNumber: String? = null,
     @SerializedName("homeAddress") val homeAddress: String,
     @SerializedName("smsCode") val smsCode: String? = null,
+    @SerializedName("email") val email: String,
+    @SerializedName("emailCode") val emailCode: String,
     @SerializedName("captchaId") val captchaId: String? = null,
     @SerializedName("captchaCode") val captchaCode: String? = null,
 )
