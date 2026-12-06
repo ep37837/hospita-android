@@ -32,7 +32,10 @@ interface HisApi {
     suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>
 
     @POST("/api/ai/patient-advice")
-    suspend fun patientAdvice(@Body body: AdviceRequestDto): ApiEnvelope<AiResponseDto>
+    suspend fun patientAdvice(
+        @Header("Authorization") bearer: String,
+        @Body body: AdviceRequestDto,
+    ): ApiEnvelope<AiResponseDto>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

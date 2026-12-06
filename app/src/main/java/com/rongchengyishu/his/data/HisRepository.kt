@@ -1,4 +1,4 @@
-﻿package com.rongchengyishu.his.data
+package com.rongchengyishu.his.data
 
 import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.TriageRules
@@ -192,9 +192,12 @@ class HisRepository(
         age: String,
         symptom: String,
     ): TriageResult = withContext(Dispatchers.IO) {
-        if (online) {
+        // 分诊接口需要登录态：后端安全加固后 /api/ai/patient-advice 不再匿名放行。
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
             val remote = runCatching {
                 val env = ApiFactory.api(baseUrl).patientAdvice(
+                    bearer,
                     AdviceRequestDto(patientName, gender, age, symptom),
                 )
                 val data = env.data ?: error("无数据")
