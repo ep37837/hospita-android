@@ -28,6 +28,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -67,6 +69,10 @@ import androidx.compose.ui.window.DialogProperties
 fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var realName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var smsCode by remember { mutableStateOf("") }
+    var smsNotice by remember { mutableStateOf<String?>(null) }
+    var smsNoticeIsError by remember { mutableStateOf(false) }
+    var countdown by remember { mutableStateOf(0) }
     var gender by remember { mutableStateOf("男") }
     var birthdate by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
@@ -75,6 +81,14 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var showBirthPicker by remember { mutableStateOf(false) }
+
+    // 发送成功后倒计时，避免连续点击触发后端频控
+    LaunchedEffect(countdown) {
+        if (countdown > 0) {
+            delay(1000)
+            countdown -= 1
+        }
+    }
 
     Scaffold(
         containerColor = Cream,
@@ -104,6 +118,57 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
 
             SignupField("姓名", realName) { realName = it }
             SignupField("手机号", phone, KeyboardType.Phone) { phone = it }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextField(
+                    value = smsCode,
+                    onValueChange = { smsCode = it.filter(Char::isDigit).take(6) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("短信验证码", color = Muted, fontSize = 14.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Paper,
+                        unfocusedContainerColor = Paper,
+                        focusedIndicatorColor = Pine,
+                        unfocusedIndicatorColor = CreamDeep,
+                        cursorColor = Pine,
+                    ),
+                )
+                TextButton(
+                    enabled = countdown == 0,
+                    onClick = {
+                        smsNotice = null
+                        vm.sendRegisterSmsCode(phone) { ok, message, devCode ->
+                            smsNotice = message
+                            smsNoticeIsError = !ok
+                            if (ok) {
+                                countdown = 60
+                                // 本机演示环境后端会回显验证码，直接填入，免去翻日志
+                                if (!devCode.isNullOrBlank()) smsCode = devCode
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = if (countdown > 0) "${countdown}s 后重发" else "获取验证码",
+                        color = if (countdown > 0) Muted else Pine,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            smsNotice?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (smsNoticeIsError) MaterialTheme.colorScheme.error else Muted,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text("性别", style = MaterialTheme.typography.labelMedium, color = Muted)
             Spacer(Modifier.height(6.dp))
@@ -201,6 +266,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                             homeAddress = address,
                             password = password,
                             confirmPassword = confirm,
+                            smsCode = smsCode,
                         )
                     },
                 )

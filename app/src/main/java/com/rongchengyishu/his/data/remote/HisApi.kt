@@ -10,6 +10,8 @@ import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
+import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import okhttp3.OkHttpClient
@@ -68,6 +70,11 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: ChangePasswordDto,
     ): ApiEnvelope<Any>
+
+    @POST("/api/v1/auth/sms-code")
+    suspend fun sendSmsCode(
+        @Body body: SmsCodeSendRequestDto,
+    ): ApiEnvelope<SmsCodeSendResponseDto>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

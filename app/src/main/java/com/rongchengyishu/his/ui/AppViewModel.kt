@@ -181,6 +181,19 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     }
 
     /** 患者自助注册：成功后直接进入患者首页。 */
+    /** 发送注册短信验证码；本机演示环境返回 devCode，供注册页自动填入。 */
+    fun sendRegisterSmsCode(phone: String, onResult: (Boolean, String, String?) -> Unit) {
+        if (!phone.trim().matches(Regex("^1\\d{10}$"))) {
+            onResult(false, "请输入 11 位手机号", null)
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repo.sendSmsCode(_ui.value.config.baseUrl, phone.trim()) }
+                .onSuccess { dto -> onResult(true, dto.hint ?: "验证码已发送", dto.devCode) }
+                .onFailure { onResult(false, it.message ?: "验证码发送失败", null) }
+        }
+    }
+
     fun registerPatient(
         realName: String,
         phone: String,
@@ -191,9 +204,11 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         homeAddress: String,
         password: String,
         confirmPassword: String,
+        smsCode: String,
     ) {
         if (realName.isBlank()) return toast("请输入姓名")
         if (!phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
+        if (smsCode.isBlank()) return toast("请先获取并填写短信验证码")
         if (!birthdate.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return toast("出生日期格式应为 yyyy-MM-dd")
         if (age <= 0 || age > 150) return toast("请输入正确的年龄")
         if (homeAddress.isBlank()) return toast("请输入居住地址")
@@ -216,6 +231,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                         age = age,
                         cardNumber = cardNumber.trim().takeIf { it.isNotEmpty() },
                         homeAddress = homeAddress.trim(),
+                        smsCode = smsCode.trim(),
                         captchaId = state.captchaId,
                         captchaCode = null,
                     ),

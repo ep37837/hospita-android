@@ -24,6 +24,8 @@ import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
+import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
@@ -179,6 +181,24 @@ class HisRepository(
     }
 
     /** 患者自助注册；成功后直接返回可用的会话（后端已签发令牌）。 */
+    /** 发送注册短信验证码；本机演示环境后端会回显 devCode，公网不会。 */
+    suspend fun sendSmsCode(baseUrl: String, phone: String): SmsCodeSendResponseDto =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).sendSmsCode(
+                    SmsCodeSendRequestDto(phoneNumber = phone.trim(), scene = "REGISTER"),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "验证码发送失败"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码发送失败")
+            env.data ?: throw IllegalStateException("验证码发送失败")
+        }
+
     suspend fun registerPatient(baseUrl: String, body: PatientRegisterDto): Pair<Session, String?> =
         withContext(Dispatchers.IO) {
             val env = try {

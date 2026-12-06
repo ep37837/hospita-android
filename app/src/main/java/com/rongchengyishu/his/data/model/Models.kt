@@ -62,6 +62,22 @@ data class ChangePasswordDto(
     @SerializedName("newPassword") val newPassword: String,
 )
 
+/* ---------------- 短信验证码 ---------------- */
+
+data class SmsCodeSendRequestDto(
+    @SerializedName("phoneNumber") val phoneNumber: String,
+    /** 场景：LOGIN / REGISTER。 */
+    @SerializedName("scene") val scene: String = "REGISTER",
+)
+
+data class SmsCodeSendResponseDto(
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Int = 0,
+    @SerializedName("mock") val mock: Boolean = false,
+    @SerializedName("hint") val hint: String? = null,
+    /** 仅本机演示环境回显；公网请求为空。 */
+    @SerializedName("devCode") val devCode: String? = null,
+)
+
 /* ---------------- 患者注册 ---------------- */
 
 data class PatientRegisterDto(
@@ -73,6 +89,7 @@ data class PatientRegisterDto(
     @SerializedName("age") val age: Int,
     @SerializedName("cardNumber") val cardNumber: String? = null,
     @SerializedName("homeAddress") val homeAddress: String,
+    @SerializedName("smsCode") val smsCode: String? = null,
     @SerializedName("captchaId") val captchaId: String? = null,
     @SerializedName("captchaCode") val captchaCode: String? = null,
 )
