@@ -104,6 +104,8 @@ class HisRepository(
                 LoginRequestDto(
                     loginId = loginId.trim(),
                     password = password,
+                    // 手机号登录走患者入口，其余（工号/管理员号）走员工入口。
+                    portal = if (loginId.trim().matches(Regex("^1\\d{10}$"))) "patient" else "staff",
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
                 ),
