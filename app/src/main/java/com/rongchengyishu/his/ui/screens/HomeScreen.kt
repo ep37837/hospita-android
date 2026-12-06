@@ -1,10 +1,12 @@
 package com.rongchengyishu.his.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,13 +31,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.R
 import com.rongchengyishu.his.ui.AppUiState
+import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
-import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.components.SectionHeader
+import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamDeep
+import com.rongchengyishu.his.ui.theme.CreamOnPine
+import com.rongchengyishu.his.ui.theme.Ink
+import com.rongchengyishu.his.ui.theme.LineColor
+import com.rongchengyishu.his.ui.theme.Mint
+import com.rongchengyishu.his.ui.theme.MintSoft
+import com.rongchengyishu.his.ui.theme.Muted
+import com.rongchengyishu.his.ui.theme.Paper
+import com.rongchengyishu.his.ui.theme.Pine
+import com.rongchengyishu.his.ui.theme.PineDeep
 import java.time.LocalTime
 
 @Composable
@@ -50,70 +67,113 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
         else -> "晚上好"
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize().background(Cream),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        // 松绿品牌头
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                    .background(Brush.verticalGradient(listOf(PineDeep, Pine))),
             ) {
-                Column {
-                    Text("$greeting，${session?.user?.realName ?: "朋友"}", style = MaterialTheme.typography.headlineSmall)
+                Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 26.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(R.drawable.emblem),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(17.dp))
+                                    .background(CreamOnPine),
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text(
+                                "蓉城医家",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = CreamOnPine,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                if (ui.online) "● 在线" else "● 离线",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (ui.online) Mint else CreamOnPine.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
                     Text(
-                        "${session?.user?.roleLabel ?: "患者"} · 蓉城医枢智慧医院",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "${greeting}，${session?.user?.realName ?: "朋友"}",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = CreamOnPine,
                     )
-                }
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        if (ui.online) "● 在线" else "● 演示",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (ui.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                        "${session?.user?.roleLabel ?: "患者"} · ${if (isStaff) "医护工作台" else "今天也要照顾好自己"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CreamOnPine.copy(alpha = 0.7f),
                     )
                 }
             }
         }
 
+        // AI 分诊
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0E7C66), Color(0xFF1F9E86)))),
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Pill(
-                        text = "AI + 本地模型",
-                        containerColor = Color.White.copy(alpha = 0.18f),
-                        contentColor = Color.White,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text("说说哪里不舒服", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Text(
-                        "智能分诊将根据症状推荐科室与医生，\n减少挂错科、重复排队。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.88f),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        modifier = Modifier
-                            .fillMaxWidth(0.55f)
-                            .clickable { onNavigate("triage") },
-                    ) {
+            Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.linearGradient(listOf(PineDeep, Pine.copy(alpha = 0.94f)))),
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Eyebrow("AI 智能分诊", color = Mint)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "说说哪里不舒服",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = CreamOnPine,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "根据症状推荐科室与医生，减少挂错科、重复排队。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CreamOnPine.copy(alpha = 0.72f),
+                        )
+                        Spacer(Modifier.height(16.dp))
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Mint)
+                                .clickable { onNavigate("triage") }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("开始分诊", style = MaterialTheme.typography.titleMedium, color = Color(0xFF0E7C66))
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF0E7C66))
+                            Text(
+                                "开始分诊",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = PineDeep,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = PineDeep,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -121,56 +181,91 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
         }
 
         if (isStaff) {
-            item { SectionHeader("工作台", subtitle = "医护与运营入口") }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    SectionHeader("工作台", subtitle = "医护与运营入口", eyebrow = "WORKSPACE")
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (roleCode.equals("DOCTOR", true)) {
-                        RoleEntry("🩺", "医生工作台", "候诊队列 / 患者", Modifier.weight(1f)) { onNavigate("doctor") }
+                        WorkEntry("🩺", "医生工作台", "候诊队列 / 患者", Modifier.weight(1f)) { onNavigate("doctor") }
                     } else {
-                        RoleEntry("📊", "运营看板", "挂号量 / 打卡率", Modifier.weight(1f)) { onNavigate("stats") }
+                        WorkEntry("📊", "运营看板", "挂号量 / 打卡率", Modifier.weight(1f)) { onNavigate("stats") }
                     }
-                    RoleEntry("⚙️", "连接设置", "后端地址 / 演示开关", Modifier.weight(1f)) { onNavigate("settings") }
+                    WorkEntry("⚙️", "连接设置", "后端地址 / 演示开关", Modifier.weight(1f)) { onNavigate("settings") }
                 }
             }
         }
 
         item {
-            SectionHeader("常用服务", subtitle = if (isStaff) "常用功能入口" else "患者端核心就医流程")
+            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                SectionHeader("常用服务", subtitle = if (isStaff) "常用功能入口" else "患者端核心就医流程", eyebrow = "SERVICES")
+            }
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickAction("📅", "挂号预约", "选科室选医生", modifier = Modifier.weight(1f)) { onNavigate("register") }
-                    QuickAction("🎟️", "候诊查询", "实时排队进度", modifier = Modifier.weight(1f)) { onNavigate("queue") }
+                    ServiceCard(
+                        image = R.drawable.card_registration,
+                        title = "挂号预约",
+                        subtitle = "选科室 · 选医生",
+                        modifier = Modifier.weight(1f),
+                    ) { onNavigate("register") }
+                    ServiceCard(
+                        image = R.drawable.card_guide,
+                        title = "候诊查询",
+                        subtitle = "实时排队进度",
+                        modifier = Modifier.weight(1f),
+                    ) { onNavigate("queue") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickAction("💊", "用药提醒", "打卡不漏服", modifier = Modifier.weight(1f)) { onNavigate("medication") }
-                    QuickAction("💬", "在线咨询", "图文问诊", modifier = Modifier.weight(1f)) { onNavigate("consult") }
+                    ServiceCard(
+                        image = R.drawable.card_navigation,
+                        title = "用药提醒",
+                        subtitle = "打卡不漏服",
+                        modifier = Modifier.weight(1f),
+                    ) { onNavigate("medication") }
+                    ServiceCard(
+                        image = R.drawable.card_notice,
+                        title = "在线咨询",
+                        subtitle = "图文问诊",
+                        modifier = Modifier.weight(1f),
+                    ) { onNavigate("consult") }
                 }
             }
         }
 
         item {
-            SectionHeader("热门科室", subtitle = "点击直达挂号")
+            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                SectionHeader("热门科室", subtitle = "点击直达挂号", eyebrow = "DEPARTMENTS")
+            }
         }
 
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 items(ui.departments) { dept ->
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.clickable { onNavigate("register") },
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Paper)
+                            .clickable { onNavigate("register") }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(dept.emoji, style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.height(4.dp))
-                            Text(dept.name, style = MaterialTheme.typography.labelLarge)
-                        }
+                        Text(dept.emoji, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(4.dp))
+                        Text(dept.name, style = MaterialTheme.typography.labelMedium, color = Ink)
                     }
                 }
             }
@@ -178,88 +273,144 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
 
         val next = ui.appointments.firstOrNull { it.status == "已预约" }
         item {
-            SectionHeader(
-                title = if (next == null) "还没有预约" else "最近预约",
-                subtitle = if (next == null) "去挂号预约，体验完整流程" else "请提前 15 分钟到院签到",
-                trailing = {
-                    Text(
-                        "全部",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { onNavigate("appointments") },
-                    )
-                },
-            )
+            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                SectionHeader(
+                    title = if (next == null) "还没有预约" else "最近预约",
+                    subtitle = if (next == null) "去挂号预约，体验完整流程" else "请提前 15 分钟到院签到",
+                    eyebrow = "NEXT VISIT",
+                    trailing = {
+                        Text(
+                            "全部",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Pine,
+                            modifier = Modifier.clickable { onNavigate("appointments") },
+                        )
+                    },
+                )
+            }
         }
 
         item {
-            if (next == null) {
-                HisCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBubble("🩺")
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("选择科室与医生，在线预约挂号", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "支持按日期/时段选号，实时显示余号",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                if (next == null) {
+                    HisCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(21.dp))
+                                    .background(CreamDeep),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("🩺") }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("选择科室与医生，在线预约挂号", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "支持按日期/时段选号，实时显示余号",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                HisCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text(
-                                "${next.departmentName} · ${next.doctorName}${next.doctorTitle}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Text(
-                                "${next.date} ${next.period} · 排队号 ${next.queueNumber}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
+                } else {
+                    HisCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .width(62.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Pine)
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        next.date.takeLast(2),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = CreamOnPine,
+                                    )
+                                    Text(
+                                        next.period,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CreamOnPine.copy(alpha = 0.8f),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${next.departmentName} · ${next.doctorName}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    "${next.date} · 排队号 ${next.queueNumber}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                            }
+                            Pill(text = next.status)
                         }
-                        Pill(text = next.status)
                     }
                 }
             }
         }
 
-        }
-}
-
-@Composable
-private fun QuickAction(
-    emoji: String,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    HisCard(modifier = modifier) {
-        Column(modifier = Modifier.clickable(onClick = onClick)) {
-            IconBubble(emoji)
-            Spacer(Modifier.height(10.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        item {
+            Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MintSoft.copy(alpha = 0.5f))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("💡", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "就诊小贴士：随身携带就诊卡，按叫号顺序就诊。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Pine,
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun RoleEntry(
+private fun ServiceCard(
+    image: Int,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(Paper)
+            .clickable(onClick = onClick),
+    ) {
+        Image(
+            painter = painterResource(image),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(88.dp),
+            contentScale = ContentScale.Crop,
+        )
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun WorkEntry(
     emoji: String,
     title: String,
     subtitle: String,
@@ -270,12 +421,8 @@ private fun RoleEntry(
         Column(modifier = Modifier.clickable(onClick = onClick)) {
             Text(emoji, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Muted)
         }
     }
 }

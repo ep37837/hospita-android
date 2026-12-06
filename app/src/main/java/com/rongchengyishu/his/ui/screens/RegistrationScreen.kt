@@ -35,6 +35,14 @@ import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
+import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamOnPine
+import com.rongchengyishu.his.ui.theme.Mint
+import com.rongchengyishu.his.ui.theme.MintSoft
+import com.rongchengyishu.his.ui.theme.Muted
+import com.rongchengyishu.his.ui.theme.Paper
+import com.rongchengyishu.his.ui.theme.Pine
+import com.rongchengyishu.his.ui.theme.PineDeep
 
 @Composable
 fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
@@ -42,7 +50,7 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
     val doctor = ui.doctors.firstOrNull { it.id == ui.selectedDoctorId }
     val slot = ui.slots.firstOrNull { it.id == ui.selectedSlotId }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(Cream)) {
         StepBar(
             steps = listOf("选科室", "选医生", "选时段"),
             current = when {
@@ -137,8 +145,8 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                 items(ui.slots) { s ->
                     val selected = s.id == ui.selectedSlotId
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (selected) Pine else Paper,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { vm.selectSlot(s.id) },
@@ -149,11 +157,15 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column {
-                                Text(s.date, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    s.date,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (selected) CreamOnPine else PineDeep,
+                                )
                                 Text(
                                     s.period,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) CreamOnPine.copy(alpha = 0.7f) else Muted,
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,10 +176,10 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                                         modifier = Modifier
                                             .size(24.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
+                                            .background(if (selected) Mint else MintSoft),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Filled.Check, contentDescription = null, tint = PineDeep, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -178,7 +190,7 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
         }
 
         if (slot != null && doctor != null) {
-            Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+            Surface(shadowElevation = 8.dp, color = Paper) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -187,11 +199,11 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("${doctor.name} · ${slot.date} ${slot.period}", style = MaterialTheme.typography.titleMedium)
+                        Text("${doctor.name} · ${slot.date} ${slot.period}", style = MaterialTheme.typography.titleMedium, color = PineDeep)
                         Text(
                             "挂号费 ¥${doctor.fee}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            color = Pine,
                         )
                     }
                     Button(
@@ -200,9 +212,13 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                             onNavigate("appointments")
                         },
                         enabled = !ui.busy,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = Pine,
+                            contentColor = CreamOnPine,
+                        ),
                     ) {
-                        Text("确认预约")
+                        Text("确认预约", modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 }
             }
@@ -212,7 +228,12 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        color = PineDeep,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+    )
 }
 
 @Composable
@@ -220,7 +241,7 @@ private fun StepBar(steps: List<String>, current: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(Paper)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

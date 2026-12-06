@@ -1,6 +1,8 @@
 package com.rongchengyishu.his.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -33,6 +38,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.ui.theme.LineColor
+import com.rongchengyishu.his.ui.theme.LineSoft
+import com.rongchengyishu.his.ui.theme.MintSoft
+import com.rongchengyishu.his.ui.theme.Muted
+import com.rongchengyishu.his.ui.theme.Paper
+import com.rongchengyishu.his.ui.theme.Pine
+
+/** 设计稿式眉标：小圆点 + 大写字母间距的小字。 */
+@Composable
+fun Eyebrow(text: String, color: Color = Pine, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,8 +83,19 @@ fun HisTopBar(
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .border(1.dp, LineColor, RoundedCornerShape(19.dp)),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         },
@@ -69,19 +111,21 @@ fun HisTopBar(
 fun SectionHeader(
     title: String,
     subtitle: String? = null,
+    eyebrow: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (eyebrow != null) Eyebrow(eyebrow)
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -94,15 +138,17 @@ fun SectionHeader(
 fun HisCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    border: BorderStroke? = BorderStroke(1.dp, LineSoft),
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = border,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) { content() }
+        Column(modifier = Modifier.padding(18.dp)) { content() }
     }
 }
 
@@ -115,19 +161,20 @@ fun Pill(
 ) {
     val bg = when {
         containerColor != Color.Unspecified -> containerColor
-        positive -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        positive -> MintSoft
+        else -> Color.Transparent
     }
     val fg = when {
         contentColor != Color.Unspecified -> contentColor
-        positive -> MaterialTheme.colorScheme.onPrimaryContainer
+        positive -> Pine
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .border(1.dp, if (positive) Color.Transparent else LineColor, RoundedCornerShape(999.dp))
+            .padding(horizontal = 11.dp, vertical = 4.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = fg)
     }
@@ -136,14 +183,15 @@ fun Pill(
 @Composable
 fun IconBubble(
     emoji: String,
-    size: Int = 44,
-    tint: Color = MaterialTheme.colorScheme.primaryContainer,
+    size: Int = 46,
+    tint: Color = Color.Transparent,
 ) {
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(size / 2.6f))
-            .background(tint),
+            .clip(RoundedCornerShape(size / 2f))
+            .background(if (tint == Color.Transparent) MaterialTheme.colorScheme.surfaceVariant else tint)
+            .border(1.dp, LineSoft, RoundedCornerShape(size / 2f)),
         contentAlignment = Alignment.Center,
     ) {
         Text(emoji, style = MaterialTheme.typography.titleLarge)
@@ -158,20 +206,16 @@ fun StatTile(
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Muted)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 value,
                 style = MaterialTheme.typography.headlineMedium,
                 color = accent,
-                fontWeight = FontWeight.Bold,
             )
             if (unit.isNotBlank()) {
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(3.dp))
                 Text(unit, style = MaterialTheme.typography.labelSmall, color = accent)
             }
         }
@@ -181,10 +225,10 @@ fun StatTile(
 @Composable
 fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Muted)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
@@ -196,10 +240,10 @@ fun EmptyState(text: String, hint: String? = null) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("🗂️", style = MaterialTheme.typography.displaySmall)
+        Text("◌", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.outline)
         Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (hint != null) {
-            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
     }
 }
@@ -211,32 +255,86 @@ fun LoadingBox(text: String = "加载中…") {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CircularProgressIndicator(
+            modifier = Modifier.size(26.dp),
+            strokeWidth = 2.dp,
+            color = Pine,
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted)
     }
 }
 
 @Composable
 fun DividerLine(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant),
-    )
+    Box(modifier = modifier.fillMaxWidth().height(1.dp).background(LineSoft))
 }
 
 @Composable
 fun Badge(text: String, positive: Boolean = true) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = if (positive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (positive) MintSoft else MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = if (positive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (positive) Pine else Muted,
         )
     }
+}
+
+/** 深松绿主按钮：设计稿里的胶囊 CTA。 */
+@Composable
+fun HisPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(999.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Pine,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = Muted,
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.titleSmall, letterSpacing = 2.sp)
+    }
+}
+
+@Composable
+fun HisGhostButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(46.dp),
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, LineColor),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Pine),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun PaperSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(26.dp))
+            .background(Paper)
+            .border(1.dp, LineSoft, RoundedCornerShape(26.dp)),
+    ) { content() }
 }

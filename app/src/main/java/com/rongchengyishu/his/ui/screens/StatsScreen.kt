@@ -1,6 +1,5 @@
 package com.rongchengyishu.his.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,9 @@ import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.SectionHeader
 import com.rongchengyishu.his.ui.components.StatTile
+import com.rongchengyishu.his.ui.theme.Cream
+import androidx.compose.foundation.background
+
 
 @Composable
 fun StatsScreen(ui: AppUiState) {
@@ -35,7 +37,7 @@ fun StatsScreen(ui: AppUiState) {
     val days = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(Cream),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

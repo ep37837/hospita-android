@@ -1,37 +1,36 @@
-package com.rongchengyishu.his.ui.screens
+﻿package com.rongchengyishu.his.ui.screens
 
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,222 +45,381 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.R
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.HisPrimaryButton
+import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamDeep
+import com.rongchengyishu.his.ui.theme.CreamOnPine
+import com.rongchengyishu.his.ui.theme.Ink
+import com.rongchengyishu.his.ui.theme.LineColor
+import com.rongchengyishu.his.ui.theme.Mint
+import com.rongchengyishu.his.ui.theme.Muted
+import com.rongchengyishu.his.ui.theme.Paper
+import com.rongchengyishu.his.ui.theme.Pine
+import com.rongchengyishu.his.ui.theme.PineDeep
+import com.rongchengyishu.his.ui.theme.PineSoft
 
+/**
+ * 登录页：按 design/登录页设计稿-单屏版-v8 落地。
+ * 深松绿品牌头 + 护士吉祥物 + 米色纸片卡 + 患者/员工页签 + 胶囊输入 + 深绿胶囊 CTA。
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
-    var loginId by rememberSaveable { mutableStateOf("H001") }
+    var loginId by rememberSaveable { mutableStateOf("13800000012") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var demoMode by rememberSaveable { mutableStateOf(false) }
     var captchaInput by rememberSaveable { mutableStateOf("") }
+    var tab by rememberSaveable { mutableStateOf(0) } // 0 患者 1 员工
+    val isPatient = tab == 0
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .background(MaterialTheme.colorScheme.background),
+            .background(Cream),
     ) {
+        // 品牌头
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xFF0E7C66), Color(0xFF16A085), Color(0xFF3FB59B)))),
+                .height(300.dp)
+                .background(
+                    Brush.verticalGradient(listOf(PineDeep, Pine, PineSoft)),
+                ),
+        ) {
+            Column(modifier = Modifier.statusBarsPadding().padding(start = 24.dp, top = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.emblem),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(CreamOnPine),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            "蓉城医家",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = CreamOnPine,
+                        )
+                        Text(
+                            "RONGCHENG MEDICAL HOME",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CreamOnPine.copy(alpha = 0.55f),
+                            letterSpacing = 2.sp,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        "教学演示项目 · 智慧就医",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Mint,
+                        letterSpacing = 1.sp,
+                    )
+                }
+            }
+            Image(
+                painter = painterResource(R.drawable.nurse_mascot),
+                contentDescription = "蓉城医家导诊护士",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp)
+                    .height(210.dp),
+                contentScale = ContentScale.Fit,
+            )
+        }
+
+        // 纸片登录卡
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-34).dp)
+                .padding(horizontal = 18.dp),
         ) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(24.dp),
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(34.dp))
+                    .background(Paper)
+                    .border(1.dp, LineColor, RoundedCornerShape(34.dp))
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
             ) {
-                Text("🏥", style = MaterialTheme.typography.displaySmall)
-                Spacer(Modifier.height(8.dp))
+                // 页签
+                Row(verticalAlignment = Alignment.Bottom) {
+                    TabTitle("患者登录", selected = isPatient) { tab = 0 }
+                    Spacer(Modifier.width(22.dp))
+                    TabTitle("员工登录", selected = !isPatient) { tab = 1 }
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "蓉城医枢",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    if (isPatient) "手机号 + 就诊卡密码，查看预约与报告"
+                    else "工号 + 密码，进入医生 / 药房 / 管理后台",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
                 )
-                Text(
-                    "智慧医院 · 一体化就医服务",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-            }
-        }
+                Spacer(Modifier.height(18.dp))
 
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("账号登录", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(4.dp))
+                PillField(
+                    value = loginId,
+                    onValueChange = { loginId = it },
+                    placeholder = if (isPatient) "手机号 / 就诊卡号" else "工号 / 手机号",
+                    keyboardType = if (isPatient) KeyboardType.Phone else KeyboardType.Text,
+                    imeAction = ImeAction.Next,
+                )
+                Spacer(Modifier.height(12.dp))
+                PillField(
+                    value = password,
+                    onValueChange = { password = it },
+                    placeholder = "密码",
+                    isPassword = true,
+                    imeAction = ImeAction.Done,
+                )
+
+                if (ui.captchaRequired) {
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        "支持工号 / 手机号 / 邮箱登录",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "请输入图形验证码",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Pine,
                     )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = loginId,
-                        onValueChange = { loginId = it },
-                        label = { Text("账号") },
-                        leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("密码") },
-                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done,
-                        ),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    if (ui.captchaRequired) {
-                        Text(
-                            "请输入图形验证码",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val captchaBitmap = remember(ui.captchaImageBase64) {
-                                ui.captchaImageBase64?.let { raw ->
-                                    runCatching {
-                                        val bytes = Base64.decode(raw, Base64.DEFAULT)
-                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                    }.getOrNull()
-                                }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val captchaBitmap = remember(ui.captchaImageBase64) {
+                            ui.captchaImageBase64?.let { raw ->
+                                runCatching {
+                                    val bytes = Base64.decode(raw, Base64.DEFAULT)
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                }.getOrNull()
                             }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .width(132.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CreamDeep),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             if (captchaBitmap != null) {
                                 Image(
                                     bitmap = captchaBitmap.asImageBitmap(),
                                     contentDescription = "图形验证码",
-                                    modifier = Modifier
-                                        .height(40.dp)
-                                        .width(120.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
+                                    modifier = Modifier.height(42.dp).width(128.dp),
                                 )
                             } else {
-                                Text("验证码加载中…", style = MaterialTheme.typography.bodySmall)
+                                Text("加载中…", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { vm.refreshCaptcha() }) { Text("换一张") }
                         }
-                        OutlinedTextField(
-                            value = captchaInput,
-                            onValueChange = { captchaInput = it },
-                            label = { Text("验证码") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { vm.refreshCaptcha() }) { Text("换一张", color = PineSoft) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    PillField(
+                        value = captchaInput,
+                        onValueChange = { captchaInput = it },
+                        placeholder = "验证码",
+                        imeAction = ImeAction.Done,
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("演示模式", style = MaterialTheme.typography.titleSmall, color = Ink)
+                        Text(
+                            "关闭后连接后端真实账号",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Muted,
                         )
-                        Spacer(Modifier.height(16.dp))
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text("演示模式", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "无需后端，使用内置演示数据",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = demoMode, onCheckedChange = { demoMode = it })
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }) },
-                        enabled = !ui.busy,
+                    Switch(
+                        checked = demoMode,
+                        onCheckedChange = { demoMode = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CreamOnPine,
+                            checkedTrackColor = Pine,
+                            uncheckedThumbColor = Paper,
+                            uncheckedTrackColor = CreamDeep,
+                            uncheckedBorderColor = LineColor,
+                        ),
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                if (ui.busy) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Pine),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (ui.busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
-                            Text("登 录", style = MaterialTheme.typography.titleMedium)
-                        }
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = CreamOnPine,
+                        )
                     }
+                } else {
+                    HisPrimaryButton(
+                        text = "登 录",
+                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }) },
+                    )
+                }
+                if (ui.message != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        ui.message ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
+        }
 
-            Spacer(Modifier.height(20.dp))
-            Text("演示账号（密码均为 123456）", style = MaterialTheme.typography.labelLarge)
+        // 演示账号
+        Column(modifier = Modifier.padding(horizontal = 22.dp).offset(y = (-14).dp)) {
+            Text(
+                "演示账号 · 密码均为 123456",
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted,
+                letterSpacing = 1.sp,
+            )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DemoChip("患者 H001") { loginId = "H001"; password = "123456"; demoMode = true }
-                DemoChip("医生 K001") { loginId = "K001"; password = "123456"; demoMode = true }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DemoChip("管理员 A001") { loginId = "A001"; password = "123456"; demoMode = true }
-                DemoChip("药房 Y001") { loginId = "Y001"; password = "123456"; demoMode = true }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DemoChip("真实患者 13800000012") {
-                    loginId = "13800000012"; password = "123456"; demoMode = false
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DemoChip("患者 13800000012", selected = isPatient) {
+                    loginId = "13800000012"; password = "123456"; demoMode = false; tab = 0
+                }
+                DemoChip("医生 K001", selected = !isPatient) {
+                    loginId = "K001"; password = "123456"; demoMode = false; tab = 1
+                }
+                DemoChip("药房 Y001") {
+                    loginId = "Y001"; password = "123456"; demoMode = false; tab = 1
+                }
+                DemoChip("管理员 A001") {
+                    loginId = "A001"; password = "123456"; demoMode = false; tab = 1
+                }
+                DemoChip("离线演示 H001") {
+                    loginId = "H001"; password = "123456"; demoMode = true; tab = 0
                 }
             }
-
-            Spacer(Modifier.height(24.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .padding(14.dp),
-            ) {
-                Text(
-                    "提示：关闭演示模式后仅连接后端服务（默认 http://10.0.2.2:8080，可在「我的-连接设置」修改）。" +
-                        "真实账号：A001 / K001 / Y001（员工），患者用手机号 13800000012，口令均为 123456；" +
-                        "H001 仅演示模式可用。连续输错两次后会出现图形验证码，需按图片输入。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "关闭演示模式后连接后端（默认 http://10.0.2.2:8080，可在「我的-连接设置」修改）。" +
+                    "连续输错后需输入图形验证码。",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+                textAlign = TextAlign.Start,
+            )
+            Spacer(Modifier.height(28.dp))
+            Text(
+                "© 2026 蓉城医家 · 教学演示项目",
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun DemoChip(label: String, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            labelColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = AssistChipDefaults.assistChipBorder(
-            enabled = true,
-            borderColor = MaterialTheme.colorScheme.outlineVariant,
+private fun TabTitle(text: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text,
+            style = if (selected) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+            color = if (selected) Pine else Muted.copy(alpha = 0.75f),
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .height(2.dp)
+                .width(if (selected) 26.dp else 0.dp)
+                .background(Pine, RoundedCornerShape(1.dp)),
+        )
+    }
+}
+
+@Composable
+private fun PillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    isPassword: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Next,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = Muted, style = MaterialTheme.typography.bodyLarge) },
+        singleLine = true,
+        shape = RoundedCornerShape(999.dp),
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        modifier = Modifier.fillMaxWidth(),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = CreamDeep,
+            unfocusedContainerColor = CreamDeep,
+            focusedBorderColor = Pine.copy(alpha = 0.45f),
+            unfocusedBorderColor = Color.Transparent,
+            focusedTextColor = Ink,
+            unfocusedTextColor = Ink,
+            cursorColor = Pine,
         ),
     )
 }
+
+@Composable
+private fun DemoChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .border(1.dp, if (selected) Color.Transparent else LineColor, RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) Pine else Muted,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
+

@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.Pill
+import com.rongchengyishu.his.ui.theme.Cream
+import androidx.compose.foundation.background
 
 private data class EndpointGroup(val name: String, val endpoints: List<String>)
 
@@ -55,10 +57,11 @@ private val groups = listOf(
     )),
 )
 
+
 @Composable
 fun ApiDocScreen() {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(Cream),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

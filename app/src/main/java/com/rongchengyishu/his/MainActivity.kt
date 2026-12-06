@@ -4,8 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -108,28 +112,46 @@ fun HisApp(vm: AppViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (route in tabs.map { it.route }) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = {
-                                if (route != tab.route) {
-                                    // 不保存/恢复二级页面状态：否则从「挂号预约」深栈点「首页」时，
-                                    // restoreState 会把刚被弹出的预约页恢复回来，表现为“点了没反应”。
-                                    nav.navigate(tab.route) {
-                                        popUpTo("home") { inclusive = false }
-                                        launchSingleTop = true
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                    ) {
+                        tabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = route == tab.route,
+                                onClick = {
+                                    if (route != tab.route) {
+                                        // 不保存/恢复二级页面状态：否则从「挂号预约」深栈点「首页」时，
+                                        // restoreState 会把刚被弹出的预约页恢复回来，表现为“点了没反应”。
+                                        nav.navigate(tab.route) {
+                                            popUpTo("home") { inclusive = false }
+                                            launchSingleTop = true
+                                        }
                                     }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            ),
-                        )
+                                },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = {
+                                    Text(
+                                        tab.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = com.rongchengyishu.his.ui.theme.Pine,
+                                    selectedTextColor = com.rongchengyishu.his.ui.theme.Pine,
+                                    indicatorColor = com.rongchengyishu.his.ui.theme.MintSoft,
+                                    unselectedIconColor = com.rongchengyishu.his.ui.theme.Muted,
+                                    unselectedTextColor = com.rongchengyishu.his.ui.theme.Muted,
+                                ),
+                            )
+                        }
                     }
                 }
             }

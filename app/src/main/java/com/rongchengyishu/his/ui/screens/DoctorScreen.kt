@@ -1,6 +1,5 @@
 package com.rongchengyishu.his.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +30,8 @@ import com.rongchengyishu.his.ui.components.InfoRow
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.components.SectionHeader
 import com.rongchengyishu.his.ui.components.StatTile
+import com.rongchengyishu.his.ui.theme.Cream
+import androidx.compose.foundation.background
 
 private data class WaitingPatient(
     val name: String,
@@ -48,13 +49,14 @@ private val waitingPatients = listOf(
     WaitingPatient("赵磊", "男", 28, "右膝扭伤，肿胀", "诊中", "普通"),
 )
 
+
 @Composable
 fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
     val doctor = ui.doctors.firstOrNull { it.id == ui.session?.user?.doctorId }
         ?: ui.doctors.firstOrNull { it.id == "K001" }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(Cream),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -1,107 +1,136 @@
 package com.rongchengyishu.his.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-/* 品牌色：青绿（医疗信任）+ 蓝（技术感）+ 暖橙（提示） */
-val Teal700 = Color(0xFF0E7C66)
-val Teal500 = Color(0xFF16A085)
-val Teal100 = Color(0xFFD8F1EA)
-val Blue700 = Color(0xFF1F6FB2)
-val Blue100 = Color(0xFFDCEAF6)
-val Amber600 = Color(0xFFC46A2F)
-val Amber100 = Color(0xFFFBE8D8)
-val Ink900 = Color(0xFF10231F)
-val Ink700 = Color(0xFF33514B)
-val Ink500 = Color(0xFF5B7671)
-val Surface = Color(0xFFF7FAF9)
-val CardWhite = Color(0xFFFFFFFF)
+/*
+ * 视觉语言：取自 design/ 下的 Web 设计稿（蓉城医家）
+ *  松墨绿（pine）为品牌主色，米纸底色（cream/paper），薄荷绿点缀（mint），
+ *  标题用宋体衬线，正文用无衬线，细线分隔，大圆角纸片卡片。
+ */
+val Pine = Color(0xFF0A3A2C)
+val PineDeep = Color(0xFF062A21)
+val PineSoft = Color(0xFF14503E)
+val Cream = Color(0xFFF4EFE4)
+val Paper = Color(0xFFFFFCF5)
+val CreamDeep = Color(0xFFEAE4D6)
+val Mint = Color(0xFF86EFBF)
+val MintSoft = Color(0xFFC9F5DD)
+val Ink = Color(0xFF12241E)
+val Muted = Color(0xFF5D6B62)
+val LineColor = Color(0x290A3A2C)
+val LineSoft = Color(0x140A3A2C)
+val BrandRed = Color(0xFF9E3535)
+val BrandAmber = Color(0xFF9A6B1E)
+val CreamOnPine = Color(0xFFFBF7EA)
 
 private val LightColors = lightColorScheme(
-    primary = Teal700,
-    onPrimary = Color.White,
-    primaryContainer = Teal100,
-    onPrimaryContainer = Teal700,
-    secondary = Blue700,
-    onSecondary = Color.White,
-    secondaryContainer = Blue100,
-    onSecondaryContainer = Blue700,
-    tertiary = Amber600,
-    onTertiary = Color.White,
-    tertiaryContainer = Amber100,
-    onTertiaryContainer = Amber600,
-    background = Surface,
-    onBackground = Ink900,
-    surface = CardWhite,
-    onSurface = Ink900,
-    surfaceVariant = Color(0xFFEAF1EF),
-    onSurfaceVariant = Ink700,
-    outline = Color(0xFFBFCFCB),
-    outlineVariant = Color(0xFFDDE7E4),
-    error = Color(0xFFB3261E),
+    primary = Pine,
+    onPrimary = CreamOnPine,
+    primaryContainer = MintSoft,
+    onPrimaryContainer = PineDeep,
+    secondary = PineSoft,
+    onSecondary = CreamOnPine,
+    secondaryContainer = CreamDeep,
+    onSecondaryContainer = PineDeep,
+    tertiary = BrandAmber,
+    onTertiary = CreamOnPine,
+    tertiaryContainer = Color(0xFFF3E3C8),
+    onTertiaryContainer = Color(0xFF5B3F0E),
+    background = Cream,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = CreamDeep,
+    onSurfaceVariant = Muted,
+    outline = Color(0xFFC3CBBD),
+    outlineVariant = LineColor,
+    error = BrandRed,
+    onError = CreamOnPine,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF6FD7C0),
-    onPrimary = Color(0xFF06322A),
-    primaryContainer = Color(0xFF0F4A3F),
-    onPrimaryContainer = Color(0xFFA9EFDF),
-    secondary = Color(0xFF9CC6EE),
-    onSecondary = Color(0xFF0B2A44),
-    tertiary = Color(0xFFF0B27C),
-    onTertiary = Color(0xFF3A1D08),
-    background = Color(0xFF0C1513),
-    onBackground = Color(0xFFE4EFEC),
-    surface = Color(0xFF13201D),
-    onSurface = Color(0xFFE4EFEC),
-    surfaceVariant = Color(0xFF22302C),
-    onSurfaceVariant = Color(0xFFC2D3CE),
-)
+/** 设计稿的宋体标题栈；Android 上用系统 serif（思源宋体 CJK）。 */
+val SerifFamily: FontFamily = FontFamily.Serif
+val SansFamily: FontFamily = FontFamily.SansSerif
 
 private val HisTypography = Typography(
-    displaySmall = TextStyle(fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold),
-    headlineMedium = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
-    headlineSmall = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 22.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    displaySmall = TextStyle(
+        fontFamily = SerifFamily, fontSize = 34.sp, lineHeight = 42.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = SerifFamily, fontSize = 28.sp, lineHeight = 36.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp,
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = SerifFamily, fontSize = 23.sp, lineHeight = 32.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = SerifFamily, fontSize = 20.sp, lineHeight = 28.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = SerifFamily, fontSize = 17.sp, lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = SansFamily, fontSize = 14.sp, lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    bodyLarge = TextStyle(fontFamily = SansFamily, fontSize = 15.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = SansFamily, fontSize = 13.5.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = SansFamily, fontSize = 12.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(
+        fontFamily = SansFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = SansFamily, fontSize = 12.sp, lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.04.sp,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = SansFamily, fontSize = 10.5.sp, lineHeight = 14.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.16.sp,
+    ),
+)
+
+private val HisShapes = Shapes(
+    extraSmall = RoundedCornerShape(8),
+    small = RoundedCornerShape(12),
+    medium = RoundedCornerShape(18),
+    large = RoundedCornerShape(26),
+    extraLarge = RoundedCornerShape(34),
 )
 
 @Composable
-fun HisTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    val colorScheme = if (darkTheme) DarkColors else LightColors
+fun HisTheme(content: @Composable () -> Unit) {
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                isAppearanceLightStatusBars = true
+                isAppearanceLightNavigationBars = true
             }
         }
     }
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = LightColors,
         typography = HisTypography,
+        shapes = HisShapes,
         content = content,
     )
 }
