@@ -214,58 +214,6 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
             }
         }
 
-        if (!isStaff) {
-            item {
-                Box(modifier = Modifier.padding(horizontal = 18.dp)) {
-                    HisCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onNavigate("notifications") }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(MintSoft),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("🔔", style = MaterialTheme.typography.titleMedium)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "消息中心",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = Ink,
-                                    )
-                                    if (unread > 0) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Pill("$unread 条未读", containerColor = Pine, contentColor = Mint)
-                                    }
-                                }
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    if (unread > 0) "医生回复、配药完成的最新提醒" else "医生回复与配药提醒 / 历史咨询记录",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Muted,
-                                )
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = Muted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         if (isStaff) {
             item {
                 Column(modifier = Modifier.padding(horizontal = 18.dp)) {

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.BuildConfig
+import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Badge
@@ -87,9 +89,9 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceAround,
                 ) {
-                    StatItem("预约", "${ui.appointments.size}")
-                    StatItem("今日打卡", "${ui.checkIns.size}")
-                    StatItem("问诊消息", "${ui.messages.size}")
+                    StatItem("预约", "${ui.appointments.size}") { onNavigate("appointments") }
+                    StatItem("今日打卡", "${ui.checkIns.size}") { onNavigate("medication") }
+                    StatItem("问诊消息", "${ui.messages.size}") { onNavigate("consult") }
                 }
             }
         }
@@ -104,6 +106,19 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                         DividerLine()
                         MenuRow(Icons.Filled.Refresh, "重置演示数据", "清空预约、打卡、消息") { vm.resetData() }
                     }
+                }
+            }
+        }
+
+        if (user?.roleCode.equals("PATIENT", true)) {
+            val unread = NotificationStore.unreadCount(user?.realName ?: "")
+            item {
+                HisCard {
+                    MenuRow(
+                        Icons.Filled.Notifications,
+                        "消息中心",
+                        if (unread > 0) "医生回复与配药提醒 · $unread 条未读" else "医生回复与配药提醒 / 历史咨询记录",
+                    ) { onNavigate("notifications") }
                 }
             }
         }
@@ -152,8 +167,14 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
 }
 
 @Composable
-private fun StatItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatItem(label: String, value: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+    ) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
