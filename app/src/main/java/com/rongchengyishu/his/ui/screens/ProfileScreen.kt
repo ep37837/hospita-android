@@ -83,15 +83,18 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             }
         }
 
-        item {
-            HisCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                ) {
-                    StatItem("预约", "${ui.appointments.size}") { onNavigate("appointments") }
-                    StatItem("今日打卡", "${ui.checkIns.size}") { onNavigate("medication") }
-                    StatItem("问诊消息", "${ui.messages.size}") { onNavigate("consult") }
+        // 预约/打卡/问诊是患者专属数据，医生与药房不展示。
+        if (user?.roleCode.equals("PATIENT", true)) {
+            item {
+                HisCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                    ) {
+                        StatItem("预约", "${ui.appointments.size}") { onNavigate("appointments") }
+                        StatItem("今日打卡", "${ui.checkIns.size}") { onNavigate("medication") }
+                        StatItem("问诊消息", "${ui.messages.size}") { onNavigate("consult") }
+                    }
                 }
             }
         }
