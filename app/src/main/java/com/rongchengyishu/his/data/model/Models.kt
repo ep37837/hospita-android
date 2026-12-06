@@ -21,6 +21,19 @@ data class LoginRequestDto(
     @SerializedName("password") val password: String,
     @SerializedName("method") val method: String = "PASSWORD",
     @SerializedName("deviceId") val deviceId: String? = null,
+    @SerializedName("captchaId") val captchaId: String? = null,
+    @SerializedName("captchaCode") val captchaCode: String? = null,
+)
+
+/**
+ * 图形验证码（服务端在连续失败达阈值后强制校验）。
+ * `imageBase64` 为 PNG 的 Base64 文本，不含答案。
+ */
+data class CaptchaDto(
+    @SerializedName("captchaId") val captchaId: String? = null,
+    @SerializedName("imageBase64") val imageBase64: String? = null,
+    @SerializedName("imageType") val imageType: String? = null,
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Int? = null,
 )
 
 data class UserSummaryDto(

@@ -3,6 +3,7 @@ package com.rongchengyishu.his.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.rongchengyishu.his.data.CaptchaRequiredException
 import com.rongchengyishu.his.data.HisRepository
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
@@ -43,6 +44,10 @@ data class AppUiState(
     val stats: StatsOverview? = null,
     val triage: TriageResult? = null,
     val message: String? = null,
+    /** 连续登录失败后服务端要求图形验证码。 */
+    val captchaRequired: Boolean = false,
+    val captchaId: String? = null,
+    val captchaImageBase64: String? = null,
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -110,14 +115,24 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
-    fun login(loginId: String, password: String, demoMode: Boolean) {
+    fun login(loginId: String, password: String, demoMode: Boolean, captchaCode: String? = null) {
         if (loginId.isBlank()) {
             toast("请输入账号")
             return
         }
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
-            val result = runCatching { repo.login(_ui.value.config.baseUrl, loginId, password, demoMode) }
+            val state = _ui.value
+            val result = runCatching {
+                repo.login(
+                    baseUrl = state.config.baseUrl,
+                    loginId = loginId,
+                    password = password,
+                    demoMode = demoMode,
+                    captchaId = state.captchaId,
+                    captchaCode = captchaCode,
+                )
+            }
             result.onSuccess { (session, usedDemo) ->
                 val config = _ui.value.config.copy(demoMode = usedDemo)
                 repo.saveConfig(config)
@@ -129,13 +144,49 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                         config = config,
                         online = online,
                         busy = false,
+                        captchaRequired = false,
+                        captchaId = null,
+                        captchaImageBase64 = null,
                         message = if (usedDemo) "已进入演示模式（本地演示数据）" else "登录成功",
                     )
                 }
                 refreshBusiness()
-            }.onFailure {
-                _ui.update { state -> state.copy(busy = false, message = "登录失败：${it.message ?: "请检查网络"}") }
+            }.onFailure { error ->
+                if (error is CaptchaRequiredException) {
+                    _ui.update { it.copy(busy = false, message = error.message ?: "请输入图形验证码") }
+                    loadCaptcha()
+                } else {
+                    _ui.update { state2 ->
+                        state2.copy(busy = false, message = "登录失败：${error.message ?: "请检查网络"}")
+                    }
+                }
             }
+        }
+    }
+
+    /** 获取（或刷新）图形验证码；服务端连续失败达阈值后会要求。 */
+    fun refreshCaptcha() {
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            loadCaptcha()
+            _ui.update { it.copy(busy = false) }
+        }
+    }
+
+    private suspend fun loadCaptcha() {
+        val captcha = runCatching { repo.captcha(_ui.value.config.baseUrl) }.getOrNull()
+        val captchaId = captcha?.captchaId
+        val image = captcha?.imageBase64
+        if (captchaId.isNullOrBlank() || image.isNullOrBlank()) {
+            _ui.update { it.copy(message = "验证码获取失败，请检查后端地址") }
+            return
+        }
+        _ui.update {
+            it.copy(
+                captchaRequired = true,
+                captchaId = captchaId,
+                captchaImageBase64 = image,
+            )
         }
     }
 

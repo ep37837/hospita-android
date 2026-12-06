@@ -71,6 +71,8 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - 启动时对 `GET /api/health` 做 2.5 s 探测只用于显示「在线/离线」状态；**登录与分诊是否走真实接口由「演示模式」开关决定，开关关闭时永远请求后端，失败直接报错，不会偷偷切到演示数据**。
 - 明文 HTTP 仅允许 `10.0.2.2 / 127.0.0.1 / localhost`；其他地址必须 HTTPS，否则保存连接设置时会被拦下（`network_security_config.xml` + 地址校验）。
 - 统一响应信封 `{ code, message, data, timestamp }`，成功码 `0000`；登录返回 `LoginResponse(token, refreshToken, expiresInSeconds, user)`。
+- 关闭演示模式后请用真实账号：`A001 / K001 / Y001`（员工），患者用手机号 `13800000012`，口令均为 `123456`；`H001` 仅演示模式可用。
+- 连续输错密码后服务端会要求图形验证码（`GET /api/v1/auth/captcha`，PNG）：App 登录页会自动展示验证码图片与输入框，可「换一张」后重新提交。
 - 78 个后端端点的完整清单：`docs/BACKEND_API.md`，App 内「接口清单」页可离线查阅。
 - 本项目已在 Windows + MySQL 8.4 + Spring Boot 3.3 的本地环境实测：关掉演示模式后用 `A001/123456` 登录，首页显示「系统管理员 · 在线」；未接后端时打开演示模式同样可完整演示。
 
@@ -101,6 +103,7 @@ HisRepository ── 唯一数据入口：在线/离线双源编排
 - `network_security_config.xml` 默认禁止明文流量，仅模拟器/本机回环白名单允许 HTTP；连接设置页对非白名单 HTTP 地址红字提示并禁止保存。
 - `allowBackup=false`，备份/迁移规则排除 DataStore；退出登录与切换账号都会清空业务缓存。
 - 非登录接口的 HTTP 401 自动清会话并提示重新登录。
+- 登录页支持服务端图形验证码：错误达阈值后自动显示 PNG 验证码（服务端不再输出可解析的 SVG 明文），输入后带 `captchaId/captchaCode` 重新提交。
 
 ## 8. 测试与验收
 

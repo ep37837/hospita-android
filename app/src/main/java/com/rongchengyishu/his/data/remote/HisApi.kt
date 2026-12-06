@@ -3,6 +3,7 @@ package com.rongchengyishu.his.data.remote
 import com.rongchengyishu.his.data.model.AdviceRequestDto
 import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
+import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
@@ -27,6 +28,9 @@ interface HisApi {
 
     @POST("/api/v1/auth/login")
     suspend fun login(@Body body: LoginRequestDto): ApiEnvelope<LoginResponseDto>
+
+    @GET("/api/v1/auth/captcha")
+    suspend fun captcha(): ApiEnvelope<CaptchaDto>
 
     @GET("/api/v1/auth/me")
     suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>

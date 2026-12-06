@@ -1,5 +1,8 @@
 package com.rongchengyishu.his.ui.screens
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +59,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
     var loginId by rememberSaveable { mutableStateOf("H001") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var demoMode by rememberSaveable { mutableStateOf(false) }
+    var captchaInput by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -128,6 +133,46 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
                         ),
                     )
                     Spacer(Modifier.height(16.dp))
+                    if (ui.captchaRequired) {
+                        Text(
+                            "请输入图形验证码",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val captchaBitmap = remember(ui.captchaImageBase64) {
+                                ui.captchaImageBase64?.let { raw ->
+                                    runCatching {
+                                        val bytes = Base64.decode(raw, Base64.DEFAULT)
+                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    }.getOrNull()
+                                }
+                            }
+                            if (captchaBitmap != null) {
+                                Image(
+                                    bitmap = captchaBitmap.asImageBitmap(),
+                                    contentDescription = "图形验证码",
+                                    modifier = Modifier
+                                        .height(40.dp)
+                                        .width(120.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                )
+                            } else {
+                                Text("验证码加载中…", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { vm.refreshCaptcha() }) { Text("换一张") }
+                        }
+                        OutlinedTextField(
+                            value = captchaInput,
+                            onValueChange = { captchaInput = it },
+                            label = { Text("验证码") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -145,7 +190,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
                     }
                     Spacer(Modifier.height(16.dp))
                     Button(
-                        onClick = { vm.login(loginId, password, demoMode) },
+                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }) },
                         enabled = !ui.busy,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -178,6 +223,12 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
                 DemoChip("管理员 A001") { loginId = "A001"; password = "123456"; demoMode = true }
                 DemoChip("药房 Y001") { loginId = "Y001"; password = "123456"; demoMode = true }
             }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DemoChip("真实患者 13800000012") {
+                    loginId = "13800000012"; password = "123456"; demoMode = false
+                }
+            }
 
             Spacer(Modifier.height(24.dp))
             Box(
@@ -188,8 +239,9 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel) {
                     .padding(14.dp),
             ) {
                 Text(
-                    "提示：关闭演示模式后仅连接后端服务（默认 http://10.0.2.2:8080，可在「我的-连接设置」修改）；" +
-                        "后端未启动时登录会直接失败并提示，不会自动切换为演示数据。",
+                    "提示：关闭演示模式后仅连接后端服务（默认 http://10.0.2.2:8080，可在「我的-连接设置」修改）。" +
+                        "真实账号：A001 / K001 / Y001（员工），患者用手机号 13800000012，口令均为 123456；" +
+                        "H001 仅演示模式可用。连续输错两次后会出现图形验证码，需按图片输入。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )

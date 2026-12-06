@@ -7,6 +7,7 @@ import com.rongchengyishu.his.data.model.AdviceRequestDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
+import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
 import com.rongchengyishu.his.data.model.Department
@@ -28,6 +29,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalTime
+
+/**
+ * 服务端要求图形验证码（连续失败达阈值）：UI 需展示验证码并带上 captchaId / captchaCode 重试。
+ */
+class CaptchaRequiredException(message: String) : Exception(message)
 
 /**
  * 数据仓储：
@@ -86,22 +92,37 @@ class HisRepository(
         loginId: String,
         password: String,
         demoMode: Boolean,
+        captchaId: String? = null,
+        captchaCode: String? = null,
     ): Pair<Session, Boolean> = withContext(Dispatchers.IO) {
         if (demoMode) {
             // 演示登录必须由用户显式开启演示模式，且真实校验演示口令。
             return@withContext demoLogin(loginId, password) to true
         }
         val env = try {
-            ApiFactory.api(baseUrl).login(LoginRequestDto(loginId.trim(), password))
+            ApiFactory.api(baseUrl).login(
+                LoginRequestDto(
+                    loginId = loginId.trim(),
+                    password = password,
+                    captchaId = captchaId?.takeIf { it.isNotBlank() },
+                    captchaCode = captchaCode?.takeIf { it.isNotBlank() },
+                ),
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
             // 账号密码错误等业务失败是 HTTP 4xx，响应体里才有真实原因，不能当成网络故障。
-            val message = runCatching {
+            val payload = runCatching {
                 e.response()?.errorBody()?.string()
-                    ?.let { Gson().fromJson(it, ApiEnvelope::class.java)?.message }
+                    ?.let { Gson().fromJson(it, ApiEnvelope::class.java) }
             }.getOrNull()
-            throw IllegalStateException(message ?: "登录失败（HTTP ${e.code()}），请检查账号或密码", e)
+            if (payload?.code == "AUTH-415") {
+                throw CaptchaRequiredException(payload.message ?: "请输入图形验证码")
+            }
+            throw IllegalStateException(
+                payload?.message ?: "登录失败（HTTP ${e.code()}），请检查账号或密码",
+                e,
+            )
         } catch (e: Exception) {
             // 远程登录失败直接抛给 UI，绝不静默降级为演示登录。
             throw IllegalStateException(
@@ -110,12 +131,22 @@ class HisRepository(
             )
         }
         if (!env.isSuccess) {
+            if (env.code == "AUTH-415") {
+                throw CaptchaRequiredException(env.message ?: "请输入图形验证码")
+            }
             throw IllegalStateException(env.message ?: "账号或密码错误，请重试")
         }
         val data = env.data ?: throw IllegalStateException("登录返回数据为空")
         val token = data.token ?: throw IllegalStateException("登录令牌缺失")
         val user = User.from(data.user ?: throw IllegalStateException("用户信息缺失"))
         Session(token, user, demo = false) to false
+    }
+
+    /** 获取图形验证码（后端连续失败达阈值后要求）。 */
+    suspend fun captcha(baseUrl: String): CaptchaDto = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).captcha()
+        if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码获取失败")
+        env.data ?: throw IllegalStateException("验证码数据为空")
     }
 
     /**
