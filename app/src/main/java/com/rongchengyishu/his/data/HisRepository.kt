@@ -52,6 +52,11 @@ class HisRepository(
     private val defaultBaseUrl: String,
 ) {
 
+    init {
+        // 三端共享的就诊流转状态持久化到本地，重启 App 后自动恢复。
+        DemoRxStore.attach(store)
+    }
+
     suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
 
     suspend fun saveConfig(config: AppConfig) {
@@ -493,5 +498,8 @@ class HisRepository(
         )
     }
 
-    suspend fun resetBusinessData() = store.clearBusinessData()
+    suspend fun resetBusinessData() {
+        store.clearBusinessData()
+        DemoRxStore.reset()
+    }
 }

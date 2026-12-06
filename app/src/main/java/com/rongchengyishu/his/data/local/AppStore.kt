@@ -32,6 +32,14 @@ class AppStore(private val context: Context) {
         val APPOINTMENTS = stringPreferencesKey("appointments")
         val CHECK_INS = stringPreferencesKey("check_ins")
         val MESSAGES = stringPreferencesKey("messages")
+        val RX_STATE = stringPreferencesKey("rx_state")
+    }
+
+    /** 三端共享的就诊流转状态（JSON），重启后恢复。 */
+    suspend fun rxState(): String? = context.dataStore.data.first()[Keys.RX_STATE]
+
+    suspend fun saveRxState(json: String) {
+        context.dataStore.edit { it[Keys.RX_STATE] = json }
     }
 
     /** 业务数据按登录用户隔离，换账号登录不会串数据。 */
@@ -103,6 +111,7 @@ class AppStore(private val context: Context) {
             it.remove(ownerKey(Keys.APPOINTMENTS, tag))
             it.remove(ownerKey(Keys.CHECK_INS, tag))
             it.remove(ownerKey(Keys.MESSAGES, tag))
+            it.remove(Keys.RX_STATE)
         }
     }
 
