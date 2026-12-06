@@ -114,10 +114,11 @@ fun HisApp(vm: AppViewModel) {
                             selected = route == tab.route,
                             onClick = {
                                 if (route != tab.route) {
+                                    // 不保存/恢复二级页面状态：否则从「挂号预约」深栈点「首页」时，
+                                    // restoreState 会把刚被弹出的预约页恢复回来，表现为“点了没反应”。
                                     nav.navigate(tab.route) {
-                                        popUpTo("home") { saveState = true }
+                                        popUpTo("home") { inclusive = false }
                                         launchSingleTop = true
-                                        restoreState = true
                                     }
                                 }
                             },
@@ -168,7 +169,13 @@ fun HisApp(vm: AppViewModel) {
             }
             composable("register") {
                 Frame("挂号预约", onBack = { nav.popBackStack() }) {
-                    RegistrationScreen(ui, vm) { nav.navigate(it) }
+                    RegistrationScreen(ui, vm) { target ->
+                        // 预约成功后直接替换掉挂号页，避免返回栈里堆积 register/appointments 两层
+                        nav.navigate(target) {
+                            popUpTo("register") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 }
             }
             composable("queue") {
