@@ -400,6 +400,8 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         }
                     }
                 } else {
+                    val cleanDate = next.date.substringBefore("（")
+                    val isToday = next.date.contains("今天")
                     HisCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -412,12 +414,12 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        next.date.takeLast(2),
+                                        cleanDate.takeLast(2),
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = CreamOnPine,
                                     )
                                     Text(
-                                        next.period,
+                                        if (isToday) "今天" else next.period,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = CreamOnPine.copy(alpha = 0.8f),
                                     )
@@ -430,7 +432,7 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
-                                    "${next.date} · 排队号 ${next.queueNumber}",
+                                    "$cleanDate · ${next.period} · 排队号 ${next.queueNumber}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
                                 )

@@ -1,4 +1,4 @@
-package com.rongchengyishu.his.ui.screens
+﻿package com.rongchengyishu.his.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +153,7 @@ fun QueueScreen(ui: AppUiState) {
                                 color = Ink,
                             )
                             Text(
-                                "${a.date} ${a.period}",
+                                "${a.date.substringBefore("（")} ${a.period}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Muted,
                             )

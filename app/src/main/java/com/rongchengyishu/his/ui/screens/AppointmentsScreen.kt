@@ -40,9 +40,11 @@ import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamOnPine
 import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.LineColor
+import com.rongchengyishu.his.ui.theme.Mint
 import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Pine
+import com.rongchengyishu.his.ui.theme.PineDeep
 import com.rongchengyishu.his.ui.theme.PineSoft
 
 @Composable
@@ -124,37 +126,57 @@ fun AppointmentsScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
         }
 
         items(filtered, key = { it.id }) { item ->
+            val isToday = item.date.contains("今天")
+            val dateLabel = monthDay(item.date.substringBefore("（"))
             HisCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 日期块
-                    Box(
+                    // 日期块：固定宽高，避免「今天」撑高卡片
+                    Column(
                         modifier = Modifier
-                            .width(66.dp)
+                            .width(72.dp)
+                            .height(96.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (item.status == "已取消") MaterialTheme.colorScheme.surfaceVariant else Pine,
                             )
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                monthDay(item.date),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (item.status == "已取消") Muted else CreamOnPine,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                item.period,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (item.status == "已取消") Muted else CreamOnPine.copy(alpha = 0.8f),
-                            )
+                        Text(
+                            dateLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (item.status == "已取消") Muted else CreamOnPine,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            item.period,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp),
+                            color = if (item.status == "已取消") Muted else CreamOnPine.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                        if (isToday) {
+                            Spacer(Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Mint)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    "今天",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
+                                    color = PineDeep,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "${item.departmentName}",
+                            item.departmentName,
                             style = MaterialTheme.typography.titleSmall,
                             color = Ink,
                         )
