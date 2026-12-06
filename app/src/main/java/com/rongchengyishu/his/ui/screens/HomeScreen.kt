@@ -107,18 +107,6 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                                 color = CreamOnPine,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .padding(horizontal = 11.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                if (ui.online) "● 在线" else "● 离线",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (ui.online) Mint else CreamOnPine.copy(alpha = 0.8f),
-                            )
-                        }
                         if (!isStaff) {
                             Spacer(Modifier.width(8.dp))
                             Box(
