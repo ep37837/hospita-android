@@ -67,8 +67,10 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
     var prescribing by remember { mutableStateOf<RxRecord?>(null) }
     var tab by remember { mutableStateOf(0) }
     val pending = DemoRxStore.waitingFor(doctorName)
-    val completedRecords = DemoRxStore.records.filter { it.status != "已挂号" }
-    val completedCount = completedRecords.size + DemoRxStore.completedVisits.size
+    // 只统计当前医生自己的接诊记录，新医生未接诊时不应出现任何“已完成”数据。
+    val completedRecords = DemoRxStore.records.filter { it.status != "已挂号" && it.doctorName == doctorName }
+    val completedVisits = DemoRxStore.completedVisits.filter { it.doctorName == doctorName }
+    val completedCount = completedRecords.size + completedVisits.size
 
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
         LazyColumn(
@@ -200,7 +202,7 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                 item {
                     Text("今日已完成出诊", style = MaterialTheme.typography.titleMedium, color = Ink)
                 }
-                if (completedRecords.isEmpty() && DemoRxStore.completedVisits.isEmpty()) {
+                if (completedRecords.isEmpty() && completedVisits.isEmpty()) {
                     item {
                         HisCard {
                             Text("今天还没有完成的接诊。", style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -258,7 +260,7 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         }
                     }
                 }
-                items(DemoRxStore.completedVisits) { visit ->
+                items(completedVisits) { visit ->
                     HisCard {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
