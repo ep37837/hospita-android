@@ -1,0 +1,299 @@
+package com.rongchengyishu.his.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.rongchengyishu.his.data.HisRepository
+import com.rongchengyishu.his.data.model.AppConfig
+import com.rongchengyishu.his.data.model.Appointment
+import com.rongchengyishu.his.data.model.CheckInRecord
+import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.Department
+import com.rongchengyishu.his.data.model.Doctor
+import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.QueueTicket
+import com.rongchengyishu.his.data.model.ScheduleSlot
+import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.StatsOverview
+import com.rongchengyishu.his.data.model.TriageResult
+import com.rongchengyishu.his.data.remote.ApiFactory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class AppUiState(
+    val loading: Boolean = true,
+    val busy: Boolean = false,
+    val session: Session? = null,
+    val config: AppConfig = AppConfig("http://10.0.2.2:8080", true),
+    val online: Boolean = false,
+    val departments: List<Department> = emptyList(),
+    val doctors: List<Doctor> = emptyList(),
+    val slots: List<ScheduleSlot> = emptyList(),
+    val selectedDeptCode: String? = null,
+    val selectedDoctorId: String? = null,
+    val selectedSlotId: String? = null,
+    val appointments: List<Appointment> = emptyList(),
+    val queue: QueueTicket? = null,
+    val plans: List<MedicationPlan> = emptyList(),
+    val checkIns: List<CheckInRecord> = emptyList(),
+    val messages: List<ConsultMessage> = emptyList(),
+    val stats: StatsOverview? = null,
+    val triage: TriageResult? = null,
+    val message: String? = null,
+)
+
+class AppViewModel(private val repo: HisRepository) : ViewModel() {
+
+    private val _ui = MutableStateFlow(AppUiState())
+    val ui: StateFlow<AppUiState> = _ui.asStateFlow()
+
+    init {
+        // 401：清会话与业务缓存，回到登录页提示重新登录（不做无感刷新）。
+        ApiFactory.onUnauthorized = {
+            viewModelScope.launch {
+                if (_ui.value.session != null) {
+                    repo.clearSession()
+                    _ui.update {
+                        AppUiState(
+                            loading = false,
+                            config = it.config,
+                            online = it.online,
+                            departments = repo.departments(),
+                            doctors = repo.doctors(null),
+                            message = "登录状态已过期，请重新登录",
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            val config = repo.config()
+            val session = repo.currentSession()
+            val online = repo.serverReachable(config.baseUrl)
+            _ui.update {
+                it.copy(
+                    config = config,
+                    session = session,
+                    online = online,
+                    loading = false,
+                    departments = repo.departments(),
+                    doctors = repo.doctors(null),
+                )
+            }
+            if (session != null) refreshBusiness()
+        }
+    }
+
+    private suspend fun refreshBusiness() {
+        _ui.update {
+            it.copy(
+                appointments = repo.appointments(),
+                queue = repo.queue(),
+                plans = repo.medicationPlans(),
+                checkIns = repo.checkIns(),
+                messages = repo.messages(),
+                stats = repo.stats(),
+            )
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            val online = repo.serverReachable(_ui.value.config.baseUrl)
+            _ui.update { it.copy(online = online) }
+            refreshBusiness()
+            _ui.update { it.copy(busy = false) }
+        }
+    }
+
+    fun login(loginId: String, password: String, demoMode: Boolean) {
+        if (loginId.isBlank()) {
+            toast("请输入账号")
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            val result = runCatching { repo.login(_ui.value.config.baseUrl, loginId, password, demoMode) }
+            result.onSuccess { (session, usedDemo) ->
+                val config = _ui.value.config.copy(demoMode = usedDemo)
+                repo.saveConfig(config)
+                repo.saveSession(session)
+                val online = if (usedDemo) false else repo.serverReachable(config.baseUrl)
+                _ui.update {
+                    it.copy(
+                        session = session,
+                        config = config,
+                        online = online,
+                        busy = false,
+                        message = if (usedDemo) "已进入演示模式（本地演示数据）" else "登录成功",
+                    )
+                }
+                refreshBusiness()
+            }.onFailure {
+                _ui.update { state -> state.copy(busy = false, message = "登录失败：${it.message ?: "请检查网络"}") }
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            repo.clearSession()
+            _ui.update { AppUiState(loading = false, config = it.config, online = it.online, departments = repo.departments(), doctors = repo.doctors(null)) }
+        }
+    }
+
+    fun saveConnection(baseUrl: String, demoMode: Boolean) {
+        viewModelScope.launch {
+            val normalized = ApiFactory.normalize(baseUrl.trim().ifBlank { _ui.value.config.baseUrl })
+            // 非白名单域名的明文 HTTP 会被系统拦截：给出明确提示，不静默保存失败。
+            if (!demoMode) {
+                ApiFactory.cleartextWarning(normalized)?.let { warning ->
+                    toast(warning)
+                    return@launch
+                }
+            }
+            val config = AppConfig(normalized, demoMode)
+            repo.saveConfig(config)
+            val online = if (demoMode) false else repo.serverReachable(normalized)
+            _ui.update { it.copy(config = config, online = online, message = if (demoMode) "已切换到演示模式" else "已保存地址，后端${if (online) "在线" else "离线"}") }
+        }
+    }
+
+    /* ---------------- 挂号 ---------------- */
+
+    fun selectDepartment(code: String) {
+        _ui.update {
+            it.copy(
+                selectedDeptCode = code,
+                selectedDoctorId = null,
+                selectedSlotId = null,
+                doctors = repo.doctors(code),
+                slots = emptyList(),
+            )
+        }
+    }
+
+    fun selectDoctor(id: String) {
+        _ui.update { it.copy(selectedDoctorId = id, selectedSlotId = null, slots = repo.slots(id)) }
+    }
+
+    fun selectSlot(id: String) = _ui.update { it.copy(selectedSlotId = id) }
+
+    fun book() {
+        val state = _ui.value
+        val doctor = repo.doctorById(state.selectedDoctorId)
+        val slot = state.slots.firstOrNull { it.id == state.selectedSlotId }
+        if (doctor == null || slot == null) {
+            toast("请选择医生与就诊时段")
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            val dept = repo.departmentByCode(doctor.departmentCode)
+            val appointment = repo.book(slot, doctor, dept)
+            refreshBusiness()
+            _ui.update {
+                it.copy(
+                    busy = false,
+                    selectedSlotId = null,
+                    message = "预约成功：${appointment.departmentName} ${appointment.date} ${appointment.period}，排队号 ${appointment.queueNumber}",
+                )
+            }
+        }
+    }
+
+    fun cancelAppointment(id: String) {
+        viewModelScope.launch {
+            repo.cancel(id)
+            refreshBusiness()
+            toast("已取消该预约")
+        }
+    }
+
+    /* ---------------- 用药打卡 ---------------- */
+
+    fun toggleCheckIn(planId: String, slot: Int) {
+        viewModelScope.launch {
+            repo.toggleCheckIn(planId, slot)
+            _ui.update { it.copy(checkIns = repo.checkIns()) }
+        }
+    }
+
+    /* ---------------- 在线咨询 ---------------- */
+
+    fun sendMessage(text: String) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            repo.sendMessage(text)
+            val list = repo.messages().toMutableList()
+            // 演示模式：医生自动回复，体现问诊闭环
+            if (list.isNotEmpty()) {
+                val reply = autoReply(text)
+                if (reply != null) {
+                    list.add(reply)
+                    repo.saveMessages(list)
+                }
+            }
+            _ui.update { it.copy(messages = list) }
+        }
+    }
+
+    private fun autoReply(text: String): ConsultMessage? {
+        val answer = when {
+            text.contains("发烧") || text.contains("发热") ->
+                "请先测量体温并多饮水；若超过 38.5℃ 或持续 3 天不退，请尽快到发热门诊就诊。"
+            text.contains("咳嗽") || text.contains("咽") ->
+                "注意休息、保持室内湿度；若出现呼吸困难或痰中带血，请立即就医。"
+            text.contains("药") || text.contains("服用") ->
+                "请按处方剂量服用，不要自行加量；出现皮疹、胸闷等不适请停药并联系医生。"
+            text.contains("挂号") || text.contains("预约") ->
+                "可在首页「挂号预约」选择科室与时段，支付后按候诊叫号就诊。"
+            text.contains("谢谢") || text.contains("好的") -> "不客气，祝您早日康复。"
+            else -> null
+        } ?: return null
+        return ConsultMessage(
+            id = "C" + System.currentTimeMillis(),
+            fromDoctor = true,
+            text = answer,
+            time = java.time.LocalTime.now().toString().take(5),
+        )
+    }
+
+    /* ---------------- 智能分诊 ---------------- */
+
+    fun runTriage(name: String, gender: String, age: String, symptom: String) {
+        if (symptom.isBlank()) {
+            toast("请描述症状")
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            val state = _ui.value
+            val result = repo.triage(state.config.baseUrl, state.online && !state.config.demoMode, name, gender, age, symptom)
+            _ui.update { it.copy(busy = false, triage = result) }
+        }
+    }
+
+    fun clearTriage() = _ui.update { it.copy(triage = null) }
+
+    fun resetData() {
+        viewModelScope.launch {
+            repo.resetBusinessData()
+            refreshBusiness()
+            toast("演示数据已重置")
+        }
+    }
+
+    fun consumeMessage() = _ui.update { it.copy(message = null) }
+
+    private fun toast(text: String) = _ui.update { it.copy(message = text) }
+
+    class Factory(private val repo: HisRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = AppViewModel(repo) as T
+    }
+}

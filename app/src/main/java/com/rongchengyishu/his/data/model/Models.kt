@@ -1,0 +1,193 @@
+package com.rongchengyishu.his.data.model
+
+import com.google.gson.annotations.SerializedName
+
+/**
+ * 后端统一响应信封：`{ code, message, data, timestamp }`，成功码为 `0000`。
+ */
+data class ApiEnvelope<T>(
+    @SerializedName("code") val code: String? = null,
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("data") val data: T? = null,
+    @SerializedName("timestamp") val timestamp: Long = 0L,
+) {
+    val isSuccess: Boolean get() = code == "0000"
+}
+
+/* ---------------- 登录 ---------------- */
+
+data class LoginRequestDto(
+    @SerializedName("loginId") val loginId: String,
+    @SerializedName("password") val password: String,
+    @SerializedName("method") val method: String = "PASSWORD",
+    @SerializedName("deviceId") val deviceId: String? = null,
+)
+
+data class UserSummaryDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("username") val username: String? = null,
+    @SerializedName("loginCode") val loginCode: String? = null,
+    @SerializedName("realName") val realName: String? = null,
+    @SerializedName("roleCode") val roleCode: String? = null,
+    @SerializedName("enabled") val enabled: Boolean? = null,
+    @SerializedName("phoneNumber") val phoneNumber: String? = null,
+    @SerializedName("doctorId") val doctorId: String? = null,
+)
+
+data class LoginResponseDto(
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("refreshToken") val refreshToken: String? = null,
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Long? = null,
+    @SerializedName("user") val user: UserSummaryDto? = null,
+)
+
+/* ---------------- 智能分诊 ---------------- */
+
+data class AdviceRequestDto(
+    @SerializedName("patientName") val patientName: String? = null,
+    @SerializedName("gender") val gender: String? = null,
+    @SerializedName("age") val age: String? = null,
+    @SerializedName("symptomSummary") val symptomSummary: String,
+)
+
+data class AiResponseDto(
+    @SerializedName("rawContent") val rawContent: String? = null,
+    @SerializedName("primary") val primary: String? = null,
+    @SerializedName("secondary") val secondary: String? = null,
+    @SerializedName("tertiary") val tertiary: String? = null,
+    @SerializedName("risk") val risk: String? = null,
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("code") val code: String? = null,
+    @SerializedName("confidence") val confidence: Double? = null,
+    @SerializedName("top3") val top3: List<Map<String, Any?>>? = null,
+)
+
+/* ---------------- 领域模型（App 内部使用） ---------------- */
+
+data class User(
+    val id: Int = 0,
+    val username: String = "",
+    val loginCode: String = "",
+    val realName: String = "",
+    val roleCode: String = "PATIENT",
+    val phoneNumber: String? = null,
+    val doctorId: String? = null,
+) {
+    val roleLabel: String
+        get() = when (roleCode.uppercase()) {
+            "ADMIN" -> "管理员"
+            "DOCTOR" -> "医生"
+            "PHARMACIST" -> "药房"
+            "PATIENT" -> "患者"
+            else -> roleCode
+        }
+
+    fun toDto() = UserSummaryDto(id, username, loginCode, realName, roleCode, true, phoneNumber, doctorId)
+
+    companion object {
+        fun from(dto: UserSummaryDto) = User(
+            id = dto.id ?: 0,
+            username = dto.username.orEmpty(),
+            loginCode = dto.loginCode.orEmpty(),
+            realName = dto.realName.orEmpty(),
+            roleCode = dto.roleCode ?: "PATIENT",
+            phoneNumber = dto.phoneNumber,
+            doctorId = dto.doctorId,
+        )
+    }
+}
+
+data class Session(
+    val token: String,
+    val user: User,
+    val demo: Boolean = false,
+)
+
+data class Department(
+    val code: String,
+    val name: String,
+    val description: String,
+    val emoji: String,
+)
+
+data class Doctor(
+    val id: String,
+    val name: String,
+    val title: String,
+    val departmentCode: String,
+    val intro: String,
+    val rating: Float = 4.8f,
+    val fee: Int = 20,
+)
+
+data class ScheduleSlot(
+    val id: String,
+    val doctorId: String,
+    val date: String,
+    val period: String,
+    val remaining: Int,
+)
+
+data class Appointment(
+    val id: String,
+    val doctorName: String,
+    val doctorTitle: String,
+    val departmentName: String,
+    val date: String,
+    val period: String,
+    val status: String = "已预约",
+    val fee: Int = 20,
+    val queueNumber: String = "--",
+)
+
+data class QueueTicket(
+    val number: String,
+    val departmentName: String,
+    val doctorName: String,
+    val ahead: Int,
+    val estimateMinutes: Int,
+    val status: String,
+)
+
+data class MedicationPlan(
+    val id: String,
+    val name: String,
+    val dosage: String,
+    val timesPerDay: Int,
+    val remark: String,
+)
+
+data class CheckInRecord(
+    val planId: String,
+    val date: String,
+    val slot: Int,
+)
+
+data class ConsultMessage(
+    val id: String,
+    val fromDoctor: Boolean,
+    val text: String,
+    val time: String,
+)
+
+data class StatsOverview(
+    val todayRegistrations: Int,
+    val todayVisits: Int,
+    val pendingConsults: Int,
+    val checkInRate: Int,
+    val weeklyTrend: List<Int>,
+)
+
+data class TriageResult(
+    val departmentCode: String,
+    val departmentName: String,
+    val confidence: Double,
+    val source: String,
+    val advice: String,
+    val alternatives: List<Pair<String, Double>> = emptyList(),
+)
+
+data class AppConfig(
+    val baseUrl: String,
+    val demoMode: Boolean,
+)

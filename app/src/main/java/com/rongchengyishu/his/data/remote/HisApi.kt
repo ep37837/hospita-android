@@ -1,0 +1,132 @@
+package com.rongchengyishu.his.data.remote
+
+import com.rongchengyishu.his.data.model.AdviceRequestDto
+import com.rongchengyishu.his.data.model.AiResponseDto
+import com.rongchengyishu.his.data.model.ApiEnvelope
+import com.rongchengyishu.his.data.model.LoginRequestDto
+import com.rongchengyishu.his.data.model.LoginResponseDto
+import com.rongchengyishu.his.data.model.UserSummaryDto
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import java.net.URI
+import java.util.concurrent.TimeUnit
+
+/**
+ * 与 Spring Boot 后端（backend 模块）对接的 Retrofit 接口。
+ * 只挑选移动端主线所需、且契约稳定的接口；其余模块见 docs/BACKEND_API.md。
+ */
+interface HisApi {
+
+    @GET("/api/health")
+    suspend fun health(): ApiEnvelope<Map<String, Any?>>
+
+    @POST("/api/v1/auth/login")
+    suspend fun login(@Body body: LoginRequestDto): ApiEnvelope<LoginResponseDto>
+
+    @GET("/api/v1/auth/me")
+    suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>
+
+    @POST("/api/ai/patient-advice")
+    suspend fun patientAdvice(@Body body: AdviceRequestDto): ApiEnvelope<AiResponseDto>
+}
+
+/** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */
+object ApiFactory {
+
+    /**
+     * 允许明文 HTTP 的主机白名单，必须与 res/xml/network_security_config.xml 保持一致。
+     * 其余主机只能走 HTTPS，否则系统会直接拦截请求。
+     */
+    private val cleartextHosts = setOf("10.0.2.2", "127.0.0.1", "localhost")
+
+    /** 会话失效（HTTP 401）回调；由 UI 层注册，用于清会话并提示重新登录。 */
+    @Volatile
+    var onUnauthorized: (() -> Unit)? = null
+
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val response = chain.proceed(request)
+                // 登录接口的 401 表示账号密码错误，不是会话过期；其余接口 401 视为令牌失效。
+                if (response.code == 401 && !request.url.encodedPath.endsWith("/api/v1/auth/login")) {
+                    onUnauthorized?.invoke()
+                }
+                response
+            }
+            .build()
+    }
+
+    @Volatile
+    private var cachedUrl: String? = null
+
+    @Volatile
+    private var cachedApi: HisApi? = null
+
+    fun api(baseUrl: String): HisApi {
+        val normalized = normalize(baseUrl)
+        val current = cachedApi
+        if (current != null && cachedUrl == normalized) return current
+        synchronized(this) {
+            val again = cachedApi
+            if (again != null && cachedUrl == normalized) return again
+            val created = Retrofit.Builder()
+                .baseUrl(normalized)
+                .client(client)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(HisApi::class.java)
+            cachedUrl = normalized
+            cachedApi = created
+            return created
+        }
+    }
+
+    /**
+     * 规范化服务地址：缺省协议时，白名单主机补 http，其余主机补 https，
+     * 避免给非白名单地址补 http 后被网络安全策略静默拦截。
+     */
+    fun normalize(baseUrl: String): String {
+        val trimmed = baseUrl.trim()
+        if (trimmed.isEmpty()) return "http://10.0.2.2:8080/"
+        val withScheme = when {
+            SCHEME_REGEX.containsMatchIn(trimmed) -> trimmed
+            isCleartextHost(hostOf(trimmed)) -> "http://$trimmed"
+            else -> "https://$trimmed"
+        }
+        return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
+    }
+
+    /**
+     * 返回服务地址的明文流量提示；地址合法时返回 null。
+     * 设置页据此给出明确提示，避免保存后才在请求阶段静默失败。
+     */
+    fun cleartextWarning(baseUrl: String): String? {
+        val trimmed = baseUrl.trim()
+        if (trimmed.isEmpty()) return null
+        val uri = runCatching { URI(normalize(trimmed)) }.getOrNull()
+            ?: return "服务地址格式不正确，请检查后重试"
+        if (!uri.scheme.equals("http", true)) return null
+        if (isCleartextHost(uri.host)) return null
+        return "该地址使用明文 HTTP，但 ${uri.host ?: "该域名"} 不在白名单（10.0.2.2 / 127.0.0.1 / localhost）内，" +
+            "Android 会拦截请求。请改用 HTTPS，或执行 adb reverse tcp:8080 tcp:8080 后使用 http://127.0.0.1:8080。"
+    }
+
+    private fun isCleartextHost(host: String?): Boolean =
+        host != null && cleartextHosts.contains(host.lowercase())
+
+    private fun hostOf(raw: String): String? = runCatching {
+        URI(if (SCHEME_REGEX.containsMatchIn(raw)) raw else "http://$raw").host
+    }.getOrNull()
+
+    private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
+}

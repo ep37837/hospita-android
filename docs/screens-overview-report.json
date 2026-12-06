@@ -1,0 +1,296 @@
+[
+  {
+    "file": "stitch.png",
+    "width": 3312,
+    "height": 4346,
+    "columns": 5,
+    "items": [
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 24,
+        "y": 24,
+        "label": "",
+        "labelY": 1454
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 680,
+        "y": 24,
+        "label": "",
+        "labelY": 1454
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1336,
+        "y": 24,
+        "label": "",
+        "labelY": 1454
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1992,
+        "y": 24,
+        "label": "",
+        "labelY": 1454
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 2648,
+        "y": 24,
+        "label": "",
+        "labelY": 1454
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 24,
+        "y": 1462,
+        "label": "",
+        "labelY": 2892
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 680,
+        "y": 1462,
+        "label": "",
+        "labelY": 2892
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1336,
+        "y": 1462,
+        "label": "",
+        "labelY": 2892
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1992,
+        "y": 1462,
+        "label": "",
+        "labelY": 2892
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 2648,
+        "y": 1462,
+        "label": "",
+        "labelY": 2892
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 24,
+        "y": 2900,
+        "label": "",
+        "labelY": 4330
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 680,
+        "y": 2900,
+        "label": "",
+        "labelY": 4330
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1336,
+        "y": 2900,
+        "label": "",
+        "labelY": 4330
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 1992,
+        "y": 2900,
+        "label": "",
+        "labelY": 4330
+      },
+      {
+        "naturalWidth": 1080,
+        "naturalHeight": 2400,
+        "scale": 1,
+        "renderScale": 0.5925925925925926,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 2400
+        },
+        "width": 640,
+        "height": 1422,
+        "labelHeight": 0,
+        "x": 2648,
+        "y": 2900,
+        "label": "",
+        "labelY": 4330
+      }
+    ],
+    "issues": []
+  }
+]

@@ -1,0 +1,334 @@
+﻿package com.rongchengyishu.his.data
+
+import com.rongchengyishu.his.data.demo.DemoData
+import com.rongchengyishu.his.data.demo.TriageRules
+import com.rongchengyishu.his.data.local.AppStore
+import com.rongchengyishu.his.data.model.AdviceRequestDto
+import com.rongchengyishu.his.data.model.ApiEnvelope
+import com.rongchengyishu.his.data.model.AppConfig
+import com.rongchengyishu.his.data.model.Appointment
+import com.rongchengyishu.his.data.model.CheckInRecord
+import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.Department
+import com.rongchengyishu.his.data.model.Doctor
+import com.rongchengyishu.his.data.model.LoginRequestDto
+import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.QueueTicket
+import com.rongchengyishu.his.data.model.ScheduleSlot
+import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.StatsOverview
+import com.rongchengyishu.his.data.model.TriageResult
+import com.rongchengyishu.his.data.model.User
+import com.rongchengyishu.his.data.remote.ApiFactory
+import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
+import retrofit2.HttpException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * 数据仓储：
+ * 1) 后端在线时优先走 Retrofit（登录、智能分诊建议）；
+ * 2) 仅当用户显式开启演示模式时，才使用本地演示数据；
+ *    远程登录失败会直接抛错给 UI，不再静默降级为演示登录。
+ */
+class HisRepository(
+    private val store: AppStore,
+    private val defaultBaseUrl: String,
+) {
+
+    suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
+
+    suspend fun saveConfig(config: AppConfig) {
+        store.saveBaseUrl(config.baseUrl)
+        store.saveSession(store.token(), store.userJson(), config.demoMode)
+    }
+
+    suspend fun saveSession(session: Session) {
+        val cachedUserId = store.userJson()?.let { json ->
+            runCatching { Gson().fromJson(json, User::class.java)?.id }.getOrNull()
+        }
+        // 跨账号登录：上一个账号的预约 / 打卡 / 咨询缓存不能留给新账号。
+        if (cachedUserId != null && cachedUserId != session.user.id) {
+            store.clearBusinessData()
+        }
+        store.saveSession(session.token, Gson().toJson(session.user), session.demo)
+    }
+
+    suspend fun currentSession(): Session? {
+        val token = store.token() ?: return null
+        val json = store.userJson() ?: return null
+        val user = runCatching { Gson().fromJson(json, User::class.java) }.getOrNull() ?: return null
+        return Session(token, user, store.demoFlag())
+    }
+
+    /** 退出登录：同时清除会话与预约 / 打卡 / 咨询等业务缓存，避免被下一个账号看到。 */
+    suspend fun clearSession() {
+        store.saveSession(null, null, false)
+        store.clearBusinessData()
+    }
+
+    /** 探测后端健康检查接口，2 秒内无响应视为离线。 */
+    suspend fun serverReachable(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
+        withTimeoutOrNull(2500) {
+            runCatching {
+                val env = ApiFactory.api(baseUrl).health()
+                env.isSuccess
+            }.getOrDefault(false)
+        } ?: false
+    }
+
+    suspend fun login(
+        baseUrl: String,
+        loginId: String,
+        password: String,
+        demoMode: Boolean,
+    ): Pair<Session, Boolean> = withContext(Dispatchers.IO) {
+        if (demoMode) {
+            // 演示登录必须由用户显式开启演示模式，且真实校验演示口令。
+            return@withContext demoLogin(loginId, password) to true
+        }
+        val env = try {
+            ApiFactory.api(baseUrl).login(LoginRequestDto(loginId.trim(), password))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            // 账号密码错误等业务失败是 HTTP 4xx，响应体里才有真实原因，不能当成网络故障。
+            val message = runCatching {
+                e.response()?.errorBody()?.string()
+                    ?.let { Gson().fromJson(it, ApiEnvelope::class.java)?.message }
+            }.getOrNull()
+            throw IllegalStateException(message ?: "登录失败（HTTP ${e.code()}），请检查账号或密码", e)
+        } catch (e: Exception) {
+            // 远程登录失败直接抛给 UI，绝不静默降级为演示登录。
+            throw IllegalStateException(
+                "无法连接服务器（${e.message ?: "网络异常"}），请检查服务地址或开启演示模式",
+                e,
+            )
+        }
+        if (!env.isSuccess) {
+            throw IllegalStateException(env.message ?: "账号或密码错误，请重试")
+        }
+        val data = env.data ?: throw IllegalStateException("登录返回数据为空")
+        val token = data.token ?: throw IllegalStateException("登录令牌缺失")
+        val user = User.from(data.user ?: throw IllegalStateException("用户信息缺失"))
+        Session(token, user, demo = false) to false
+    }
+
+    /**
+     * 本地演示登录：仅在用户显式开启演示模式时调用。
+     * 必须校验演示口令；角色只来自 [DemoData.demoAccounts] 白名单，未知账号一律按患者处理，
+     * 不再按 loginId 前缀（A/K/Y）直接授予 ADMIN / DOCTOR / PHARMACIST 权限。
+     */
+    private fun demoLogin(loginId: String, password: String): Session {
+        if (password != DemoData.DEMO_PASSWORD) {
+            throw IllegalArgumentException("演示口令错误，演示账号口令为 ${DemoData.DEMO_PASSWORD}")
+        }
+        val id = loginId.trim()
+        if (id.isEmpty()) throw IllegalArgumentException("请输入演示账号")
+        val matched = DemoData.demoAccounts.firstOrNull {
+            it.first.first.equals(id, ignoreCase = true) ||
+                it.first.second.equals(id, ignoreCase = true)
+        }
+        val loginCode: String
+        val username: String
+        val role: String
+        val realName: String
+        if (matched != null) {
+            loginCode = matched.first.first
+            username = matched.first.second
+            role = matched.first.third
+            realName = matched.second
+        } else {
+            loginCode = id
+            username = id
+            role = "PATIENT"
+            realName = "演示患者"
+        }
+        val user = User(
+            id = demoUserId(loginCode),
+            username = username,
+            loginCode = loginCode,
+            realName = realName,
+            roleCode = role,
+            doctorId = if (role == "DOCTOR") loginCode else null,
+        )
+        return Session("demo-token", user, demo = true)
+    }
+
+    /** 演示账号使用稳定且互不相同的 id，便于登录时按 userId 判断是否要清理上一个账号的缓存。 */
+    private fun demoUserId(loginCode: String): Int = when (loginCode.uppercase()) {
+        "A001" -> 4
+        "K001" -> 2
+        "Y001" -> 3
+        "H001" -> 1
+        else -> 100 + (loginCode.hashCode() and 0x7fff)
+    }
+
+    /* ---------------- 科室 / 医生 / 排班 ---------------- */
+
+    fun departments(): List<Department> = DemoData.departments
+
+    fun doctors(departmentCode: String?): List<Doctor> =
+        DemoData.doctors.filter { departmentCode == null || it.departmentCode == departmentCode }
+
+    fun doctorById(id: String?): Doctor? = DemoData.doctors.firstOrNull { it.id == id }
+
+    fun departmentByCode(code: String): Department =
+        DemoData.departments.firstOrNull { it.code == code } ?: DemoData.departments.last()
+
+    fun slots(doctorId: String): List<ScheduleSlot> = DemoData.slotsFor(doctorId)
+
+    /* ---------------- 智能分诊 ---------------- */
+
+    suspend fun triage(
+        baseUrl: String,
+        online: Boolean,
+        patientName: String,
+        gender: String,
+        age: String,
+        symptom: String,
+    ): TriageResult = withContext(Dispatchers.IO) {
+        if (online) {
+            val remote = runCatching {
+                val env = ApiFactory.api(baseUrl).patientAdvice(
+                    AdviceRequestDto(patientName, gender, age, symptom),
+                )
+                val data = env.data ?: error("无数据")
+                val name = data.primary.orEmpty()
+                val dept = DemoData.departments.firstOrNull { it.name == name }
+                    ?: DemoData.departments.last()
+                val alternatives = data.top3.orEmpty().mapNotNull { map ->
+                    val n = (map["name"] ?: map["department"]) as? String ?: return@mapNotNull null
+                    val c = (map["confidence"] as? Number)?.toDouble() ?: 0.0
+                    n to c
+                }
+                TriageResult(
+                    departmentCode = dept.code,
+                    departmentName = dept.name,
+                    confidence = data.confidence ?: 0.8,
+                    source = data.source ?: "local_model",
+                    advice = data.rawContent ?: triageAdvice(name, data.confidence ?: 0.8),
+                    alternatives = alternatives,
+                )
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        ruleBasedTriage(age, symptom)
+    }
+
+    /** 离线兜底：按关键词规则给出科室建议（与后端 AiService 的 rule 降级同思路）。 */
+    fun ruleBasedTriage(age: String, symptom: String): TriageResult {
+        val ageValue = age.filter { it.isDigit() }.toIntOrNull() ?: 30
+        val (code, reason) = TriageRules.classify(ageValue, symptom)
+        val dept = departmentByCode(code)
+        return TriageResult(
+            departmentCode = dept.code,
+            departmentName = dept.name,
+            confidence = 0.62,
+            source = "rule",
+            advice = "$reason。建议优先挂「${dept.name}」；当前为本地规则建议，仅供参考，不替代医生面诊。",
+        )
+    }
+
+    private fun triageAdvice(dept: String, confidence: Double) =
+        "建议挂号科室：$dept（置信度 ${(confidence * 100).toInt()}%）。以上为智能分诊参考，不替代医生面诊。"
+
+    /* ---------------- 预约 / 候诊 ---------------- */
+
+    suspend fun appointments(): List<Appointment> = store.appointments()
+
+    suspend fun book(slot: ScheduleSlot, doctor: Doctor, department: Department): Appointment {
+        val current = store.appointments().toMutableList()
+        val queueNo = (current.size + 1).let { String.format("A%03d", it) }
+        val appointment = Appointment(
+            id = "RG" + System.currentTimeMillis().toString().takeLast(6),
+            doctorName = doctor.name,
+            doctorTitle = doctor.title,
+            departmentName = department.name,
+            date = slot.date,
+            period = slot.period,
+            status = "已预约",
+            fee = doctor.fee,
+            queueNumber = queueNo,
+        )
+        current.add(0, appointment)
+        store.saveAppointments(current)
+        return appointment
+    }
+
+    suspend fun cancel(appointmentId: String) {
+        val updated = store.appointments().map {
+            if (it.id == appointmentId) it.copy(status = "已取消") else it
+        }
+        store.saveAppointments(updated)
+    }
+
+    suspend fun queue(): QueueTicket {
+        val active = store.appointments().firstOrNull { it.status == "已预约" }
+        val ahead = ((active?.queueNumber?.drop(1)?.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+        return QueueTicket(
+            number = active?.queueNumber ?: "A012",
+            departmentName = active?.departmentName ?: "内科",
+            doctorName = active?.doctorName ?: "张三",
+            ahead = ahead,
+            estimateMinutes = ahead * 6 + 4,
+            status = if (active == null) "未候诊" else "候诊中",
+        )
+    }
+
+    /* ---------------- 用药 ---------------- */
+
+    fun medicationPlans(): List<MedicationPlan> = DemoData.medicationPlans
+
+    suspend fun checkIns(): List<CheckInRecord> = store.checkIns()
+
+    suspend fun toggleCheckIn(planId: String, slot: Int) {
+        val today = LocalDate.now().toString()
+        val current = store.checkIns().toMutableList()
+        val index = current.indexOfFirst { it.planId == planId && it.slot == slot && it.date == today }
+        if (index >= 0) current.removeAt(index) else current.add(CheckInRecord(planId, today, slot))
+        store.saveCheckIns(current)
+    }
+
+    /* ---------------- 在线咨询 ---------------- */
+
+    suspend fun messages(): List<ConsultMessage> {
+        val saved = store.messages()
+        return if (saved.isEmpty()) DemoData.consultSeed else saved
+    }
+
+    suspend fun sendMessage(text: String): ConsultMessage {
+        val list = messages().toMutableList()
+        val msg = ConsultMessage(
+            id = "C" + System.currentTimeMillis(),
+            fromDoctor = false,
+            text = text,
+            time = LocalTime.now().withSecond(0).withNano(0).toString().take(5),
+        )
+        list.add(msg)
+        store.saveMessages(list)
+        return msg
+    }
+
+    suspend fun saveMessages(list: List<ConsultMessage>) = store.saveMessages(list)
+
+    /* ---------------- 管理概览 ---------------- */
+
+    suspend fun stats(): StatsOverview {
+        val appointments = store.appointments()
+        val checkIns = store.checkIns()
+        return DemoData.stats.copy(
+            todayRegistrations = DemoData.stats.todayRegistrations + appointments.size,
+            checkInRate = if (checkIns.isEmpty()) DemoData.stats.checkInRate else {
+                (checkIns.size * 100 / (DemoData.medicationPlans.sumOf { it.timesPerDay }).coerceAtLeast(1))
+                    .coerceIn(0, 100)
+            },
+        )
+    }
+
+    suspend fun resetBusinessData() = store.clearBusinessData()
+}
