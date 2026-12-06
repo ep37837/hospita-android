@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.Forum 
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import com.rongchengyishu.his.ui.screens.AdminScreen
 import com.rongchengyishu.his.ui.screens.ApiDocScreen
 import com.rongchengyishu.his.ui.screens.AppointmentsScreen
 import com.rongchengyishu.his.ui.screens.ConsultScreen
+import com.rongchengyishu.his.ui.screens.DoctorConsultScreen 
 import com.rongchengyishu.his.ui.screens.DoctorScreen
 import com.rongchengyishu.his.ui.screens.HomeScreen
 import com.rongchengyishu.his.ui.screens.LoginScreen
@@ -93,6 +95,7 @@ private fun roleHome(ui: AppUiState): String = when (ui.session?.user?.roleCode?
 private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCode?.uppercase()) {
     "DOCTOR" -> listOf(
         Tab("doctor", "接诊", Icons.Filled.Medication),
+        Tab("doctor-consult", "咨询", Icons.Filled.Forum),
         Tab("profile", "我的", Icons.Filled.Person),
     )
     "PHARMACIST" -> listOf(
@@ -261,6 +264,7 @@ fun HisApp(vm: AppViewModel) {
             }
             // 角色工作台是各自的一级页面，没有返回箭头
             composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }
+            composable("doctor-consult") { DoctorConsultScreen(ui) }
             composable("pharmacy") { PharmacyScreen(ui) }
             composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
             composable("staff") {

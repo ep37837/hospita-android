@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.rongchengyishu.his.data.local.AppStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ object DemoRxStore {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var appStore: AppStore? = null
     private var attached = false
+    private val writes = Channel<String>(Channel.UNLIMITED)
 
     private fun nowTime(): String = LocalTime.now(ZoneId.of("Asia/Shanghai")).format(timeFmt)
     private fun nowDateTime(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd")) + " " + nowTime()
@@ -66,6 +68,12 @@ object DemoRxStore {
 
     init {
         seed()
+        io.launch {
+            for (json in writes) {
+                val s = appStore ?: continue
+                runCatching { s.saveRxState(json) }
+            }
+        }
     }
 
     val records: SnapshotStateList<RxRecord> get() = _records
@@ -261,8 +269,7 @@ object DemoRxStore {
 
     private fun persist() {
         val store = appStore ?: return
-        val json = encode()
-        io.launch { runCatching { store.saveRxState(json) } }
+        writes.trySend(encode())
     }
 
     private fun encode(): String {

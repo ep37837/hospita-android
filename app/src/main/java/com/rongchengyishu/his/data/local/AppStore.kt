@@ -33,6 +33,7 @@ class AppStore(private val context: Context) {
         val CHECK_INS = stringPreferencesKey("check_ins")
         val MESSAGES = stringPreferencesKey("messages")
         val RX_STATE = stringPreferencesKey("rx_state")
+        val CONSULT_STATE = stringPreferencesKey("consult_state")
     }
 
     /** 三端共享的就诊流转状态（JSON），重启后恢复。 */
@@ -40,6 +41,13 @@ class AppStore(private val context: Context) {
 
     suspend fun saveRxState(json: String) {
         context.dataStore.edit { it[Keys.RX_STATE] = json }
+    }
+
+    /** 在线咨询会话（JSON），重启后恢复。 */
+    suspend fun consultState(): String? = context.dataStore.data.first()[Keys.CONSULT_STATE]
+
+    suspend fun saveConsultState(json: String) {
+        context.dataStore.edit { it[Keys.CONSULT_STATE] = json }
     }
 
     /** 业务数据按登录用户隔离，换账号登录不会串数据。 */
@@ -112,6 +120,7 @@ class AppStore(private val context: Context) {
             it.remove(ownerKey(Keys.CHECK_INS, tag))
             it.remove(ownerKey(Keys.MESSAGES, tag))
             it.remove(Keys.RX_STATE)
+            it.remove(Keys.CONSULT_STATE)
         }
     }
 

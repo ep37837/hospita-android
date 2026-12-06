@@ -1,6 +1,7 @@
 package com.rongchengyishu.his.data
 
 import com.rongchengyishu.his.data.demo.DemoData
+import com.rongchengyishu.his.data.demo.ConsultStore
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
@@ -53,8 +54,9 @@ class HisRepository(
 ) {
 
     init {
-        // 三端共享的就诊流转状态持久化到本地，重启 App 后自动恢复。
+        // 三端共享的就诊流转与咨询会话持久化到本地，重启 App 后自动恢复。
         DemoRxStore.attach(store)
+        ConsultStore.attach(store)
     }
 
     suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
