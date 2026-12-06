@@ -357,6 +357,22 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     fun selectSlot(id: String) = _ui.update { it.copy(selectedSlotId = id) }
 
+    /** 换医生：回到当前科室的医生列表 */
+    fun backToDoctors() = _ui.update {
+        it.copy(selectedDoctorId = null, selectedSlotId = null, slots = emptyList())
+    }
+
+    /** 重选科室：回到科室列表 */
+    fun backToDepartments() = _ui.update {
+        it.copy(
+            selectedDeptCode = null,
+            selectedDoctorId = null,
+            selectedSlotId = null,
+            doctors = emptyList(),
+            slots = emptyList(),
+        )
+    }
+
     fun book() {
         val state = _ui.value
         val doctor = repo.doctorById(state.selectedDoctorId)

@@ -95,7 +95,7 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                             "重选科室",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { vm.selectDepartment(dept.code) },
+                            modifier = Modifier.clickable { vm.backToDepartments() },
                         )
                     }
                 }
@@ -138,7 +138,7 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                             "换医生",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { vm.selectDoctor(doctor.id) },
+                            modifier = Modifier.clickable { vm.backToDoctors() },
                         )
                     }
                 }
