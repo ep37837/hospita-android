@@ -300,14 +300,16 @@ class HisRepository(
                     AdviceRequestDto(patientName, gender, age, symptom),
                 )
                 val data = env.data ?: error("无数据")
-                val name = data.primary.orEmpty()
-                val dept = DemoData.departments.firstOrNull { it.name == name }
-                    ?: DemoData.departments.last()
-                val alternatives = data.top3.orEmpty().mapNotNull { map ->
+                val top = data.top3.orEmpty().mapNotNull { map ->
                     val n = (map["name"] ?: map["department"]) as? String ?: return@mapNotNull null
-                    val c = (map["confidence"] as? Number)?.toDouble() ?: 0.0
+                    val c = ((map["confidence"] ?: map["score"]) as? Number)?.toDouble() ?: 0.0
                     n to c
                 }
+                // 以模型 top1 的科室名为准；primary 是自然语言判断，不能直接当科室名用。
+                val name = top.firstOrNull()?.first ?: data.primary.orEmpty()
+                val dept = DemoData.departments.firstOrNull { it.name == name }
+                    ?: DemoData.departments.last()
+                val alternatives = top.drop(1)
                 TriageResult(
                     departmentCode = dept.code,
                     departmentName = dept.name,
