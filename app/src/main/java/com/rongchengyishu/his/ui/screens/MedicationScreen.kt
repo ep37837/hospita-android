@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -192,7 +193,14 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                     PrescriptionDetail(myCase, dispensed = true)
                 }
                 items(plans, key = { it.id }) { plan ->
-                    val done = todayChecks.count { it.planId == plan.id }
+                    val checkedSlots = todayChecks
+                        .filter { it.planId == plan.id }
+                        .map { it.slot }
+                        .toSet()
+                    val done = checkedSlots.size
+                    // 下一次可打卡的次数；之前的次数必须全部完成
+                    val nextIndex = (0 until plan.timesPerDay).firstOrNull { it !in checkedSlots }
+                    val lastChecked = checkedSlots.maxOrNull()
                     HisCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBubble("💊", tint = MintSoft)
@@ -213,12 +221,16 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             repeat(plan.timesPerDay) { index ->
-                                val checked = todayChecks.any { it.planId == plan.id && it.slot == index }
+                                val checked = index in checkedSlots
+                                // 只能点「下一次」；已完成的次数只能从最后一次往回撤销
+                                val enabled = index == nextIndex || (checked && index == lastChecked)
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(if (checked) Pine else Paper)
+                                        // 未解锁的次数也可以点，会由数据层拒绝并提示「请先完成第 N 次」
                                         .clickable { vm.toggleCheckIn(plan.id, index) }
+                                        .alpha(if (enabled || checked) 1f else 0.45f)
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -246,6 +258,14 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                     )
                                 }
                             }
+                        }
+                        if (nextIndex != null && nextIndex > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "按顺序打卡：请先完成第 ${nextIndex + 1} 次，后面的次数才会解锁。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Muted,
+                            )
                         }
                         if (plan.remark.isNotBlank()) {
                             Spacer(Modifier.height(10.dp))

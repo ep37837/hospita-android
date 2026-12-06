@@ -1,4 +1,4 @@
-package com.rongchengyishu.his.data
+﻿package com.rongchengyishu.his.data
 
 import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.ConsultStore
@@ -116,7 +116,7 @@ class HisRepository(
                     loginId = loginId.trim(),
                     password = password,
                     // 手机号登录走患者入口，其余（工号/管理员号）走员工入口。
-                    portal = if (loginId.trim().matches(Regex("^1\\d{10}$"))) "patient" else "staff",
+                    portal = if (loginId.trim().matches(Regex("^1\\d{11}$"))) "patient" else "staff",
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
                 ),
@@ -316,15 +316,23 @@ class HisRepository(
                 }
                 // 以模型 top1 的科室名为准；primary 是自然语言判断，不能直接当科室名用。
                 val name = top.firstOrNull()?.first ?: data.primary.orEmpty()
+                val adviceText = listOfNotNull(
+                    data.primary, data.secondary, data.tertiary, data.risk, data.rawContent,
+                ).joinToString(" ")
+                // 服务端没给结构化科室时，从建议正文里识别科室名（如「建议皮肤科」），避免一律落到全科门诊。
                 val dept = DemoData.departments.firstOrNull { it.name == name }
+                    ?: DemoData.departments
+                        .sortedByDescending { it.name.length }
+                        .firstOrNull { adviceText.contains(it.name) }
                     ?: DemoData.departments.last()
+                val confidence = data.confidence ?: 0.62
                 val alternatives = top.drop(1)
                 TriageResult(
                     departmentCode = dept.code,
                     departmentName = dept.name,
-                    confidence = data.confidence ?: 0.8,
+                    confidence = confidence,
                     source = data.source ?: "local_model",
-                    advice = data.rawContent ?: triageAdvice(name, data.confidence ?: 0.8),
+                    advice = data.rawContent ?: triageAdvice(dept.name, confidence),
                     alternatives = alternatives,
                 )
             }.getOrNull()
@@ -454,14 +462,43 @@ class HisRepository(
         }
     }
 
-    suspend fun checkIns(): List<CheckInRecord> = store.checkIns()
+    /**
+     * 打卡必须按顺序：只保留「从第 1 次开始连续完成」的记录。
+     * 这样历史数据里跳过前面次数留下的脏状态（例如只有第 2、3 次）也会被自动纠正。
+     */
+    suspend fun checkIns(): List<CheckInRecord> {
+        val all = store.checkIns()
+        val contiguous = all.filter { record ->
+            val done = all
+                .filter { it.planId == record.planId && it.date == record.date }
+                .map { it.slot }
+                .toSet()
+            (0 until record.slot).all { it in done }
+        }
+        if (contiguous.size != all.size) store.saveCheckIns(contiguous)
+        return contiguous
+    }
 
-    suspend fun toggleCheckIn(planId: String, slot: Int) {
+    /** 返回 false 表示这次操作违反「按顺序打卡」规则，已被拒绝。 */
+    suspend fun toggleCheckIn(planId: String, slot: Int): Boolean {
         val today = LocalDate.now().toString()
-        val current = store.checkIns().toMutableList()
+        val current = checkIns().toMutableList()
+        val checkedSlots = current
+            .filter { it.planId == planId && it.date == today }
+            .map { it.slot }
+            .toSet()
         val index = current.indexOfFirst { it.planId == planId && it.slot == slot && it.date == today }
-        if (index >= 0) current.removeAt(index) else current.add(CheckInRecord(planId, today, slot))
+        if (index >= 0) {
+            // 取消打卡只能从最后一次往回撤，避免中间留空
+            if (checkedSlots.any { it > slot }) return false
+            current.removeAt(index)
+        } else {
+            // 必须先完成前面的每一次，才能打这一次
+            if ((0 until slot).any { it !in checkedSlots }) return false
+            current.add(CheckInRecord(planId, today, slot))
+        }
         store.saveCheckIns(current)
+        return true
     }
 
     /* ---------------- 在线咨询 ---------------- */

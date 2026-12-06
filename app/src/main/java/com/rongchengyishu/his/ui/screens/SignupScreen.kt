@@ -16,11 +16,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +52,12 @@ import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * 患者自助注册：手机号 + 姓名 + 性别 + 出生日期 + 年龄 + 住址 + 密码。
@@ -62,6 +74,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var showBirthPicker by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Cream,
@@ -106,15 +119,48 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            SignupField("出生日期（yyyy-MM-dd）", birthdate) {
-                birthdate = it
-                calcAge(it)?.let { years -> age = years.toString() }
+            Spacer(Modifier.height(10.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                TextField(
+                    value = birthdate,
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = true,
+                    placeholder = { Text("选择出生日期", color = Muted, fontSize = 14.sp) },
+                    trailingIcon = { Text("📅", fontSize = 16.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Paper,
+                        unfocusedContainerColor = Paper,
+                        focusedIndicatorColor = Pine,
+                        unfocusedIndicatorColor = CreamDeep,
+                        cursorColor = Pine,
+                    ),
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { showBirthPicker = true },
+                )
             }
             SignupField("年龄", age, KeyboardType.Number) { age = it }
             SignupField("就诊卡号（选填）", cardNumber) { cardNumber = it }
             SignupField("居住地址", address) { address = it }
             SignupField("密码（8~64 位，含字母与数字）", password, isPassword = true) { password = it }
             SignupField("确认密码", confirm, isPassword = true) { confirm = it }
+
+            if (showBirthPicker) {
+                BirthDatePickerDialog(
+                    initial = birthdate,
+                    onDismiss = { showBirthPicker = false },
+                    onConfirm = { iso ->
+                        birthdate = iso
+                        calcAge(iso)?.let { years -> age = years.toString() }
+                        showBirthPicker = false
+                    },
+                )
+            }
 
             if (ui.message != null) {
                 Spacer(Modifier.height(10.dp))
@@ -213,3 +259,72 @@ private fun calcAge(birthdate: String): Int? = runCatching {
     val birth = java.time.LocalDate.parse(birthdate.trim())
     java.time.Period.between(birth, java.time.LocalDate.now()).years
 }.getOrNull()
+
+/** 出生日期选择器：限制不可选未来日期，确认后回填 yyyy-MM-dd。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BirthDatePickerDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val today = LocalDate.now()
+    val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd") }
+    val initialMillis = remember(initial) {
+        runCatching { LocalDate.parse(initial.trim()) }.getOrNull()
+            ?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initialMillis,
+        // 未选择过时把日历停在 1990 年 1 月，避免每次都要从今年往回翻二十年。
+        initialDisplayedMonthMillis = initialMillis
+            ?: LocalDate.of(1990, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        yearRange = 1900..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                utcTimeMillis <= today.atTime(23, 59, 59).toInstant(ZoneOffset.UTC).toEpochMilli()
+        },
+    )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.94f),
+            shape = RoundedCornerShape(28.dp),
+            color = Paper,
+        ) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                DatePicker(
+                    state = state,
+                    modifier = Modifier.fillMaxWidth(),
+                    title = { Text("选择出生日期", modifier = Modifier.padding(16.dp)) },
+                    headline = null,
+                    showModeToggle = false,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(
+                        enabled = state.selectedDateMillis != null,
+                        onClick = {
+                            val millis = state.selectedDateMillis
+                            if (millis != null) {
+                                onConfirm(
+                                    Instant.ofEpochMilli(millis)
+                                        .atZone(ZoneOffset.UTC)
+                                        .toLocalDate()
+                                        .format(formatter),
+                                )
+                            }
+                        },
+                    ) { Text("确定") }
+                }
+            }
+        }
+    }
+}

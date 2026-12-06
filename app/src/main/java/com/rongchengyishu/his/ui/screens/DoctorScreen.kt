@@ -46,6 +46,7 @@ import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisGhostButton
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.Pill
+import com.rongchengyishu.his.ui.theme.BrandRed
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.Ink
@@ -306,13 +307,11 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
 
         prescribing?.let { patient ->
             val drugs = remember(patient.id) {
-                mutableStateListOf(
-                    "布洛芬缓释胶囊 0.3g × 12 粒",
-                    "阿莫西林胶囊 0.5g × 18 粒",
-                )
+                mutableStateListOf<String>()
             }
             var newDrug by remember(patient.id) { mutableStateOf("") }
             var diagnosis by remember(patient.id) { mutableStateOf("门诊接诊 · 已开方") }
+            var needDrug by remember(patient.id) { mutableStateOf(false) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -403,8 +402,19 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             textStyle = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(16.dp))
+                        if (needDrug && drugs.isEmpty()) {
+                            Text(
+                                "请先添加至少一种药品，再确认开方。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BrandRed,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
                         HisPrimaryButton(text = "确认开方，送药房配药", onClick = {
-                            if (drugs.isNotEmpty()) {
+                            if (drugs.isEmpty()) {
+                                needDrug = true
+                            } else {
+                                needDrug = false
                                 DemoRxStore.prescribe(
                                     recordId = patient.id,
                                     drugs = drugs.toList(),

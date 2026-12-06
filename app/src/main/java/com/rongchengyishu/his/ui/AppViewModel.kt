@@ -408,8 +408,21 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     fun toggleCheckIn(planId: String, slot: Int) {
         viewModelScope.launch {
-            repo.toggleCheckIn(planId, slot)
-            _ui.update { it.copy(checkIns = repo.checkIns()) }
+            if (repo.toggleCheckIn(planId, slot)) {
+                _ui.update { it.copy(checkIns = repo.checkIns()) }
+            } else {
+                val today = java.time.LocalDate.now().toString()
+                val done = _ui.value.checkIns
+                    .filter { it.planId == planId && it.date == today }
+                    .map { it.slot }
+                    .toSet()
+                if (slot in done) {
+                    toast("撤销打卡要从最后一次开始，请先撤销第 ${(done.maxOrNull() ?: slot) + 1} 次")
+                } else {
+                    val next = (0..slot).firstOrNull { it !in done } ?: slot
+                    toast("请先完成第 ${next + 1} 次打卡，再打第 ${slot + 1} 次")
+                }
+            }
         }
     }
 
