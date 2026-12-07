@@ -148,16 +148,6 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     HisCard {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Pine.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(rx.patientName.take(1), fontWeight = FontWeight.Bold, color = Pine)
-                                }
-                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(rx.patientName, style = MaterialTheme.typography.titleMedium, color = Ink)
@@ -211,16 +201,6 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     HisCard {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Pine.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(rx.patientName.take(1), fontWeight = FontWeight.Bold, color = Pine)
-                                }
-                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(rx.patientName, style = MaterialTheme.typography.titleMedium, color = Ink)
@@ -262,16 +242,6 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     HisCard {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Pine.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(visit.patientName.take(1), fontWeight = FontWeight.Bold, color = Pine)
-                                }
-                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(visit.patientName, style = MaterialTheme.typography.titleMedium, color = Ink)

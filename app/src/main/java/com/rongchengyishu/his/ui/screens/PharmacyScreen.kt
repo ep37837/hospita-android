@@ -90,16 +90,6 @@ fun PharmacyScreen(ui: AppUiState) {
             HisCard {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(Pine.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("💊", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(rx.patientName, style = MaterialTheme.typography.titleMedium, color = Ink)

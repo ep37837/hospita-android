@@ -57,7 +57,7 @@ import com.rongchengyishu.his.ui.theme.Pine
 @Composable
 fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
     var realName by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var roleCode by remember { mutableStateOf("DOCTOR") }
     var dept by remember { mutableStateOf("") }
     var level by remember { mutableStateOf("") }
@@ -81,7 +81,7 @@ fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
             Text("职工账号发放", style = MaterialTheme.typography.headlineMedium, color = Pine)
             Spacer(Modifier.height(4.dp))
             Text(
-                "医生、药房账号只能由管理员在这里开通；患者请用手机号自助注册。",
+                "医生、药房账号只能由管理员在这里开通；患者请用邮箱自助注册。",
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )
@@ -101,7 +101,7 @@ fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
             HisCard {
                 Column(Modifier.padding(16.dp)) {
                     StaffField("姓名", realName) { realName = it }
-                    StaffField("手机号", phone, KeyboardType.Phone) { phone = it }
+                    StaffField("邮箱（用于登录与接收通知）", email, KeyboardType.Email) { email = it }
                     Spacer(Modifier.height(10.dp))
                     Text("角色", style = MaterialTheme.typography.labelMedium, color = Muted)
                     Spacer(Modifier.height(6.dp))
@@ -153,7 +153,7 @@ fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
                             onClick = {
                                 vm.createStaffAccount(
                                     realName = realName,
-                                    phone = phone,
+                                    email = email,
                                     roleCode = roleCode,
                                     deptName = dept,
                                     registLevel = level,
@@ -181,7 +181,7 @@ private fun StaffRow(user: User) {
             Column(Modifier.weight(1f)) {
                 Text(user.realName.ifBlank { user.username }, style = MaterialTheme.typography.titleSmall, color = Ink)
                 Text(
-                    "${user.loginCode.ifBlank { "-" }} · ${user.phoneNumber ?: "未填手机号"}",
+                    "${user.loginCode.ifBlank { "-" }} · ${user.email ?: "未填邮箱"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )

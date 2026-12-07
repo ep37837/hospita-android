@@ -320,7 +320,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     /** 管理员端：开通医生 / 药房账号。 */
     fun createStaffAccount(
         realName: String,
-        phone: String,
+        email: String,
         roleCode: String,
         deptName: String,
         registLevel: String,
@@ -328,7 +328,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     ) {
         val token = _ui.value.session?.token ?: return toast("请先登录管理员账号")
         if (realName.isBlank()) return toast("请输入姓名")
-        if (!phone.trim().matches(Regex("^1\\d{10}$"))) return toast("请输入 11 位手机号")
+        if (!email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) return toast("请输入正确的邮箱")
         if (!password.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$"))) {
             return toast("初始密码需 8~64 位且同时包含字母与数字")
         }
@@ -343,7 +343,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     token = token,
                     body = StaffCreateDto(
                         realName = realName.trim(),
-                        phoneNumber = phone.trim(),
+                        email = email.trim().lowercase(),
                         password = password,
                         roleCode = roleCode,
                         deptName = deptName.trim().takeIf { it.isNotEmpty() },
