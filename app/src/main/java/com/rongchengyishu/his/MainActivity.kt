@@ -60,6 +60,7 @@ import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
+import com.rongchengyishu.his.ui.components.XiaorongAssistant
 import com.rongchengyishu.his.ui.screens.SettingsScreen
 import com.rongchengyishu.his.ui.screens.SignupScreen
 import com.rongchengyishu.his.ui.screens.StaffAccountsScreen
@@ -153,6 +154,7 @@ fun HisApp(vm: AppViewModel) {
 
     val rootRoute = roleHome(ui)
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -304,6 +306,12 @@ fun HisApp(vm: AppViewModel) {
                 Frame("接口清单", onBack = { nav.popBackStack() }) { ApiDocScreen() }
             }
         }
+    }
+        XiaorongAssistant(
+            visible = ui.session?.user?.roleCode.equals("PATIENT", true),
+            currentRoute = route,
+            onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },
+        )
     }
 }
 

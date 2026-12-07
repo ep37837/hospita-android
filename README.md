@@ -123,3 +123,13 @@ hospita-android/
 ├─ docs/               截图总览、后端接口清单、重构报告
 └─ screenshots/        真机逐屏截图（20+ 张）
 ```
+
+## 14. 小蓉助手（悬浮就医助手）
+
+患者端右下角有小蓉的悬浮入口，点击展开聊天面板；面板里内置常见就医问题的离线应答（挂号流程、选科室、退号、用药、就诊准备、医保、急诊提醒），并按当前页面刷新开场白。
+
+- 实现：data/demo/XiaorongBrain.kt（关键词应答与页面卡片）、ui/components/XiaorongAssistant.kt（悬浮入口 + 聊天面板），在 MainActivity.kt 里按角色挂载，仅患者可见。
+- 页面卡片可以直接跳到挂号、预约、用药、分诊、咨询等页面；不发起网络请求，不收集聊天内容。
+- 后续接真实大模型时，只需把 XiaorongBrain.reply() 换成后端 AI 接口调用，界面不用改。
+
+截图：screenshots/71-home-xiaorong-fab.png、72-xiaorong-chat.png、73-assistant-jump-register.png。
