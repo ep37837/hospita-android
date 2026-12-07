@@ -137,12 +137,14 @@ fun ForgotPasswordScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "没有收到？请检查垃圾邮件，或 60 秒后重新发送。",
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-            )
+            if (countdown > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "没有收到？请检查垃圾邮件，或 ${countdown} 秒后重新发送。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             ForgotField("新密码（8~64 位，含字母与数字）", newPassword, isPassword = true) { newPassword = it }
             Spacer(Modifier.height(10.dp))

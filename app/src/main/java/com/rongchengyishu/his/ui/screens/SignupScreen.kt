@@ -255,6 +255,8 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
             } else {
                 HisPrimaryButton(
                     text = "注册并登录",
+                    enabled = realName.isNotBlank() && email.isNotBlank() && emailCode.isNotBlank() &&
+                        address.isNotBlank() && password.isNotBlank() && confirm.isNotBlank(),
                     onClick = {
                         vm.registerPatient(
                             realName = realName,
