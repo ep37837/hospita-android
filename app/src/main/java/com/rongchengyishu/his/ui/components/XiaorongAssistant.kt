@@ -161,7 +161,9 @@ fun XiaorongAssistant(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(end = 18.dp, bottom = 96.dp),
+                modifier = Modifier
+                    .padding(end = 18.dp, bottom = 96.dp)
+                    .clickable { open = true },
             ) {
                 Box(
                     modifier = Modifier
@@ -169,8 +171,7 @@ fun XiaorongAssistant(
                         .shadow(14.dp, CircleShape)
                         .clip(CircleShape)
                         .background(Paper)
-                        .border(2.dp, Mint, CircleShape)
-                        .clickable { open = true },
+                        .border(2.dp, Mint, CircleShape),
                 ) {
                     Image(
                         painter = painterResource(R.drawable.nurse_mascot),

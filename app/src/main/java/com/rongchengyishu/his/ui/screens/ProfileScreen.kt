@@ -73,8 +73,13 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(user?.realName ?: "未登录", style = MaterialTheme.typography.titleLarge)
+                    val account = user?.loginCode?.takeIf { it.isNotBlank() }
+                        ?: user?.email?.takeIf { it.isNotBlank() }
+                        ?: user?.phoneNumber?.takeIf { it.isNotBlank() }
+                        ?: user?.username?.takeIf { it.isNotBlank() }
+                        ?: "-"
                     Text(
-                        "${user?.roleLabel ?: "患者"} · 账号 ${user?.loginCode ?: "-"}",
+                        "${user?.roleLabel ?: "患者"} · 账号 $account",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
