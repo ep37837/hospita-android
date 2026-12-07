@@ -126,10 +126,12 @@ hospita-android/
 
 ## 14. 小蓉助手（悬浮就医助手）
 
-患者端右下角有小蓉的悬浮入口，点击展开聊天面板；面板里内置常见就医问题的离线应答（挂号流程、选科室、退号、用药、就诊准备、医保、急诊提醒），并按当前页面刷新开场白。
+患者端右下角有小蓉的悬浮入口，点击展开聊天面板。它主要做两件事：**帮患者查信息**、**做智能分诊**，不用患者自己在各页面翻找。
 
-- 实现：data/demo/XiaorongBrain.kt（关键词应答与页面卡片）、ui/components/XiaorongAssistant.kt（悬浮入口 + 聊天面板），在 MainActivity.kt 里按角色挂载，仅患者可见。
-- 页面卡片可以直接跳到挂号、预约、用药、分诊、咨询等页面；不发起网络请求，不收集聊天内容。
-- 后续接真实大模型时，只需把 XiaorongBrain.reply() 换成后端 AI 接口调用，界面不用改。
+- 实现：`data/demo/XiaorongBrain.kt`（应答逻辑与页面卡片）、`ui/components/XiaorongAssistant.kt`（悬浮入口 + 聊天面板），在 `MainActivity.kt` 里按角色挂载，仅患者可见。
+- 信息查找：直接读当前登录患者的数据回答「我的预约 / 排队进度 / 我的用药 / 处方配药到哪一步 / 费用合计 / 未读消息」，并附页面卡片一键跳转。
+- 智能分诊：描述症状（如「发烧咳嗽三天」「孩子起红疹很痒」）即按离线分诊规则给出建议科室与依据，并给出去挂号入口。
+- 页面卡片可以跳到挂号、预约、用药、分诊、咨询等页面；不发起网络请求，不收集聊天内容。
+- 后续接真实大模型或医院实时数据时，只需替换 `XiaorongBrain.reply()` 的数据来源，界面不用改。
 
-截图：screenshots/71-home-xiaorong-fab.png、72-xiaorong-chat.png、73-assistant-jump-register.png。
+截图：`screenshots/71-home-xiaorong-fab.png`、`72-xiaorong-chat.png`、`73-assistant-jump-register.png`、`74-xiaorong-triage.png`、`75-xiaorong-lookup.png`。
