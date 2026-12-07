@@ -99,17 +99,6 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             }
         }
 
-        if (user?.roleCode.equals("ADMIN", true)) {
-            item {
-                HisCard {
-                    Column {
-                        MenuRow(Icons.Filled.Description, "后端接口清单", "78 个接口说明文档") { onNavigate("api-doc") }
-                        DividerLine()
-                        MenuRow(Icons.Filled.Refresh, "重置演示数据", "清空预约、打卡、消息") { vm.resetData() }
-                    }
-                }
-            }
-        }
 
         if (user?.roleCode.equals("PATIENT", true)) {
             val unread = NotificationStore.unreadCount(user?.realName ?: "")
