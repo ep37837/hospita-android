@@ -281,7 +281,7 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(Paper)
-                            .clickable { onNavigate("register") }
+                            .clickable { onNavigate("register?dept=${dept.code}") }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
@@ -265,6 +266,23 @@ fun HisApp(vm: AppViewModel) {
             composable("triage") {
                 Frame("智能分诊", onBack = { nav.popBackStack() }) {
                     TriageScreen(ui, vm) { nav.navigate(it) }
+                }
+            }
+            composable(
+                route = "register?dept={dept}",
+                arguments = listOf(navArgument("dept") { defaultValue = "" }),
+            ) { entry ->
+                Frame("挂号预约", onBack = { nav.popBackStack() }) {
+                    RegistrationScreen(
+                        ui = ui,
+                        vm = vm,
+                        initialDept = entry.arguments?.getString("dept")?.takeIf { it.isNotBlank() },
+                    ) { target ->
+                        nav.navigate(target) {
+                            popUpTo("register?dept={dept}") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 }
             }
             composable("register") {

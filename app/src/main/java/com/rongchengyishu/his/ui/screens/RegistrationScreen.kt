@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +47,16 @@ import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
 
 @Composable
-fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
+fun RegistrationScreen(
+    ui: AppUiState,
+    vm: AppViewModel,
+    initialDept: String? = null,
+    onNavigate: (String) -> Unit,
+) {
+    // 从首页「热门科室」进入时直接落到对应科室的医生列表
+    LaunchedEffect(initialDept) {
+        if (!initialDept.isNullOrBlank()) vm.selectDepartment(initialDept)
+    }
     val dept = ui.departments.firstOrNull { it.code == ui.selectedDeptCode }
     val doctor = ui.doctors.firstOrNull { it.id == ui.selectedDoctorId }
     val slot = ui.slots.firstOrNull { it.id == ui.selectedSlotId }
