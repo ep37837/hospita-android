@@ -55,7 +55,7 @@ import com.rongchengyishu.his.ui.theme.Pine
  * 账号与初始密码由管理员发放，患者端不提供职工注册入口。
  */
 @Composable
-fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
+fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var realName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var roleCode by remember { mutableStateOf("DOCTOR") }
@@ -67,7 +67,7 @@ fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel) {
 
     Scaffold(
         containerColor = Cream,
-        topBar = { HisTopBar(title = "用户与角色") },
+        topBar = { HisTopBar(title = "用户与角色", onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier

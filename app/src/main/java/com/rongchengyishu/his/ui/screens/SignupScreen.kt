@@ -92,7 +92,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Cream,
-        topBar = { HisTopBar(title = "患者注册") },
+        topBar = { HisTopBar(title = "患者注册", onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier

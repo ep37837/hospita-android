@@ -292,10 +292,10 @@ fun HisApp(vm: AppViewModel) {
             composable("pharmacy") { PharmacyScreen(ui) }
             composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
             composable("staff") {
-                StaffAccountsScreen(ui, vm)
+                StaffAccountsScreen(ui, vm, onBack = { nav.popBackStack() })
             }
             composable("stats") {
-                Frame("运营看板", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
+                Frame("", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
             }
             composable("settings") {
                 Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
