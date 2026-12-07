@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.RxRecord
 import com.rongchengyishu.his.ui.AppUiState
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisGhostButton
@@ -95,15 +96,12 @@ fun DoctorScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
             item {
                 HisCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(Pine.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("👨‍⚕️", fontSize = 22.sp)
-                        }
+                        DoctorAvatar(
+                            doctorId = doctor?.id ?: sessionUser?.doctorId,
+                            name = doctorName,
+                            size = 46.dp,
+                            fontSize = 20.sp,
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(doctorName, style = MaterialTheme.typography.titleMedium, color = Ink)

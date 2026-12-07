@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
@@ -102,7 +103,7 @@ fun RegistrationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                 items(ui.doctors) { doc ->
                     HisCard(modifier = Modifier.clickable { vm.selectDoctor(doc.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBubble("👨‍⚕️", tint = MaterialTheme.colorScheme.secondaryContainer)
+                            DoctorAvatar(doctorId = doc.id, name = doc.name)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

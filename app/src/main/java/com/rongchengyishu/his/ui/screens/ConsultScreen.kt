@@ -47,6 +47,7 @@ import com.rongchengyishu.his.data.demo.ConsultThread
 import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisGhostButton
@@ -155,15 +156,7 @@ private fun ConsultThreadList(
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Mint),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(t.doctorName.take(1), color = Pine, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        }
+                        DoctorAvatar(doctorId = t.doctorId, name = t.doctorName)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${t.doctorName} 医生 · ${t.department}", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -242,6 +235,8 @@ private fun ConsultPicker(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        DoctorAvatar(doctorId = doc.id, name = doc.name)
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${doc.name}  ${doc.title}", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
