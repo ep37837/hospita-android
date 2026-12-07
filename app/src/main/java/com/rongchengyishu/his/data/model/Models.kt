@@ -73,8 +73,14 @@ data class SmsCodeSendRequestDto(
 
 data class EmailCodeSendRequestDto(
     @SerializedName("email") val email: String,
-    /** 场景：LOGIN / REGISTER。 */
+    /** 场景：LOGIN / REGISTER / RESET。 */
     @SerializedName("scene") val scene: String = "REGISTER",
+)
+
+data class ResetPasswordRequestDto(
+    @SerializedName("email") val email: String,
+    @SerializedName("emailCode") val emailCode: String,
+    @SerializedName("newPassword") val newPassword: String,
 )
 
 data class EmailCodeSendResponseDto(

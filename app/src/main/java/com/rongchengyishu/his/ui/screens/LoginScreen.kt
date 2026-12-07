@@ -196,6 +196,20 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     imeAction = ImeAction.Done,
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { onNavigate("forgot") }) {
+                        Text(
+                            "忘记密码？",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Pine,
+                        )
+                    }
+                }
+
                 if (ui.captchaRequired) {
                     Spacer(Modifier.height(14.dp))
                     Text(

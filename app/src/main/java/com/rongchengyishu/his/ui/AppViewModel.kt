@@ -194,6 +194,52 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
+    fun sendResetEmailCode(email: String, onResult: (Boolean, String, String?) -> Unit) {
+        if (!email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+            onResult(false, "请输入正确的邮箱地址", null)
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repo.sendEmailCode(_ui.value.config.baseUrl, email.trim(), scene = "RESET") }
+                .onSuccess { dto -> onResult(true, dto.hint ?: "验证码已发送", dto.devCode) }
+                .onFailure { onResult(false, it.message ?: "验证码发送失败", null) }
+        }
+    }
+
+    fun resetPassword(
+        email: String,
+        emailCode: String,
+        newPassword: String,
+        confirmPassword: String,
+        onResult: (Boolean, String) -> Unit,
+    ) {
+        if (!email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+            return onResult(false, "请输入正确的邮箱地址")
+        }
+        if (emailCode.isBlank()) return onResult(false, "请先获取并填写邮箱验证码")
+        if (!newPassword.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$"))) {
+            return onResult(false, "新密码需 8~64 位且同时包含字母与数字")
+        }
+        if (newPassword != confirmPassword) return onResult(false, "两次输入的新密码不一致")
+        viewModelScope.launch {
+            runCatching {
+                repo.resetPassword(
+                    _ui.value.config.baseUrl,
+                    email.trim(),
+                    emailCode.trim(),
+                    newPassword,
+                )
+            }.onSuccess {
+                toast("密码已重置，请用新密码登录")
+                onResult(true, "密码已重置，请用新密码登录")
+            }.onFailure {
+                val message = it.message ?: "重置密码失败"
+                toast(message)
+                onResult(false, message)
+            }
+        }
+    }
+
     fun registerPatient(
         realName: String,
         phone: String,

@@ -53,6 +53,7 @@ import com.rongchengyishu.his.ui.screens.DoctorConsultScreen
 import com.rongchengyishu.his.ui.screens.DoctorScreen
 import com.rongchengyishu.his.ui.screens.HomeScreen
 import com.rongchengyishu.his.ui.screens.LoginScreen
+import com.rongchengyishu.his.ui.screens.ForgotPasswordScreen
 import com.rongchengyishu.his.ui.screens.NotificationsScreen
 import com.rongchengyishu.his.ui.screens.MedicationScreen
 import com.rongchengyishu.his.ui.screens.PharmacyScreen
@@ -221,6 +222,9 @@ fun HisApp(vm: AppViewModel) {
             modifier = Modifier.padding(padding),
         ) {
             composable("login") { LoginScreen(ui, vm) { nav.navigate(it) } }
+        composable("forgot") {
+            ForgotPasswordScreen(ui, vm, onBack = { nav.popBackStack() })
+        }
             composable("signup") {
                 SignupScreen(ui, vm, onBack = { nav.popBackStack() })
             }

@@ -25,6 +25,7 @@ import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
+import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
 import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
 import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
@@ -201,12 +202,16 @@ class HisRepository(
             env.data ?: throw IllegalStateException("验证码发送失败")
         }
 
-    /** 发送注册邮箱验证码；本机演示环境后端会回显 devCode，公网不会。 */
-    suspend fun sendEmailCode(baseUrl: String, email: String): EmailCodeSendResponseDto =
+    /** 发送邮箱验证码（scene：REGISTER / LOGIN / RESET）；本机演示环境后端会回显 devCode，公网不会。 */
+    suspend fun sendEmailCode(
+        baseUrl: String,
+        email: String,
+        scene: String = "REGISTER",
+    ): EmailCodeSendResponseDto =
         withContext(Dispatchers.IO) {
             val env = try {
                 ApiFactory.api(baseUrl).sendEmailCode(
-                    EmailCodeSendRequestDto(email = email.trim(), scene = "REGISTER"),
+                    EmailCodeSendRequestDto(email = email.trim(), scene = scene),
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -217,6 +222,27 @@ class HisRepository(
             }
             if (!env.isSuccess) throw IllegalStateException(env.message ?: "验证码发送失败")
             env.data ?: throw IllegalStateException("验证码发送失败")
+        }
+
+    /** 忘记密码：邮箱验证码重置密码。 */
+    suspend fun resetPassword(baseUrl: String, email: String, emailCode: String, newPassword: String) =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).resetPassword(
+                    ResetPasswordRequestDto(
+                        email = email.trim(),
+                        emailCode = emailCode.trim(),
+                        newPassword = newPassword,
+                    ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "重置密码失败"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "重置密码失败")
         }
 
     suspend fun registerPatient(baseUrl: String, body: PatientRegisterDto): Pair<Session, String?> =
