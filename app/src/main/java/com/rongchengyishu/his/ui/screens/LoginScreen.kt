@@ -77,7 +77,7 @@ import com.rongchengyishu.his.ui.theme.PineSoft
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
-    var loginId by rememberSaveable { mutableStateOf("13800000012") }
+    var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var demoMode by rememberSaveable { mutableStateOf(false) }
     var captchaInput by rememberSaveable { mutableStateOf("") }
@@ -168,7 +168,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 // 页签
                 Row(verticalAlignment = Alignment.Bottom) {
                     TabTitle("患者登录", selected = isPatient) {
-                        if (!isPatient) { loginId = "13800000012"; password = "123456"; captchaInput = ""; tab = 0 }
+                        if (!isPatient) { loginId = "patient_liu@hospitalfx.local"; password = "123456"; captchaInput = ""; tab = 0 }
                     }
                     Spacer(Modifier.width(22.dp))
                     TabTitle("员工登录", selected = !isPatient) {
@@ -177,7 +177,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (isPatient) "手机号或邮箱 + 密码，查看预约与报告"
+                    if (isPatient) "邮箱 + 密码，查看预约与报告"
                     else "工号 + 密码，进入医生 / 药房 / 管理后台",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
@@ -187,7 +187,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 PillField(
                     value = loginId,
                     onValueChange = { loginId = it },
-                    placeholder = if (isPatient) "手机号 / 邮箱" else "工号 / 手机号",
+                    placeholder = if (isPatient) "邮箱" else "工号 / 邮箱",
                     keyboardType = if (isPatient) KeyboardType.Phone else KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 )
@@ -348,8 +348,8 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
             )
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DemoChip("患者 13800000012", selected = isPatient) {
-                    loginId = "13800000012"; password = "123456"; demoMode = false; tab = 0
+                DemoChip("患者 刘小明", selected = isPatient) {
+                    loginId = "patient_liu@hospitalfx.local"; password = "123456"; demoMode = false; tab = 0
                 }
                 DemoChip("医生 K001", selected = !isPatient) {
                     loginId = "K001"; password = "123456"; demoMode = false; tab = 1
