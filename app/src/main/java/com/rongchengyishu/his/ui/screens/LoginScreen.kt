@@ -167,9 +167,13 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
             ) {
                 // 页签
                 Row(verticalAlignment = Alignment.Bottom) {
-                    TabTitle("患者登录", selected = isPatient) { tab = 0 }
+                    TabTitle("患者登录", selected = isPatient) {
+                        if (!isPatient) { loginId = "13800000012"; password = "123456"; captchaInput = ""; tab = 0 }
+                    }
                     Spacer(Modifier.width(22.dp))
-                    TabTitle("员工登录", selected = !isPatient) { tab = 1 }
+                    TabTitle("员工登录", selected = !isPatient) {
+                        if (isPatient) { loginId = ""; password = ""; captchaInput = ""; tab = 1 }
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(

@@ -51,6 +51,7 @@ import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Badge
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.DividerLine
 import com.rongchengyishu.his.ui.components.HisCard
 
@@ -65,6 +66,11 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // 职工显示真实照片头像；患者不显示头像（药品与档案才是重点）。
+                if (user != null && !user.roleCode.equals("PATIENT", true)) {
+                    DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
+                    Spacer(Modifier.width(14.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(user?.realName ?: "未登录", style = MaterialTheme.typography.titleLarge)
                     Text(
