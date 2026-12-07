@@ -60,6 +60,9 @@ import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
+import com.rongchengyishu.his.data.demo.DemoRxStore
+import com.rongchengyishu.his.data.demo.NotificationStore
+import com.rongchengyishu.his.data.demo.XiaorongBrain
 import com.rongchengyishu.his.ui.components.XiaorongAssistant
 import com.rongchengyishu.his.ui.screens.SettingsScreen
 import com.rongchengyishu.his.ui.screens.SignupScreen
@@ -152,6 +155,18 @@ fun HisApp(vm: AppViewModel) {
         }
     }
 
+    val xrPatientName = ui.session?.user?.realName.orEmpty()
+    val xrCtx = XiaorongBrain.Context(
+        patientName = xrPatientName,
+        appointments = ui.appointments,
+        queue = ui.queue,
+        plans = ui.plans,
+        checkIns = ui.checkIns,
+        prescriptions = DemoRxStore.records.filter { it.patientName == xrPatientName },
+        departments = ui.departments,
+        doctors = ui.doctors,
+        unreadNotifications = NotificationStore.unreadCount(xrPatientName),
+    )
     val rootRoute = roleHome(ui)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -310,6 +325,7 @@ fun HisApp(vm: AppViewModel) {
         XiaorongAssistant(
             visible = ui.session?.user?.roleCode.equals("PATIENT", true),
             currentRoute = route,
+            ctx = xrCtx,
             onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },
         )
     }

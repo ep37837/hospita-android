@@ -107,6 +107,7 @@ private fun pageLabel(route: String?): String = when (route) {
 fun XiaorongAssistant(
     visible: Boolean,
     currentRoute: String?,
+    ctx: XiaorongBrain.Context,
     onNavigate: (String) -> Unit,
 ) {
     if (!visible) return
@@ -114,7 +115,7 @@ fun XiaorongAssistant(
     val page = pageLabel(currentRoute)
     var open by remember { mutableStateOf(false) }
     var messages by remember {
-        mutableStateOf(listOf(ChatMessage(0, false, XiaorongBrain.opening(page))))
+        mutableStateOf(listOf(ChatMessage(0, false, XiaorongBrain.opening(ctx, page))))
     }
     var nextId by remember { mutableIntStateOf(1) }
     var input by remember { mutableStateOf("") }
@@ -134,15 +135,15 @@ fun XiaorongAssistant(
     LaunchedEffect(typing) {
         if (typing) {
             delay(650)
-            messages = messages + ChatMessage(nextId++, false, XiaorongBrain.reply(pending))
+            messages = messages + ChatMessage(nextId++, false, XiaorongBrain.reply(pending, ctx))
             typing = false
         }
     }
 
     // 打开面板时，如果还停留在开场白，按当前页面刷新一次
-    LaunchedEffect(open, page) {
+    LaunchedEffect(open, page, ctx.patientName) {
         if (open && messages.size == 1 && !typing) {
-            messages = listOf(ChatMessage(0, false, XiaorongBrain.opening(page)))
+            messages = listOf(ChatMessage(0, false, XiaorongBrain.opening(ctx, page)))
         }
     }
     LaunchedEffect(messages.size, typing) {
@@ -231,7 +232,7 @@ fun XiaorongAssistant(
                         ChatHeader(
                             page = page,
                             onNewChat = {
-                                messages = listOf(ChatMessage(0, false, XiaorongBrain.opening(page)))
+                                messages = listOf(ChatMessage(0, false, XiaorongBrain.opening(ctx, page)))
                                 nextId = 1
                                 typing = false
                                 input = ""
