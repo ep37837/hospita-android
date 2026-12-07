@@ -38,7 +38,7 @@ import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Pine
 
 /**
- * 管理员端：只做管理工作（用户与角色、运营统计、接口清单、演示数据、连接设置），
+ * 管理员端：只做管理工作（用户与角色、运营统计），
  * 不出现挂号/接诊/配药等业务操作。
  */
 @Composable
@@ -91,21 +91,7 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
                 onNavigate("stats")
             }
         }
-        item {
-            AdminAction("🧾", "接口清单", "后端对外接口与健康状态") {
-                onNavigate("api-doc")
-            }
-        }
-        item {
-            AdminAction("🧹", "演示数据重置", "恢复预约、用药、消息等演示数据") {
-                vm.resetData()
-            }
-        }
-        item {
-            AdminAction("⚙️", "连接设置", "后端地址、演示模式与登录状态") {
-                onNavigate("settings")
-            }
-        }
+
         item {
             Text(
                 "管理员不参与看病流程；挂号、接诊、配药分别由患者端、医生端、药房端完成。",
