@@ -31,11 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -94,7 +92,7 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         modifier = Modifier.matchParentSize().graphicsLayer {
                             scaleX = 1.22f
                             scaleY = 1.22f
-                            translationX = 58.dp.toPx()
+                            translationX = 40.dp.toPx()
                         },
                         contentScale = ContentScale.Crop,
                     )
@@ -104,9 +102,9 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        PineDeep.copy(alpha = 0.68f),
-                                        PineDeep.copy(alpha = 0.33f),
-                                        PineDeep.copy(alpha = 0.03f),
+                                        PineDeep.copy(alpha = 0.75f),
+                                        PineDeep.copy(alpha = 0.38f),
+                                        PineDeep.copy(alpha = 0.04f),
                                     ),
                                 ),
                             ),
@@ -172,25 +170,13 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     Spacer(Modifier.height(22.dp))
                     Text(
                         "${greeting}，${session?.user?.realName ?: "朋友"}",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.45f),
-                                offset = Offset(0f, 2f),
-                                blurRadius = 10f,
-                            ),
-                        ),
+                        style = MaterialTheme.typography.displaySmall,
                         color = CreamOnPine,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "${session?.user?.roleLabel ?: "患者"} · ${if (isStaff) "医护工作台" else "今天也要照顾好自己"}",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.40f),
-                                offset = Offset(0f, 1f),
-                                blurRadius = 6f,
-                            ),
-                        ),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = CreamOnPine.copy(alpha = 0.7f),
                     )
                 }
