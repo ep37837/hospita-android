@@ -101,8 +101,8 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 painter = painterResource(R.drawable.hero_visit),
                 contentDescription = "医生与患者交谈",
                 modifier = Modifier.matchParentSize().graphicsLayer {
-                    scaleX = 1.22f
-                    scaleY = 1.22f
+                    scaleX = 1.30f
+                    scaleY = 1.30f
                     translationX = 48.dp.toPx()
                 },
                 contentScale = ContentScale.Crop,

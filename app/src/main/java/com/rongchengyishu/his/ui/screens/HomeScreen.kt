@@ -90,9 +90,9 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         painter = painterResource(R.drawable.hero_visit),
                         contentDescription = "医生与患者交谈",
                         modifier = Modifier.matchParentSize().graphicsLayer {
-                            scaleX = 1.22f
-                            scaleY = 1.22f
-                            translationX = 40.dp.toPx()
+                            scaleX = 1.34f
+                            scaleY = 1.34f
+                            translationX = 58.dp.toPx()
                         },
                         contentScale = ContentScale.Crop,
                     )
