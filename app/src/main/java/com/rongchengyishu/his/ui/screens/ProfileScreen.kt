@@ -66,8 +66,8 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 职工显示真实照片头像；患者不显示头像（药品与档案才是重点）。
-                if (user != null && !user.roleCode.equals("PATIENT", true)) {
+                // 仅医生使用照片头像；患者、药房、管理员都不显示头像。
+                if (user != null && user.roleCode.equals("DOCTOR", true)) {
                     DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
                     Spacer(Modifier.width(14.dp))
                 }
