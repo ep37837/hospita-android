@@ -97,9 +97,9 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        PineDeep.copy(alpha = 0.92f),
-                                        PineDeep.copy(alpha = 0.58f),
-                                        PineDeep.copy(alpha = 0.08f),
+                                        PineDeep.copy(alpha = 0.75f),
+                                        PineDeep.copy(alpha = 0.38f),
+                                        PineDeep.copy(alpha = 0.04f),
                                     ),
                                 ),
                             ),

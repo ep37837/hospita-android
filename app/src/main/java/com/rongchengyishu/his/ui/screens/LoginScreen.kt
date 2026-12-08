@@ -108,9 +108,9 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                PineDeep.copy(alpha = 0.92f),
-                                PineDeep.copy(alpha = 0.60f),
-                                PineDeep.copy(alpha = 0.10f),
+                                PineDeep.copy(alpha = 0.80f),
+                                PineDeep.copy(alpha = 0.42f),
+                                PineDeep.copy(alpha = 0.05f),
                             ),
                         ),
                     ),
