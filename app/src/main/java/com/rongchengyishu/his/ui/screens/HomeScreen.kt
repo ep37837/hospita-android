@@ -149,6 +149,17 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         color = CreamOnPine.copy(alpha = 0.7f),
                     )
                 }
+                if (!isStaff) {
+                    Image(
+                        painter = painterResource(R.drawable.nurse_mascot),
+                        contentDescription = "蓉城医家导诊护士",
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 8.dp)
+                            .height(148.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
             }
         }
 

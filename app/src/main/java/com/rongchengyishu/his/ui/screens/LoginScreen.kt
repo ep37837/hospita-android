@@ -144,8 +144,8 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 contentDescription = "蓉城医家导诊护士",
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 6.dp)
-                    .height(210.dp),
+                    .padding(end = 2.dp)
+                    .height(230.dp),
                 contentScale = ContentScale.Fit,
             )
         }
