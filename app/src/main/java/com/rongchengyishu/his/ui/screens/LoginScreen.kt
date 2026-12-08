@@ -41,9 +41,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -103,7 +105,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 modifier = Modifier.matchParentSize().graphicsLayer {
                     scaleX = 1.22f
                     scaleY = 1.22f
-                    translationX = 48.dp.toPx()
+                    translationX = 68.dp.toPx()
                 },
                 contentScale = ContentScale.Crop,
             )
@@ -113,9 +115,9 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                PineDeep.copy(alpha = 0.80f),
-                                PineDeep.copy(alpha = 0.42f),
-                                PineDeep.copy(alpha = 0.05f),
+                                PineDeep.copy(alpha = 0.74f),
+                                PineDeep.copy(alpha = 0.37f),
+                                PineDeep.copy(alpha = 0.04f),
                             ),
                         ),
                     ),
@@ -134,12 +136,24 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     Column {
                         Text(
                             "蓉城医家",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.45f),
+                                    offset = Offset(0f, 2f),
+                                    blurRadius = 10f,
+                                ),
+                            ),
                             color = CreamOnPine,
                         )
                         Text(
                             "RONGCHENG MEDICAL HOME",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.40f),
+                                    offset = Offset(0f, 1f),
+                                    blurRadius = 6f,
+                                ),
+                            ),
                             color = CreamOnPine.copy(alpha = 0.55f),
                             letterSpacing = 2.sp,
                         )
