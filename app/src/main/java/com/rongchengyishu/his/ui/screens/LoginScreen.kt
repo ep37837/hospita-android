@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -99,7 +100,11 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
             Image(
                 painter = painterResource(R.drawable.hero_visit),
                 contentDescription = "医生与患者交谈",
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize().graphicsLayer {
+                    scaleX = 1.22f
+                    scaleY = 1.22f
+                    translationX = 48.dp.toPx()
+                },
                 contentScale = ContentScale.Crop,
             )
             Box(
