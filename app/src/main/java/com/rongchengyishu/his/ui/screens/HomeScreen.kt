@@ -82,9 +82,35 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-                    .background(Brush.verticalGradient(listOf(PineDeep, Pine))),
+                    .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)),
             ) {
+                if (!isStaff) {
+                    Image(
+                        painter = painterResource(R.drawable.hero_visit),
+                        contentDescription = "医生与患者交谈",
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        PineDeep.copy(alpha = 0.92f),
+                                        PineDeep.copy(alpha = 0.58f),
+                                        PineDeep.copy(alpha = 0.08f),
+                                    ),
+                                ),
+                            ),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Brush.verticalGradient(listOf(PineDeep, Pine))),
+                    )
+                }
                 Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 26.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

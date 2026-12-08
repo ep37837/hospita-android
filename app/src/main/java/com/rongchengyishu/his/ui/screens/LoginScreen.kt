@@ -94,11 +94,27 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .background(
-                    Brush.verticalGradient(listOf(PineDeep, Pine, PineSoft)),
-                ),
+                .height(300.dp),
         ) {
+            Image(
+                painter = painterResource(R.drawable.hero_visit),
+                contentDescription = "医生与患者交谈",
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                PineDeep.copy(alpha = 0.92f),
+                                PineDeep.copy(alpha = 0.60f),
+                                PineDeep.copy(alpha = 0.10f),
+                            ),
+                        ),
+                    ),
+            )
             Column(modifier = Modifier.statusBarsPadding().padding(start = 24.dp, top = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
@@ -139,15 +155,6 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     )
                 }
             }
-            Image(
-                painter = painterResource(R.drawable.nurse_mascot),
-                contentDescription = "蓉城医家导诊护士",
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 6.dp)
-                    .height(210.dp),
-                contentScale = ContentScale.Fit,
-            )
         }
 
         // 纸片登录卡
