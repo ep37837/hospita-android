@@ -101,7 +101,7 @@ private fun roleHome(ui: AppUiState): String = when (ui.session?.user?.roleCode?
 /** 每个角色只看到自己的功能：看病相关入口仅出现在患者端。 */
 private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCode?.uppercase()) {
     "DOCTOR" -> listOf(
-        Tab("doctor", "接诊", Icons.Filled.Medication),
+        Tab("doctor", "处方", Icons.Filled.Medication),
         Tab("doctor-consult", "咨询", Icons.Filled.Forum),
         Tab("profile", "我的", Icons.Filled.Person),
     )
