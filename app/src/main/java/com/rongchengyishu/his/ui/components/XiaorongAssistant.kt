@@ -9,11 +9,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +62,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
@@ -74,6 +83,7 @@ import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** 一条聊天消息。 */
 private data class ChatMessage(
@@ -98,7 +108,7 @@ private fun pageLabel(route: String?): String = when (route) {
 }
 
 /**
- * 小蓉悬浮助手：右下角数字人入口 + 聊天面板。
+ * 小蓉悬浮助手：可拖动的数字人入口 + 聊天面板。
  *
  * 只做界面与离线应答，不发起网络请求；面板里的页面卡片通过 onNavigate 跳到对应页面。
  */
@@ -151,18 +161,45 @@ fun XiaorongAssistant(
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
-    Box(modifier = Modifier.fillMaxSize().imePadding()) {
+    val density = LocalDensity.current
+    // 悬浮入口可在屏幕内拖动；NaN 表示还没被拖动过，用默认右下角位置
+    var hoverX by remember { mutableFloatStateOf(Float.NaN) }
+    var hoverY by remember { mutableFloatStateOf(Float.NaN) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
+        val itemW = with(density) { 64.dp.toPx() }
+        val itemH = with(density) { 88.dp.toPx() }
+        val containerW = constraints.maxWidth.toFloat()
+        val containerH = constraints.maxHeight.toFloat()
+        val topBound = WindowInsets.systemBars.getTop(density).toFloat()
+        val maxX = (containerW - itemW).coerceAtLeast(0f)
+        val maxY = (containerH - itemH).coerceAtLeast(topBound)
+        val homeX = (containerW - with(density) { 18.dp.toPx() } - itemW).coerceIn(0f, maxX)
+        val homeY = (containerH - with(density) { 96.dp.toPx() } - itemH).coerceIn(topBound, maxY)
+        val posX = if (hoverX.isNaN()) homeX else hoverX.coerceIn(0f, maxX)
+        val posY = if (hoverY.isNaN()) homeY else hoverY.coerceIn(topBound, maxY)
+
         // 数字人入口
         AnimatedVisibility(
             visible = !open,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomEnd),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset { IntOffset(posX.roundToInt(), posY.roundToInt()) },
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .padding(end = 18.dp, bottom = 96.dp)
+                    .pointerInput(containerW, containerH, topBound) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val baseX = if (hoverX.isNaN()) homeX else hoverX
+                            val baseY = if (hoverY.isNaN()) homeY else hoverY
+                            hoverX = (baseX + drag.x).coerceIn(0f, maxX)
+                            hoverY = (baseY + drag.y).coerceIn(topBound, maxY)
+                        }
+                    }
                     .clickable { open = true },
             ) {
                 Box(
