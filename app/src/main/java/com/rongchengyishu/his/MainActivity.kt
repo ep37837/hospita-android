@@ -49,8 +49,8 @@ import com.rongchengyishu.his.ui.components.LoadingBox
 import com.rongchengyishu.his.ui.screens.AdminScreen
 import com.rongchengyishu.his.ui.screens.ApiDocScreen
 import com.rongchengyishu.his.ui.screens.AppointmentsScreen
-import com.rongchengyishu.his.ui.screens.ConsultScreen
-import com.rongchengyishu.his.ui.screens.DoctorConsultScreen 
+import com.rongchengyishu.his.ui.screens.RemoteConsultScreen
+import com.rongchengyishu.his.ui.screens.RemoteDoctorConsultScreen 
 import com.rongchengyishu.his.ui.screens.DoctorScreen
 import com.rongchengyishu.his.ui.screens.HomeScreen
 import com.rongchengyishu.his.ui.screens.LoginScreen
@@ -300,12 +300,10 @@ fun HisApp(vm: AppViewModel) {
                 Frame("候诊查询", onBack = { nav.popBackStack() }) { QueueScreen(ui) }
             }
             composable("consult") {
-                Frame("在线咨询", onBack = { nav.popBackStack() }) { ConsultScreen(ui, vm) }
+                Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
             }
-            composable("consult/{threadId}") { entry ->
-                Frame("在线咨询", onBack = { nav.popBackStack() }) {
-                    ConsultScreen(ui, vm, initialThreadId = entry.arguments?.getString("threadId"))
-                }
+            composable("consult/{threadId}") {
+                Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
             }
             composable("notifications") {
                 Frame("", onBack = { nav.popBackStack() }) {
@@ -323,7 +321,7 @@ fun HisApp(vm: AppViewModel) {
             }
             // 角色工作台是各自的一级页面，没有返回箭头
             composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }
-            composable("doctor-consult") { DoctorConsultScreen(ui) }
+            composable("doctor-consult") { RemoteDoctorConsultScreen(ui) }
             composable("pharmacy") { PharmacyScreen(ui) }
             composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
             composable("staff") {
