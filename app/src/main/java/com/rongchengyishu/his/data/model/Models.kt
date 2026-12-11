@@ -264,6 +264,8 @@ data class CheckInRecord(
     val planId: String,
     val date: String,
     val slot: Int,
+    /** 打卡时刻 HH:mm；旧数据可能为空。 */
+    val at: String? = null,
 )
 
 data class ConsultMessage(

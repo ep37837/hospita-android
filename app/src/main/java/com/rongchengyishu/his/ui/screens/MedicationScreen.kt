@@ -27,6 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,6 +60,11 @@ import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -89,6 +98,15 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
     val context = LocalContext.current
     LaunchedEffect(plans) {
         if (plans.isNotEmpty()) MedicationReminder.schedule(context, plans)
+    }
+
+    // 打卡要按用药时刻解锁，倒计时需要随当前时间走动
+    var clock by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            clock = LocalDateTime.now()
+        }
     }
 
     LazyColumn(
@@ -233,6 +251,19 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                     // 下一次可打卡的次数；之前的次数必须全部完成
                     val nextIndex = (0 until plan.timesPerDay).firstOrNull { it !in checkedSlots }
                     val lastChecked = checkedSlots.maxOrNull()
+                    // 用药时刻与间隔：下一次只能到点后打卡，且距上次打卡至少间隔「一次用药时间」
+                    val slotTimes = MedicationReminder.slotsFor(plan.timesPerDay)
+                    val nextSlotAt = nextIndex?.let { slotTimes.getOrNull(it) }
+                    val intervalMinutes = 24 * 60 / plan.timesPerDay.coerceAtLeast(1)
+                    val lastCheckAt = todayChecks
+                        .filter { it.planId == plan.id }
+                        .mapNotNull { r -> r.at?.let { runCatching { LocalTime.parse(it) }.getOrNull() } }
+                        .maxOrNull()
+                    val intervalUnlock = lastCheckAt?.plusMinutes(intervalMinutes.toLong())
+                    val unlockAt = listOfNotNull(nextSlotAt, intervalUnlock).maxOrNull()
+                    val unlockDateTime = unlockAt?.let { LocalDateTime.of(clock.toLocalDate(), it) }
+                    val unlocked = nextIndex != null &&
+                        (unlockDateTime == null || !clock.isBefore(unlockDateTime))
                     HisCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBubble("💊", tint = MintSoft)
@@ -255,13 +286,13 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                             repeat(plan.timesPerDay) { index ->
                                 val checked = index in checkedSlots
                                 // 只能点「下一次」；已完成的次数只能从最后一次往回撤销
-                                val enabled = index == nextIndex || (checked && index == lastChecked)
+                                val enabled = (index == nextIndex && unlocked) || (checked && index == lastChecked)
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(if (checked) Pine else Paper)
                                         // 未解锁的次数也可以点，会由数据层拒绝并提示「请先完成第 N 次」
-                                        .clickable { vm.toggleCheckIn(plan.id, index) }
+                                        .clickable(enabled = enabled) { vm.toggleCheckIn(plan.id, index) }
                                         .alpha(if (enabled || checked) 1f else 0.45f)
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -291,13 +322,23 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                 }
                             }
                         }
-                        if (nextIndex != null && nextIndex > 0) {
+                        if (nextIndex != null) {
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                "按顺序打卡：请先完成第 ${nextIndex + 1} 次，后面的次数才会解锁。",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Muted,
-                            )
+                            if (unlocked) {
+                                Text(
+                                    "⏰ 到点啦，可以打卡第 ${nextIndex + 1} 次。",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Pine,
+                                )
+                            } else if (unlockDateTime != null) {
+                                val remain = Duration.between(clock, unlockDateTime).toMinutes().coerceAtLeast(0)
+                                Text(
+                                    "⏰ 下次用药 ${unlockDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}，" +
+                                        "还有 ${remain / 60} 小时 ${remain % 60} 分可打卡。",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Muted,
+                                )
+                            }
                         }
                         if (plan.remark.isNotBlank()) {
                             Spacer(Modifier.height(10.dp))

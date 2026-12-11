@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * 服务端要求图形验证码（连续失败达阈值）：UI 需展示验证码并带上 captchaId / captchaCode 重试。
@@ -577,7 +578,7 @@ class HisRepository(
         } else {
             // 必须先完成前面的每一次，才能打这一次
             if ((0 until slot).any { it !in checkedSlots }) return false
-            current.add(CheckInRecord(planId, today, slot))
+            current.add(CheckInRecord(planId, today, slot, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))))
         }
         store.saveCheckIns(current)
         return true
