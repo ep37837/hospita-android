@@ -1,5 +1,9 @@
 package com.rongchengyishu.his
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,7 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -62,6 +68,7 @@ import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
+import com.rongchengyishu.his.data.notify.MedicationReminder
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.demo.XiaorongBrain
 import com.rongchengyishu.his.ui.components.XiaorongAssistant
@@ -76,16 +83,30 @@ class MainActivity : ComponentActivity() {
 
     private val repository by lazy { (application as HisApplication).container.repository }
 
+    /** 通知点击等外部入口带来的目标页，消费后清空。 */
+    private var pendingTarget by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
+        pendingTarget = intent?.getStringExtra("target")
         setContent {
             HisTheme {
                 val vm: AppViewModel = viewModel(factory = AppViewModel.Factory(repository))
-                HisApp(vm)
+                HisApp(vm, pendingTarget) { pendingTarget = null }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingTarget = intent.getStringExtra("target")
     }
 }
 
@@ -123,7 +144,7 @@ private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCod
 }
 
 @Composable
-fun HisApp(vm: AppViewModel) {
+fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: () -> Unit = {}) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
@@ -154,6 +175,34 @@ fun HisApp(vm: AppViewModel) {
                 popUpTo(0) { inclusive = true }
             }
         }
+    }
+
+    // 从通知点进来时直接落到用药页
+    LaunchedEffect(ui.session?.user?.id, pendingTarget) {
+        if (pendingTarget != null && ui.session != null) {
+            nav.navigate(pendingTarget) { launchSingleTop = true }
+            onTargetConsumed()
+        }
+    }
+
+    // 用药到点提醒：前台时弹对话框（后台由系统通知栏负责）
+    MedicationReminder.alert.value?.let { medAlert ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { MedicationReminder.alert.value = null },
+            title = { Text(medAlert.title, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+            text = { Text(medAlert.body) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    MedicationReminder.alert.value = null
+                    nav.navigate("medication") { launchSingleTop = true }
+                }) { Text("去打卡") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { MedicationReminder.alert.value = null }) {
+                    Text("知道了")
+                }
+            },
+        )
     }
 
     val xrPatientName = ui.session?.user?.realName.orEmpty()

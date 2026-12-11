@@ -24,17 +24,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.RxRecord
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.notify.MedicationReminder
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Eyebrow
@@ -81,6 +86,11 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
     val doneCount = todayChecks.size
     val percent = (doneCount * 100f / totalSlots).coerceIn(0f, 100f)
 
+    val context = LocalContext.current
+    LaunchedEffect(plans) {
+        if (plans.isNotEmpty()) MedicationReminder.schedule(context, plans)
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -108,6 +118,28 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                 style = MaterialTheme.typography.bodyMedium,
                 color = Muted,
             )
+        }
+
+        if (plans.isNotEmpty()) {
+            item {
+                HisCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("用药提醒", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "到点（08:00 / 14:00 / 20:00）会在通知栏提醒，点按钮可立即演示一次。",
+                                color = Muted,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        TextButton(onClick = {
+                            plans.firstOrNull()?.let { MedicationReminder.notifyNow(context, it) }
+                        }) {
+                            Text("模拟提醒", color = Pine)
+                        }
+                    }
+                }
+            }
         }
 
         when {

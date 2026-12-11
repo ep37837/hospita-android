@@ -29,6 +29,11 @@
             </intent-filter>
         </activity>
 
+        <!-- 用药提醒：到点后由 AlarmManager 拉起，发系统通知。 -->
+        <receiver
+            android:name=".data.notify.MedicationAlarmReceiver"
+            android:exported="false" />
+
         <!-- Compose 工具库自带的预览入口仅用于开发调试，App 不需要，直接移除避免被外部 Intent 拉起。 -->
         <activity
             android:name="androidx.compose.ui.tooling.PreviewActivity"
