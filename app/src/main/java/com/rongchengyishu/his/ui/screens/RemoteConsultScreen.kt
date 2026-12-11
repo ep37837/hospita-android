@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,10 +70,15 @@ import com.rongchengyishu.his.ui.theme.PineDeep
  * 先选科室/医生发起会话，进入会话后双方消息即时到达。
  */
 @Composable
-fun RemoteConsultScreen(ui: AppUiState, vm: AppViewModel) {
+fun RemoteConsultScreen(
+    ui: AppUiState,
+    vm: AppViewModel,
+    initialThreadId: Int? = null,
+    onCloseThread: () -> Unit = {},
+) {
     val session = ui.session ?: return
     val user = session.user
-    var activeId by remember { mutableStateOf<Int?>(null) }
+    var activeId by remember(initialThreadId) { mutableStateOf(initialThreadId) }
     var showPicker by remember { mutableStateOf(false) }
     var pickerPhase by remember { mutableStateOf(0) }
     var pickerDept by remember { mutableStateOf<String?>(null) }
@@ -88,7 +94,10 @@ fun RemoteConsultScreen(ui: AppUiState, vm: AppViewModel) {
     val active = activeId?.let { id -> RealtimeChat.sessions.firstOrNull { it.id == id } }
 
     if (active != null) {
-        LaunchedEffect(active.id) { RealtimeChat.ensureItems(active.id) }
+        LaunchedEffect(active.id) {
+            RealtimeChat.ensureItems(active.id)
+            RealtimeChat.markRead(active.id)
+        }
         ChatPane(
             title = "${active.doctorName} · 在线咨询",
             subtitle = "在线咨询 · 医生回复会实时到达",
@@ -96,7 +105,7 @@ fun RemoteConsultScreen(ui: AppUiState, vm: AppViewModel) {
             items = RealtimeChat.items[active.id].orEmpty(),
             mineRole = "patient",
             otherLabel = active.doctorName.ifBlank { "医生" },
-            onBack = { activeId = null },
+            onBack = { if (initialThreadId != null) onCloseThread() else activeId = null },
             onSend = { text -> RealtimeChat.sendMessage(active.id, text) },
         )
         return
@@ -152,7 +161,7 @@ fun RemoteConsultScreen(ui: AppUiState, vm: AppViewModel) {
                     title = item.doctorName.ifBlank { "医生" },
                     dept = "在线咨询",
                     preview = item.patientMessage,
-                    reply = item.doctorReply,
+                    reply = item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id),
                     status = statusLabel(item),
                     onClick = {
                         actionError = null
@@ -248,7 +257,7 @@ fun RemoteDoctorConsultScreen(ui: AppUiState) {
                     title = item.patientName.ifBlank { "患者" },
                     dept = "在线咨询",
                     preview = item.patientMessage,
-                    reply = item.doctorReply,
+                    reply = item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id),
                     status = statusLabel(item),
                     onClick = {
                         activeId = item.id
@@ -265,7 +274,7 @@ fun RemoteDoctorConsultScreen(ui: AppUiState) {
 private fun statusLabel(item: ConsultSessionDto): String = when {
     !item.isOpen -> "已结束"
     item.status == "PENDING" -> "待回复"
-    item.doctorReply.isNullOrBlank() -> "待回复"
+    (item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id)).isNullOrBlank() -> "待回复"
     else -> "已回复"
 }
 
@@ -357,6 +366,11 @@ private fun ChatPane(
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) {
         if (items.isNotEmpty()) listState.animateScrollToItem(items.size - 1)
+    }
+    // 停留在会话页时，新消息直接显示在页内，不再弹通知；离开后恢复提醒
+    DisposableEffect(sessionId) {
+        RealtimeChat.enterSession(sessionId)
+        onDispose { RealtimeChat.leaveSession(sessionId) }
     }
     Column(modifier = Modifier.fillMaxSize().background(Cream).imePadding()) {
         Row(

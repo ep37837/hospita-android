@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +70,7 @@ import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.notify.MedicationReminder
+import com.rongchengyishu.his.data.chat.RealtimeChat
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.demo.XiaorongBrain
 import com.rongchengyishu.his.ui.components.XiaorongAssistant
@@ -177,6 +179,17 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         }
     }
 
+    // 登录后在 App 级别常驻实时通道：离开咨询页也能收到消息并弹通知
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(ui.session?.user?.id, ui.config.baseUrl) {
+        val s = ui.session
+        if (s != null) {
+            RealtimeChat.bind(ui.config.baseUrl, s.token, s.user, appContext)
+        } else {
+            RealtimeChat.unbind()
+        }
+    }
+
     // 从通知点进来时直接落到用药页
     LaunchedEffect(ui.session?.user?.id, pendingTarget) {
         if (pendingTarget != null && ui.session != null) {
@@ -215,7 +228,7 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         prescriptions = DemoRxStore.records.filter { it.patientName == xrPatientName },
         departments = ui.departments,
         doctors = ui.doctors,
-        unreadNotifications = NotificationStore.unreadCount(xrPatientName),
+        unreadNotifications = NotificationStore.unreadCount(xrPatientName) + RealtimeChat.unreadTotal,
     )
     val rootRoute = roleHome(ui)
 
@@ -351,8 +364,15 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             composable("consult") {
                 Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
             }
-            composable("consult/{threadId}") {
-                Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
+            composable("consult/{threadId}") { entry ->
+                Frame("", onBack = { nav.popBackStack() }) {
+                    RemoteConsultScreen(
+                        ui = ui,
+                        vm = vm,
+                        initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
+                        onCloseThread = { nav.popBackStack() },
+                    )
+                }
             }
             composable("notifications") {
                 Frame("", onBack = { nav.popBackStack() }) {

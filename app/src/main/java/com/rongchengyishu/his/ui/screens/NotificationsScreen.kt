@@ -5,8 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,15 +25,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rongchengyishu.his.data.demo.ConsultStore
+import com.rongchengyishu.his.data.chat.RealtimeChat
 import com.rongchengyishu.his.data.demo.NotificationStore
+import com.rongchengyishu.his.data.model.ConsultSessionDto
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
@@ -42,7 +45,6 @@ import com.rongchengyishu.his.ui.components.SectionHeader
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamOnPine
 import com.rongchengyishu.his.ui.theme.Ink
-import com.rongchengyishu.his.ui.theme.LineColor
 import com.rongchengyishu.his.ui.theme.Mint
 import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
@@ -51,7 +53,8 @@ import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
 
 /**
- * 患者端消息中心：医生回复、药房配药完成的通知，以及历史咨询入口。
+ * 消息中心：直接读后端在线咨询的真实数据（会话列表 + 未读数），
+ * 医生回复与患者追问都会在这里出现；点条目进入对应会话。
  */
 @Composable
 fun NotificationsScreen(
@@ -59,11 +62,27 @@ fun NotificationsScreen(
     onOpenConsult: (String) -> Unit,
     onOpenMedication: () -> Unit,
 ) {
-    val user = ui.session?.user ?: return
-    val name = user.realName
-    val notes = NotificationStore.forPatient(name)
-    val unread = notes.count { !it.read }
-    val threads = ConsultStore.threadsForPatient(user.id)
+    val session = ui.session ?: return
+    val user = session.user
+    val isPatient = user.roleCode.equals("PATIENT", true)
+    val appContext = LocalContext.current.applicationContext
+
+    // 进页面即绑定实时通道并刷新一次，保证未读数与会话列表是最新的
+    LaunchedEffect(user.id, ui.config.baseUrl) {
+        RealtimeChat.bind(ui.config.baseUrl, session.token, user, appContext)
+        RealtimeChat.refresh()
+    }
+
+    val remote = if (isPatient) {
+        RealtimeChat.sessions.filter { it.patientUserId == user.id }
+    } else {
+        RealtimeChat.sessions.filter { it.doctorUserId == user.id }
+    }
+    val unreadSessions = remote.filter { isUnread(it, isPatient) }
+    // 配药提醒暂时仍是本地演示数据，没有后端来源时不展示，避免和真实消息混在一起
+    val localNotes = NotificationStore.forPatient(user.realName).filter { !it.read }
+    // 页头只报这里真正列出来的条数，避免和下方列表对不上
+    val unread = unreadSessions.size + localNotes.size
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Cream),
@@ -84,20 +103,35 @@ fun NotificationsScreen(
                     Text("消息中心", color = CreamOnPine, fontSize = 24.sp)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (unread > 0) "有 $unread 条未读消息，医生回复与配药进度都在这里" else "医生回复与药房配药会在这里通知你",
+                        if (unread > 0) "有 $unread 条未读消息，医生回复会实时提醒你" else "医生回复与用药安排会在这里通知你",
                         color = CreamOnPine.copy(alpha = 0.72f),
                         fontSize = 12.sp,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (RealtimeChat.connected) Mint else Paper),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (RealtimeChat.connected) "消息实时同步中" else "实时通道连接中…",
+                            color = MintSoft,
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
             }
         }
 
-        item { SectionHeader("消息通知", subtitle = "医生回复 · 配药完成", eyebrow = "NOTIFICATIONS") }
-        if (notes.isEmpty()) {
+        item { SectionHeader("消息通知", subtitle = "来自院方服务器的未读消息", eyebrow = "NOTIFICATIONS") }
+        if (unreadSessions.isEmpty() && localNotes.isEmpty()) {
             item {
                 HisCard {
                     Text(
-                        "暂时没有新消息。医生回复或药房配药后，会在这里提醒你。",
+                        "暂时没有新消息。医生回复后，会在这里提醒你。",
                         color = Muted,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(16.dp),
@@ -105,7 +139,65 @@ fun NotificationsScreen(
                 }
             }
         }
-        items(notes, key = { it.id }) { n ->
+        items(unreadSessions, key = { "unread-" + it.id }) { s ->
+            HisCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            RealtimeChat.markRead(s.id)
+                            onOpenConsult(s.id.toString())
+                        }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MintSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("💬", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (isPatient) "医生回复 · ${s.doctorName.ifBlank { "医生" }}"
+                                else "${s.patientName.ifBlank { "患者" }} 的追问",
+                                color = Ink,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Pine),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(prettyTime(s.repliedAt ?: s.createdAt), color = Muted, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(previewOf(s, isPatient), color = Muted, fontSize = 12.sp, maxLines = 2)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill("在线咨询", containerColor = MintSoft, contentColor = Pine)
+                            Pill("未读", containerColor = Paper, contentColor = Muted)
+                        }
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Muted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        items(localNotes, key = { "note-" + it.id }) { n ->
             val isConsult = n.type == "CONSULT"
             HisCard {
                 Row(
@@ -131,15 +223,6 @@ fun NotificationsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(n.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            if (!n.read) {
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(Pine),
-                                )
-                            }
                             Spacer(Modifier.weight(1f))
                             Text(n.time, color = Muted, fontSize = 11.sp)
                         }
@@ -152,7 +235,7 @@ fun NotificationsScreen(
                                 containerColor = MintSoft,
                                 contentColor = Pine,
                             )
-                            Pill(if (n.read) "已读" else "未读", containerColor = Paper, contentColor = Muted)
+                            Pill("未读", containerColor = Paper, contentColor = Muted)
                         }
                     }
                     Icon(
@@ -166,7 +249,7 @@ fun NotificationsScreen(
         }
 
         item { SectionHeader("历史咨询", subtitle = "与医生的往期对话", eyebrow = "CONSULT HISTORY") }
-        if (threads.isEmpty()) {
+        if (remote.isEmpty()) {
             item {
                 HisCard {
                     Text(
@@ -178,12 +261,15 @@ fun NotificationsScreen(
                 }
             }
         }
-        items(threads, key = { "thread-" + it.id }) { t ->
+        items(remote, key = { "thread-" + it.id }) { s ->
             HisCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenConsult(t.id) }
+                        .clickable {
+                            RealtimeChat.markRead(s.id)
+                            onOpenConsult(s.id.toString())
+                        }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -199,20 +285,20 @@ fun NotificationsScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(t.doctorName, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (isPatient) s.doctorName.ifBlank { "医生" }
+                                else s.patientName.ifBlank { "患者" },
+                                color = Ink,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             Spacer(Modifier.width(8.dp))
-                            Pill(t.department, containerColor = MintSoft, contentColor = Pine)
+                            Pill(statusLabel(s), containerColor = MintSoft, contentColor = Pine)
                             Spacer(Modifier.weight(1f))
-                            Text(t.updatedAt, color = Muted, fontSize = 11.sp)
+                            Text(prettyTime(s.repliedAt ?: s.createdAt), color = Muted, fontSize = 11.sp)
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(
-                            (if (t.messages.lastOrNull()?.from == "doctor") "医生：" else "我：") +
-                                (t.messages.lastOrNull()?.text ?: "尚未发送消息"),
-                            color = Muted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                        )
+                        Text(previewOf(s, isPatient), color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -237,13 +323,62 @@ fun NotificationsScreen(
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("消息保存在本机，重启 App 后仍可查看", color = Muted, fontSize = 11.sp)
+                Text("消息来自院方服务器，与网页端同步", color = Muted, fontSize = 11.sp)
             }
         }
     }
 }
 
-@Composable
-private fun ThinDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(LineColor))
+/** 未读判定：患者看「医生回复时间晚于自己上次已读时间」，医生看「还有待回复的会话」。 */
+private fun isUnread(s: ConsultSessionDto, isPatient: Boolean): Boolean = if (isPatient) {
+    val doctorSentAt = lastDoctorSentAt(s)
+    val replyAt = doctorSentAt ?: s.repliedAt ?: s.createdAt
+    val hasReply = !s.doctorReply.isNullOrBlank() || doctorSentAt != null || s.status == "REPLIED"
+    hasReply && replyAt > (s.patientReadAt ?: "")
+} else {
+    s.isOpen && s.status == "PENDING"
+}
+
+private fun lastDoctorSentAt(s: ConsultSessionDto): String? = RealtimeChat.items[s.id]
+    ?.lastOrNull { it.senderRole.equals("doctor", true) }
+    ?.sentAt
+    ?.takeIf { it.isNotBlank() }
+
+/** 摘要里的 doctorReply 有时为空，明细加载过就用明细里的最后一条医生回复。 */
+private fun replyOf(s: ConsultSessionDto): String? =
+    s.doctorReply?.takeIf { it.isNotBlank() } ?: RealtimeChat.lastDoctorReply(s.id)
+
+private fun previewOf(s: ConsultSessionDto, isPatient: Boolean): String {
+    val reply = replyOf(s)
+    if (!reply.isNullOrBlank()) return if (isPatient) "医生：$reply" else "我：$reply"
+    val last = RealtimeChat.lastItem(s.id)
+    if (last != null && last.content.isNotBlank()) {
+        val fromDoctor = last.senderRole.equals("doctor", true)
+        return when {
+            fromDoctor && isPatient -> "医生：${last.content}"
+            fromDoctor -> "我：${last.content}"
+            isPatient -> "我：${last.content}"
+            else -> "患者：${last.content}"
+        }
+    }
+    return when {
+        s.patientMessage.isNotBlank() -> if (isPatient) "我：${s.patientMessage}" else "患者：${s.patientMessage}"
+        s.symptomSummary.isNotBlank() -> s.symptomSummary
+        else -> "暂无消息内容"
+    }
+}
+
+private fun statusLabel(s: ConsultSessionDto): String = when {
+    !s.isOpen -> "已结束"
+    s.status == "PENDING" -> "待回复"
+    replyOf(s).isNullOrBlank() -> "待回复"
+    else -> "已回复"
+}
+
+/** 后端时间形如 2026-12-11T20:15:03，列表里只显示月-日 时:分。 */
+private fun prettyTime(raw: String): String {
+    if (raw.length < 16) return raw
+    val date = raw.substring(5, 10)
+    val clock = raw.substring(11, 16)
+    return "$date $clock"
 }

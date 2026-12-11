@@ -1,5 +1,6 @@
 package com.rongchengyishu.his.data.chat
 
+import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -15,6 +16,7 @@ import com.rongchengyishu.his.data.model.ConsultItemSendDto
 import com.rongchengyishu.his.data.model.ConsultSessionDto
 import com.rongchengyishu.his.data.model.DoctorOptionDto
 import com.rongchengyishu.his.data.model.User
+import com.rongchengyishu.his.data.notify.ConsultNotifier
 import com.rongchengyishu.his.data.remote.ConsultApi
 import com.rongchengyishu.his.data.remote.ConsultApiFactory
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +58,7 @@ object RealtimeChat {
     private var wsUrl: String = ""
     private var retryJob: Job? = null
     private var webSocket: WebSocket? = null
+    private var appContext: Context? = null
 
     /** 当前登录身份，未绑定时为 0 / 空。 */
     var userId: Int = 0
@@ -70,6 +73,14 @@ object RealtimeChat {
     val sessions = mutableStateListOf<ConsultSessionDto>()
     val items = mutableStateMapOf<Int, List<ConsultItemDto>>()
 
+    /** 当前正在查看的会话；用来判断新消息要不要弹通知、要不要计未读。 */
+    var activeSessionId: Int = 0
+        private set
+
+    /** 未读会话数（后端返回值 + 本地即时累加），给消息中心与角标用。 */
+    var unreadTotal by mutableStateOf(0)
+        private set
+
     var connected by mutableStateOf(false)
         private set
     var connecting by mutableStateOf(false)
@@ -81,8 +92,9 @@ object RealtimeChat {
     val isBound: Boolean get() = userId > 0 && api != null
 
     /** 登录后调用；换账号或换地址会重建连接。 */
-    fun bind(baseUrl: String, token: String, user: User) {
+    fun bind(baseUrl: String, token: String, user: User, context: Context? = null) {
         Log.d("RealtimeChat", "bind baseUrl=$baseUrl userId=${user.id}")
+        if (context != null) appContext = context.applicationContext
         val auth = if (token.startsWith("Bearer ")) token else "Bearer $token"
         if (userId == user.id && bearer == auth && api != null) {
             if (!connected) connect()
@@ -120,7 +132,20 @@ object RealtimeChat {
         roleCode = ""
         sessions.clear()
         items.clear()
+        activeSessionId = 0
+        unreadTotal = 0
         lastError = null
+    }
+
+    /** 进入某个会话页：该会话的新消息改为在页内展示，不再弹通知。 */
+    fun enterSession(sessionId: Int) {
+        activeSessionId = sessionId
+        appContext?.let { ConsultNotifier.cancel(it, sessionId) }
+    }
+
+    /** 离开会话页（返回列表等）。 */
+    fun leaveSession(sessionId: Int) {
+        if (activeSessionId == sessionId) activeSessionId = 0
     }
 
     /* ---------------- 会话列表 ---------------- */
@@ -138,11 +163,18 @@ object RealtimeChat {
             }.onSuccess { page ->
                 Log.d("RealtimeChat", "refresh ok total=${page.page?.total}")
                 val list = page.page?.list.orEmpty()
+                val unread = page.unreadCount.toInt()
                 withContext(Dispatchers.Main) {
                     sessions.clear()
                     sessions.addAll(list)
+                    unreadTotal = unread
                     loadingSessions = false
                 }
+                // 后端的会话摘要不带明细里的回复内容，这些会话补拉一次明细用于预览与状态判断
+                list.asSequence()
+                    .filter { it.status == "REPLIED" && it.doctorReply.isNullOrBlank() }
+                    .take(10)
+                    .forEach { loadItems(it.id) }
             }.onFailure { error ->
                 Log.d("RealtimeChat", "refresh failed: ${error.message}")
                 withContext(Dispatchers.Main) {
@@ -174,6 +206,15 @@ object RealtimeChat {
         }
     }
 
+    /** 已加载明细时，取最后一条消息，用于列表预览兜底。 */
+    fun lastItem(sessionId: Int): ConsultItemDto? = items[sessionId]?.lastOrNull()
+
+    /** 已加载明细时，取医生最后一条回复；摘要里的 doctorReply 可能为空。 */
+    fun lastDoctorReply(sessionId: Int): String? = items[sessionId]
+        ?.lastOrNull { it.senderRole.equals("doctor", true) }
+        ?.content
+        ?.takeIf { it.isNotBlank() }
+
     /* ---------------- 发送 / 已读 / 新建 ---------------- */
 
     fun sendMessage(sessionId: Int, content: String, onDone: (String?) -> Unit = {}) {
@@ -198,6 +239,7 @@ object RealtimeChat {
         val auth = bearer
         scope.launch {
             runCatching { client.markRead(auth, sessionId) }
+                .onSuccess { refresh() }
         }
     }
 
@@ -315,8 +357,15 @@ object RealtimeChat {
                 val sessionId = node.get("sessionId")?.asInt ?: return
                 val messageNode = node.getAsJsonObject("message") ?: return
                 val item = gson.fromJson(messageNode, ConsultItemDto::class.java)
+                val fromMe = item.senderRole.equals(roleCode, true)
                 scope.launch {
-                    withContext(Dispatchers.Main) { appendItem(sessionId, item) }
+                    withContext(Dispatchers.Main) {
+                        appendItem(sessionId, item)
+                        if (!fromMe && sessionId != activeSessionId) {
+                            unreadTotal += 1
+                            notifyIncoming(sessionId, item)
+                        }
+                    }
                 }
             }
             "consult.session", "consult.read", "consult.closed" -> refresh()
@@ -346,6 +395,20 @@ object RealtimeChat {
         } else {
             refresh()
         }
+    }
+
+    /** 收到对方消息且不在该会话页时，走系统通知栏提醒。 */
+    private fun notifyIncoming(sessionId: Int, item: ConsultItemDto) {
+        val context = appContext ?: return
+        val session = sessions.firstOrNull { it.id == sessionId }
+        val iAmPatient = roleCode.equals("PATIENT", true)
+        val title = if (iAmPatient) {
+            "医生回复 · ${session?.doctorName?.ifBlank { "在线咨询" } ?: "在线咨询"}"
+        } else {
+            "${session?.patientName?.ifBlank { "患者" } ?: "患者"} 发来咨询"
+        }
+        val body = item.content.trim().ifBlank { "你有一条未读消息" }
+        ConsultNotifier.show(context, sessionId, title, body, unreadTotal)
     }
 
     private fun <T> ApiEnvelope<T>.require(): T {
