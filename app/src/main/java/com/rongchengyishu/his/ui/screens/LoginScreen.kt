@@ -59,6 +59,7 @@ import com.rongchengyishu.his.R
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
+import com.rongchengyishu.his.ui.components.SvgCaptcha
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.CreamOnPine
@@ -239,7 +240,13 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                             ui.captchaImageBase64?.let { raw ->
                                 runCatching {
                                     val bytes = Base64.decode(raw, Base64.DEFAULT)
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    // 后端下发的是 SVG，先按文本判断，再退回位图解码
+                                    val svg = String(bytes, Charsets.UTF_8)
+                                    if (SvgCaptcha.looksLikeSvg(svg)) {
+                                        SvgCaptcha.render(svg)
+                                    } else {
+                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    }
                                 }.getOrNull()
                             }
                         }
@@ -258,7 +265,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                                     modifier = Modifier.height(42.dp).width(128.dp),
                                 )
                             } else {
-                                Text("加载中…", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Text("加载失败，点换一张", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                         }
                         Spacer(Modifier.width(8.dp))
