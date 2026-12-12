@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="3440" data-canvas-height="2980" style="width:3440px;height:2980px;">
+<head>
+<meta charset="utf-8">
+<title>蓉城医家 · 移动端页面全景</title>
+<style>
+@font-face{
+  font-family:"Source Han Serif CN";
+  src:url("https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/infinite-canvas/fonts/v1/source-han-serif-cn/source-han-serif-cn-semi-bold.otf") format("opentype");
+  font-weight:600;font-style:normal;
+}
+@font-face{
+  font-family:"Source Han Sans SC VF";
+  src:url("https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/infinite-canvas/fonts/v1/source-han-sans-sc-vf/source-han-sans-sc-vf.otf") format("opentype");
+  font-weight:250 900;font-style:normal;
+}
+:root{
+  --pine:#0A3A2C; --pine-deep:#062A21; --pine-soft:#14503E;
+  --cream:#F4EFE4; --paper:#FFFCF5; --cream-deep:#EAE4D6;
+  --mint:#86EFBF; --mint-soft:#C9F5DD;
+  --ink:#12241E; --muted:#5D6B62;
+  --line:rgba(10,58,44,.16); --line-soft:rgba(10,58,44,.08);
+  --red:#9E3535; --amber:#9A6B1E;
+  --serif:"Source Han Serif CN","Songti SC","STSong","SimSun",serif;
+  --sans:"Source Han Sans SC VF","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:3440px;height:2980px;background:#E9E2D3;font-family:var(--sans);color:var(--ink)}
+#canvas{
+  position:relative;width:3440px;height:2980px;
+  background:
+    radial-gradient(rgba(10,58,44,.11) 1.2px, transparent 1.2px) 0 0/26px 26px,
+    radial-gradient(1200px 700px at 22% 6%, rgba(134,239,191,.20), transparent 70%),
+    radial-gradient(900px 600px at 82% 88%, rgba(10,58,44,.07), transparent 70%);
+}
+/* ---------- 画板头 ---------- */
+.head{position:absolute;left:110px;top:64px;width:1500px}
+.head-top{display:flex;align-items:center;gap:14px}
+.emblem-lg{width:54px;height:54px;border-radius:50%;background:var(--pine);color:var(--cream);
+  display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:26px;
+  border:1px solid rgba(255,252,245,.35);box-shadow:0 6px 18px rgba(10,58,44,.16)}
+.head h1{font-family:var(--serif);font-size:46px;font-weight:600;letter-spacing:1px;color:var(--pine)}
+.head .en{font-size:11px;letter-spacing:.34em;color:rgba(10,58,44,.55);margin-top:6px}
+.head .lead{margin-top:18px;font-size:15px;line-height:1.85;color:var(--muted);max-width:880px}
+.head .lead b{color:var(--pine);font-weight:600}
+.meta{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.meta span{border:1px solid rgba(10,58,44,.2);background:rgba(255,252,245,.72);border-radius:999px;
+  padding:7px 14px;font-size:11.5px;color:var(--pine-soft);letter-spacing:.04em}
+.swatches{display:flex;align-items:center;gap:16px;margin-top:22px}
+.sw{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
+.sw i{width:14px;height:14px;border-radius:5px;display:block;border:1px solid rgba(10,58,44,.14)}
+.legend-flow{position:absolute;right:110px;top:74px;width:760px;text-align:right}
+.legend-flow .k{font-size:11px;letter-spacing:.28em;color:rgba(10,58,44,.5)}
+.legend-flow .v{font-family:var(--serif);font-size:24px;color:var(--pine);margin-top:10px;line-height:1.7}
+.legend-flow .v em{font-style:normal;color:rgba(10,58,44,.35);margin:0 8px}
+.legend-flow .note{margin-top:12px;font-size:11.5px;line-height:1.8;color:var(--muted)}
+/* ---------- 阶段 ---------- */
+.stage{position:absolute;width:300px}
+.stage-no{font-size:10.5px;letter-spacing:.22em;color:rgba(10,58,44,.5);font-weight:600}
+.stage-title{font-family:var(--serif);font-size:27px;font-weight:600;color:var(--pine);margin-top:6px;letter-spacing:.5px}
+.stage-sub{font-size:11.5px;line-height:1.7;color:var(--muted);margin-top:6px;height:34px}
+.stage-role{display:inline-block;margin-top:8px;font-size:9.5px;letter-spacing:.1em;
+  padding:3px 9px;border-radius:999px;background:var(--mint-soft);color:var(--pine);font-weight:600}
+.stage-role.staff{background:rgba(10,58,44,.09);color:var(--pine-soft)}
+.stage-role.admin{background:rgba(154,107,30,.14);color:#7A5314}
+.stage-head{height:150px;position:relative}
+.flow{position:absolute;right:-42px;top:96px;width:30px;height:18px;display:flex;
+  align-items:center;justify-content:center;font-size:17px;color:rgba(10,58,44,.38);font-family:var(--serif)}
+.flow::after{content:"→"}
+/* ---------- 手机 ---------- */
+.cell{position:relative;margin-bottom:22px}
+.phone{position:relative;width:240px;height:533px;border-radius:26px;overflow:hidden;
+  background:var(--cream);border:1px solid rgba(10,58,44,.14);
+  box-shadow:0 10px 26px rgba(10,58,44,.10), 0 2px 6px rgba(10,58,44,.05)}
+.screen{width:375px;height:833px;transform:scale(.64);transform-origin:top left;
+  display:flex;flex-direction:column;background:var(--cream);position:relative}
+.cap{margin-top:11px;padding-left:2px}
+.cap b{display:block;font-size:12.5px;color:var(--ink);font-weight:600;letter-spacing:.02em}
+.cap i{display:block;font-style:normal;font-size:9.5px;color:var(--muted);margin-top:3px;letter-spacing:.02em}
+.cap em{display:inline-block;font-style:normal;font-size:9px;color:var(--pine);background:var(--mint-soft);
+  border-radius:999px;padding:1px 6px;margin-right:5px;vertical-align:1px}
+/* 状态栏 */
+.sb{height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;font-size:12.5px;font-weight:600;color:var(--ink);letter-spacing:.02em}
+.sb .r{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:500}
+.bat{width:17px;height:9px;border:1.2px solid var(--ink);border-radius:2.5px;display:inline-block;position:relative}
+.bat::after{content:"";position:absolute;inset:1.5px;background:var(--ink);border-radius:1px}
+/* 通用零件 */
+.appbar{height:58px;flex:0 0 58px;display:flex;align-items:center;gap:10px;padding:0 16px}
+.back{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:flex;
+  align-items:center;justify-content:center;font-size:15px;color:var(--pine);background:transparent}
+.appbar-t{font-family:var(--serif);font-size:21px;font-weight:600;color:var(--ink);letter-spacing:.5px}
+.body{flex:1;overflow:hidden;padding:0 18px}
+.eyebrow{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--pine);font-weight:600}
+.eyebrow i{width:6px;height:6px;border-radius:3px;background:currentColor;display:block}
+.h-serif{font-family:var(--serif);font-size:32px;font-weight:600;color:var(--pine);line-height:1.32;letter-spacing:.5px}
+.h2{font-family:var(--serif);font-size:19px;font-weight:600;color:var(--ink);letter-spacing:.3px}
+.sub{font-size:11.5px;color:var(--muted);line-height:1.7}
+.card{background:var(--paper);border:1px solid var(--line-soft);border-radius:22px;padding:14px 15px}
+.card+.card{margin-top:12px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;font-size:9.5px;padding:4px 9px;
+  background:var(--mint-soft);color:var(--pine);font-weight:600;letter-spacing:.04em}
+.pill.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.pill.warn{background:rgba(154,107,30,.14);color:#7A5314}
+.btn{height:46px;border-radius:999px;background:var(--pine);color:#FBF7EA;display:flex;
+  align-items:center;justify-content:center;font-size:13px;letter-spacing:2.4px;font-weight:600}
+.btn.mint{background:var(--mint);color:var(--pine-deep);letter-spacing:.6px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--pine);letter-spacing:.6px}
+.field{height:44px;border-radius:999px;background:var(--cream-deep);display:flex;align-items:center;
+  padding:0 18px;font-size:13px;color:var(--ink)}
+.field.ph{color:#8A968D}
+.field+.field{margin-top:10px}
+.row{display:flex;align-items:center;justify-content:space-between}
+.stack{display:flex;flex-direction:column}
+.nav{flex:0 0 66px;display:flex;align-items:center;justify-content:space-around;
+  border-top:1px solid var(--line-soft);background:var(--cream);padding:0 8px}
+.nav .n{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:16px;color:var(--pine-soft);opacity:.62;width:64px;padding:5px 0;border-radius:16px}
+.nav .n em{font-style:normal;font-size:10px;letter-spacing:.04em}
+.nav .n.on{opacity:1;background:var(--mint-soft);color:var(--pine)}
+.divider{height:1px;background:var(--line-soft);margin:10px 0}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--pine);display:inline-block;margin-right:7px;vertical-align:2px}
+/* 深色头 */
+.hero{background:linear-gradient(160deg,var(--pine-deep),var(--pine));color:#FBF7EA;
+  border-radius:0 0 30px 30px;padding:16px 20px 26px;position:relative;overflow:hidden}
+.hero .brand{display:flex;align-items:center;gap:10px}
+.hero .emblem{width:34px;height:34px;border-radius:50%;background:#FBF7EA;color:var(--pine);
+  display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:17px}
+.hero .bn{font-family:var(--serif);font-size:17px;letter-spacing:.5px}
+.hero .be{font-size:7.5px;letter-spacing:.26em;opacity:.62;margin-top:2px}
+.hero .greet{font-family:var(--serif);font-size:33px;margin-top:22px;letter-spacing:.5px}
+.hero .greet-sub{font-size:11px;opacity:.68;margin-top:7px}
+.hero .online{position:absolute;right:20px;top:22px;font-size:9.5px;border-radius:999px;
+  background:rgba(134,239,191,.16);color:var(--mint);padding:4px 10px;letter-spacing:.06em}
+/* 表格行 */
+.kv{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;padding:8px 0;color:var(--muted)}
+.kv b{color:var(--ink);font-weight:600;font-size:12px}
+.list-row{display:flex;align-items:center;gap:11px;padding:11px 0}
+.ava{width:38px;height:38px;border-radius:50%;background:var(--cream-deep);display:flex;align-items:center;
+  justify-content:center;font-size:16px;flex:0 0 38px;border:1px solid var(--line-soft)}
+.sq{width:42px;height:42px;border-radius:14px;background:var(--cream-deep);display:flex;align-items:center;
+  justify-content:center;font-size:19px;flex:0 0 42px;border:1px solid var(--line-soft)}
+</style>
+</head>
+<body style="width:3440px;height:2980px;">
+<main data-canvas-root id="canvas" style="width:3440px;height:2980px">
+
+  <!-- ============ 画板头 ============ -->
+  <div class="head">
+    <div class="head-top">
+      <div class="emblem-lg">蓉</div>
+      <div>
+        <h1>蓉城医家 · 移动端页面全景</h1>
+        <div class="en">RONGCHENG MEDICAL HOME / ANDROID CLIENT</div>
+      </div>
+    </div>
+    <div class="lead">
+      按<b>就医闭环流程</b>把 App 的页面从左到右串成一条线：患者挂号 → 医生接诊开方 → 药房配药 → 患者用药与随访，
+      旁挂账户、个人中心与管理端。共 <b>19 个 Compose 页面</b>，此处重绘 <b>26 个页面状态</b>。
+    </div>
+    <div class="meta">
+      <span>Kotlin · Jetpack Compose · Material 3</span>
+      <span>重绘自 app/src/main/java/com/rongchengyishu/his/ui/screens</span>
+      <span>1080 × 2400 真机比例</span>
+    </div>
+    <div class="swatches">
+      <div class="sw"><i style="background:#0A3A2C"></i>松墨绿 Pine</div>
+      <div class="sw"><i style="background:#F4EFE4"></i>米纸 Cream</div>
+      <div class="sw"><i style="background:#C9F5DD"></i>薄荷 MintSoft</div>
+      <div class="sw"><i style="background:#9A6B1E"></i>琥珀 Amber</div>
+      <div class="sw"><i style="background:#9E3535"></i>警示 Red</div>
+    </div>
+  </div>
+
+  <div class="legend-flow">
+    <div class="k">CARE LOOP</div>
+    <div class="v">挂号<em>→</em>候诊<em>→</em>开方<em>→</em>配药<em>→</em>用药</div>
+    <div class="note">四端同构：患者端 12 个页面 · 医生端 3 个 · 药房端 2 个 · 管理端 4 个<br>深色卡片代表“角色工作台”，米纸卡片代表“患者流转”。</div>
+  </div>
+
+  <!-- ================= 01 账户入口 ================= -->
+  <div class="stage" style="left:110px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 01</div>
+      <div class="stage-title">账户入口</div>
+      <div class="stage-sub">邮箱验证码注册、患者/员工双入口登录、找回账号</div>
+      <div class="stage-role">患者 · 全员</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 登录 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>10:43</span><span class="r">3G <i class="bat"></i></span></div>
+        <div style="background:linear-gradient(160deg,#062A21,#0A3A2C 70%,#14503E);padding:18px 22px 74px;position:relative;color:#FBF7EA">
+          <div class="brand" style="display:flex;align-items:center;gap:10px">
+            <div class="emblem" style="width:38px;height:38px;border-radius:50%;background:#FBF7EA;color:#0A3A2C;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:19px">蓉</div>
+            <div><div style="font-family:var(--serif);font-size:19px;letter-spacing:.5px">蓉城医家</div>
+            <div style="font-size:7px;letter-spacing:.24em;opacity:.6;margin-top:2px">RONGCHENG MEDICAL HOME</div></div>
+          </div>
+          <div style="display:inline-block;margin-top:16px;font-size:10px;border-radius:999px;background:rgba(134,239,191,.14);color:#86EFBF;padding:5px 12px;letter-spacing:.06em">教学演示项目 · 智慧就医</div>
+          <div style="position:absolute;right:14px;top:118px;font-size:62px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))">👩‍⚕️</div>
+        </div>
+        <div style="margin:-56px 16px 0;background:var(--paper);border-radius:30px;padding:20px 18px;border:1px solid var(--line-soft);box-shadow:0 8px 20px rgba(10,58,44,.07)">
+          <div style="display:flex;gap:22px;align-items:flex-end">
+            <div style="font-family:var(--serif);font-size:22px;color:var(--ink)">患者登录</div>
+            <div style="font-family:var(--serif);font-size:18px;color:#A9B2A8">员工登录</div>
+          </div>
+          <div style="width:52px;height:2px;background:var(--pine);margin-top:8px"></div>
+          <div class="sub" style="margin-top:10px">邮箱 + 密码，查看预约与报告</div>
+          <div class="field" style="margin-top:16px">13800000012</div>
+          <div class="field">••••••</div>
+          <div style="text-align:right;font-size:11.5px;color:var(--pine);margin-top:9px;font-weight:600">忘记密码？</div>
+          <div class="row" style="margin-top:14px">
+            <div><div style="font-size:12.5px;font-weight:600">演示模式</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:2px">关闭后连接后端真实账号</div></div>
+            <div style="width:38px;height:22px;border-radius:999px;background:var(--cream-deep);border:1px solid var(--line);position:relative">
+              <div style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#FFFDF8;border:1px solid var(--line)"></div>
+            </div>
+          </div>
+          <div class="btn" style="margin-top:14px">登 录</div>
+          <div style="text-align:center;font-size:10px;color:var(--muted);margin-top:10px">还没有账号？<b style="color:var(--ink)">注册患者账号</b></div>
+        </div>
+        <div style="padding:14px 20px 0">
+          <div style="font-size:9.5px;color:var(--muted);letter-spacing:.04em">演示账号 · 密码均为 123456</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+            <span class="pill">患者 13800000012</span>
+            <span class="pill ghost">医生 K001</span>
+            <span class="pill ghost">药房 Y001</span>
+            <span class="pill ghost">管理员 A001</span>
+            <span class="pill ghost">离线演示 H001</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>登录</b><i>LoginScreen.kt · 患者/员工双 Tab · 演示账号一键切换</i></div>
+    </div>
+
+    <!-- 注册 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>10:46</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">注册患者账号</span></div>
+        <div class="body">
+          <div class="eyebrow" style="margin-top:4px"><i></i>SIGN UP</div>
+          <div class="h2" style="margin-top:8px;font-size:24px">建立你的就诊档案</div>
+          <div class="sub" style="margin-top:6px">邮箱验证码注册，注册成功直接登录</div>
+          <div style="margin-top:14px">
+            <div class="field ph">姓名</div>
+            <div class="field ph">邮箱（接收注册验证码）</div>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+              <div class="field ph" style="flex:1;margin-top:0">邮箱验证码</div>
+              <div style="font-size:11px;color:var(--pine);font-weight:600;white-space:nowrap">获取验证码</div>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:12px;letter-spacing:.06em">性别</div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <span class="pill" style="background:var(--pine);color:#fff">男</span>
+              <span class="pill ghost" style="color:var(--ink)">女</span>
+            </div>
+            <div class="field ph" style="margin-top:12px">选择出生日期 <span style="margin-left:auto">📅</span></div>
+            <div class="field ph">年龄</div>
+            <div class="field ph">就诊卡号（选填）</div>
+            <div class="field ph">密码（8~64 位，含字母与数字）</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>注册</b><i>SignupScreen.kt · 邮箱验证码 + 档案字段</i></div>
+    </div>
+
+    <!-- 找回账号 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>10:52</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span></div>
+        <div class="body">
+          <div class="h-serif" style="font-size:30px;margin-top:2px">找回账号</div>
+          <div class="sub" style="margin-top:8px">用注册邮箱收验证码，重设密码后即可登录。</div>
+          <div style="margin-top:22px">
+            <div class="field ph">注册邮箱</div>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+              <div class="field ph" style="flex:1;margin-top:0">邮箱验证码</div>
+              <span class="pill ghost" style="color:var(--pine)">获取验证码</span>
+            </div>
+            <div class="field ph" style="margin-top:10px">新密码（8~64 位）</div>
+          </div>
+          <div class="btn" style="margin-top:20px">重 置 密 码</div>
+          <div style="text-align:center;margin-top:16px;font-size:11.5px;color:var(--pine);font-weight:600">返回登录</div>
+          <div class="card" style="margin-top:22px;background:rgba(201,245,221,.45)">
+            <div style="font-size:11px;color:var(--pine);font-weight:600">安全提示</div>
+            <div class="sub" style="margin-top:5px">验证码 10 分钟内有效；连续 5 次错误会锁定 10 分钟。</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>找回账号</b><i>ForgotPasswordScreen.kt · 邮箱验证码重设</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 02 患者首页 ================= -->
+  <div class="stage" style="left:430px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 02</div>
+      <div class="stage-title">患者首页</div>
+      <div class="stage-sub">问候、AI 分诊入口、常用服务、小蓉悬浮助手</div>
+      <div class="stage-role">患者</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 首页 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:19</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="hero" style="border-radius:0 0 30px 30px;padding-bottom:30px">
+          <div class="brand"><div class="emblem">蓉</div><div class="bn">蓉城医家</div></div>
+          <div class="online">● 在线</div>
+          <div class="greet">早上好，刘小明</div>
+          <div class="greet-sub">患者 · 今天也要照顾好自己</div>
+        </div>
+        <div style="padding:0 18px">
+          <div style="margin-top:-14px;border-radius:26px;background:linear-gradient(150deg,#062A21,#14503E);padding:18px;color:#FBF7EA;position:relative">
+            <div class="eyebrow" style="color:#86EFBF"><i></i>AI 智能分诊</div>
+            <div style="font-family:var(--serif);font-size:23px;margin-top:10px">说说哪里不舒服</div>
+            <div style="font-size:10.5px;opacity:.72;margin-top:6px;line-height:1.6">根据症状推荐科室与医生，减少挂错科、重复排队。</div>
+            <div style="display:inline-flex;align-items:center;gap:6px;margin-top:14px;background:#86EFBF;color:#062A21;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:600">开始分诊 ›</div>
+          </div>
+          <div style="margin-top:18px">
+            <div class="eyebrow"><i></i>SERVICES</div>
+            <div class="h2" style="margin-top:6px">常用服务</div>
+            <div class="sub" style="margin-top:3px">患者端核心就医流程</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <div style="border-radius:18px;overflow:hidden;background:var(--paper);border:1px solid var(--line-soft)">
+              <div style="height:62px;background:linear-gradient(140deg,#CFE7DA,#9FC9B5);display:flex;align-items:center;justify-content:center;font-size:24px">🩺</div>
+              <div style="padding:9px 11px"><div style="font-size:12px;font-weight:600">挂号预约</div><div style="font-size:9.5px;color:var(--muted);margin-top:2px">选科室 · 选医生</div></div>
+            </div>
+            <div style="border-radius:18px;overflow:hidden;background:var(--paper);border:1px solid var(--line-soft)">
+              <div style="height:62px;background:linear-gradient(140deg,#E7E0CE,#C9BFA5);display:flex;align-items:center;justify-content:center;font-size:24px">📋</div>
+              <div style="padding:9px 11px"><div style="font-size:12px;font-weight:600">候诊查询</div><div style="font-size:9.5px;color:var(--muted);margin-top:2px">实时排队进度</div></div>
+            </div>
+            <div style="border-radius:18px;overflow:hidden;background:var(--paper);border:1px solid var(--line-soft)">
+              <div style="height:62px;background:linear-gradient(140deg,#DCE6DF,#AEC3B6);display:flex;align-items:center;justify-content:center;font-size:24px">💬</div>
+              <div style="padding:9px 11px"><div style="font-size:12px;font-weight:600">在线咨询</div><div style="font-size:9.5px;color:var(--muted);margin-top:2px">先选科室再选医生</div></div>
+            </div>
+            <div style="border-radius:18px;overflow:hidden;background:var(--paper);border:1px solid var(--line-soft)">
+              <div style="height:62px;background:linear-gradient(140deg,#E4EADA,#C0CFA8);display:flex;align-items:center;justify-content:center;font-size:24px">💊</div>
+              <div style="padding:9px 11px"><div style="font-size:12px;font-weight:600">用药提醒</div><div style="font-size:9.5px;color:var(--muted);margin-top:2px">按时服药打卡</div></div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;right:14px;bottom:106px;width:46px;height:46px;border-radius:50%;
+             background:linear-gradient(150deg,#062A21,#14503E);display:flex;align-items:center;justify-content:center;
+             font-size:22px;box-shadow:0 8px 18px rgba(10,58,44,.3);border:2px solid #86EFBF">👧</div>
+        <div class="nav">
+          <div class="n on">⌂<em>首页</em></div>
+          <div class="n">▤<em>预约</em></div>
+          <div class="n">✚<em>用药</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>患者首页</b><i>HomeScreen.kt · 品牌头 + 分诊卡 + 服务宫格 + 小蓉 FAB</i></div>
+    </div>
+
+    <!-- 小蓉助手 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:24</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:6px;background:linear-gradient(180deg,#F7F2E6,#F4EFE4)">
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 0 12px">
+            <div style="width:40px;height:40px;border-radius:50%;background:#062A21;display:flex;align-items:center;justify-content:center;font-size:19px;border:2px solid #86EFBF">👧</div>
+            <div><div style="font-family:var(--serif);font-size:17px;color:var(--pine)">小蓉</div>
+              <div style="font-size:9.5px;color:var(--muted)">就医助手 · 离线应答，不联网</div></div>
+            <div style="margin-left:auto;font-size:14px;color:var(--muted)">✕</div>
+          </div>
+          <div style="background:var(--paper);border-radius:16px 16px 16px 5px;padding:12px 13px;font-size:11.5px;line-height:1.75;border:1px solid var(--line-soft);max-width:265px">
+            你好，我是小蓉。可以帮你查<b>预约、排队、用药</b>，也能按症状帮你<b>分诊</b>。试试下面的问题？
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+            <span class="pill ghost" style="color:var(--pine)">我的预约</span>
+            <span class="pill ghost" style="color:var(--pine)">排队进度</span>
+            <span class="pill ghost" style="color:var(--pine)">处方到哪一步</span>
+            <span class="pill ghost" style="color:var(--pine)">我发烧咳嗽三天</span>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:14px">
+            <div style="background:var(--pine);color:#FBF7EA;border-radius:16px 16px 5px 16px;padding:11px 13px;font-size:11.5px">我明天要去复查吗？</div>
+          </div>
+          <div style="margin-top:10px;background:var(--paper);border-radius:5px 16px 16px 16px;padding:12px 13px;border:1px solid var(--line-soft)">
+            <div style="font-size:11.5px;line-height:1.7">你有一张<b>待就诊</b>预约：</div>
+            <div style="border:1px solid var(--line-soft);border-radius:14px;padding:10px 11px;margin-top:9px;background:#FBF7EB">
+              <div style="font-size:12px;font-weight:600;color:var(--ink)">内科 · 张三 主任医师</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:3px">12-07（明天）上午 08:00-12:00 · 3F-302</div>
+              <div style="margin-top:8px;font-size:10px;color:var(--pine);font-weight:600">查看见预约 ›</div>
+            </div>
+          </div>
+          <div style="margin-top:auto;display:flex;gap:8px;align-items:center;padding:12px 0 16px">
+            <div class="field ph" style="flex:1;margin-top:0;background:var(--paper)">问小蓉…</div>
+            <div style="width:38px;height:38px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;color:var(--pine);font-size:15px">➤</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>小蓉助手</b><i>XiaorongAssistant.kt · 悬浮面板 · 查信息 + 分诊卡片</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 03 智能分诊 ================= -->
+  <div class="stage" style="left:750px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 03</div>
+      <div class="stage-title">智能分诊</div>
+      <div class="stage-sub">症状描述 → 推荐科室与依据 → 直接跳挂号</div>
+      <div class="stage-role">患者</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 分诊表单 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:22</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div style="background:var(--mint-soft);border-radius:22px;padding:16px 16px 18px">
+            <div class="eyebrow" style="color:var(--pine-deep)"><i></i>TRIAGE</div>
+            <div style="font-family:var(--serif);font-size:26px;color:var(--pine-deep);margin-top:8px">智能分诊</div>
+            <div style="font-size:10.5px;color:var(--pine-soft);margin-top:6px;line-height:1.7">描述症状，帮你判断该挂哪个科，避免挂错科、重复排队。</div>
+          </div>
+          <div style="margin-top:16px">
+            <div style="font-size:10px;color:var(--muted);letter-spacing:.06em">症状描述</div>
+            <div style="border-radius:16px;background:var(--paper);border:1px solid var(--line-soft);padding:12px 13px;margin-top:6px;min-height:96px">
+              <div style="font-size:12px;line-height:1.8;color:var(--ink)">持续发烧三天，伴有咳嗽和乏力，晚上更明显。</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:12px">
+            <div style="flex:1"><div style="font-size:10px;color:var(--muted)">姓名</div><div class="field" style="margin-top:6px;height:40px">刘小明</div></div>
+            <div style="width:96px"><div style="font-size:10px;color:var(--muted)">年龄</div><div class="field" style="margin-top:6px;height:40px">28</div></div>
+          </div>
+          <div class="btn" style="margin-top:20px">开始智能分诊</div>
+          <div class="sub" style="margin-top:12px;font-size:9.5px;text-align:center">分诊结果仅供参考，急危重症请直接到院或拨打 120。</div>
+          <div class="card" style="margin-top:16px;padding:13px 14px">
+            <div style="font-size:10.5px;color:var(--muted);letter-spacing:.06em">常见症状，点一下就能填</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px">
+              <span class="pill ghost" style="color:var(--ink)">发热咳嗽</span>
+              <span class="pill ghost" style="color:var(--ink)">腹痛腹泻</span>
+              <span class="pill ghost" style="color:var(--ink)">皮疹瘙痒</span>
+              <span class="pill ghost" style="color:var(--ink)">头晕乏力</span>
+              <span class="pill ghost" style="color:var(--ink)">关节疼痛</span>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>分诊表单</b><i>TriageScreen.kt · 症状 + 姓名 + 年龄</i></div>
+    </div>
+
+    <!-- 分诊结果 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:23</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">分诊结果</span></div>
+        <div class="body">
+          <div class="card" style="background:linear-gradient(150deg,#062A21,#14503E);color:#FBF7EA;border:none;padding:18px">
+            <div class="eyebrow" style="color:#86EFBF"><i></i>建议科室</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:12px">
+              <div style="font-size:30px">🏥</div>
+              <div style="font-family:var(--serif);font-size:28px">内科</div>
+            </div>
+            <div style="font-size:10.5px;opacity:.75;margin-top:10px;line-height:1.7">依据：发热伴咳嗽、乏力 3 天，符合呼吸道感染常见表现，建议内科初诊并查血常规。</div>
+          </div>
+          <div style="margin-top:16px">
+            <div style="font-size:10px;letter-spacing:.12em;color:var(--pine);font-weight:600">其他可能科室</div>
+            <div style="display:flex;gap:7px;margin-top:8px"><span class="pill ghost" style="color:var(--ink)">呼吸内科</span><span class="pill ghost" style="color:var(--ink)">耳鼻喉科</span></div>
+          </div>
+          <div class="card" style="margin-top:16px">
+            <div style="font-size:11.5px;font-weight:600">就诊建议</div>
+            <div style="font-size:10.5px;color:var(--muted);line-height:1.8;margin-top:6px">
+              <span class="dot"></span>先挂内科，医生判断需要时再转专科<br>
+              <span class="dot"></span>发热门诊 24 小时开放，可直接前往<br>
+              <span class="dot"></span>带上既往检查报告
+            </div>
+          </div>
+          <div class="btn" style="margin-top:18px">去挂「内科」的号</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>分诊结果</b><i>TriageScreen.kt · 科室 + 依据 + 一键挂号</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 04 挂号三步 ================= -->
+  <div class="stage" style="left:1070px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 04</div>
+      <div class="stage-title">挂号三步</div>
+      <div class="stage-sub">选科室 → 选医生 → 选时段，单页三段式推进</div>
+      <div class="stage-role">患者</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 选科室 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:20</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">挂号预约</span></div>
+        <div style="display:flex;align-items:center;gap:4px;padding:4px 18px 12px;font-size:10px;color:var(--muted)">
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--mint-soft);color:var(--pine);display:flex;align-items:center;justify-content:center;font-weight:600">1</span>
+          <span style="color:var(--ink);font-weight:600">选科室</span>
+          <span style="flex:1;height:1px;background:var(--line);margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--cream-deep);display:flex;align-items:center;justify-content:center">2</span>
+          <span>选医生</span>
+          <span style="flex:1;height:1px;background:var(--line);margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--cream-deep);display:flex;align-items:center;justify-content:center">3</span>
+          <span>选时段</span>
+        </div>
+        <div class="body">
+          <div class="h2" style="font-size:21px;margin-top:6px">请选择就诊科室</div>
+          <div style="margin-top:12px">
+            <div class="card" style="display:flex;align-items:center;gap:11px;padding:12px 14px">
+              <div class="sq">🫁</div>
+              <div style="flex:1"><div style="font-size:13px;font-weight:600">内科</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">感冒发热、咳嗽、消化不适等常见内科问题</div></div>
+              <div style="color:var(--muted)">›</div>
+            </div>
+            <div class="card" style="display:flex;align-items:center;gap:11px;padding:12px 14px">
+              <div class="sq">🩹</div>
+              <div style="flex:1"><div style="font-size:13px;font-weight:600">外科</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">外伤处理、术后随访、普外科常见问题</div></div>
+              <div style="color:var(--muted)">›</div>
+            </div>
+            <div class="card" style="display:flex;align-items:center;gap:11px;padding:12px 14px">
+              <div class="sq">🧸</div>
+              <div style="flex:1"><div style="font-size:13px;font-weight:600">儿科</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">0-14 岁儿童发热、咳嗽、腹泻等</div></div>
+              <div style="color:var(--muted)">›</div>
+            </div>
+            <div class="card" style="display:flex;align-items:center;gap:11px;padding:12px 14px">
+              <div class="sq">🧴</div>
+              <div style="flex:1"><div style="font-size:13px;font-weight:600">皮肤科</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">皮疹、瘙痒、痤疮、湿疹等皮肤问题</div></div>
+              <div style="color:var(--muted)">›</div>
+            </div>
+            <div class="card" style="display:flex;align-items:center;gap:11px;padding:12px 14px">
+              <div class="sq">👂</div>
+              <div style="flex:1"><div style="font-size:13px;font-weight:600">耳鼻喉科</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">咽痛、耳鸣、鼻塞、中耳炎等</div></div>
+              <div style="color:var(--muted)">›</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><em>1/3</em><b>选科室</b><i>RegistrationScreen.kt</i></div>
+    </div>
+
+    <!-- 选医生 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:20</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">挂号预约</span></div>
+        <div style="display:flex;align-items:center;gap:4px;padding:4px 18px 12px;font-size:10px;color:var(--muted)">
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center">✓</span>
+          <span>选科室</span>
+          <span style="flex:1;height:1px;background:var(--pine);opacity:.35;margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--mint-soft);color:var(--pine);display:flex;align-items:center;justify-content:center;font-weight:600">2</span>
+          <span style="color:var(--ink);font-weight:600">选医生</span>
+          <span style="flex:1;height:1px;background:var(--line);margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--cream-deep);display:flex;align-items:center;justify-content:center">3</span>
+          <span>选时段</span>
+        </div>
+        <div class="body">
+          <div class="h2" style="font-size:21px;margin-top:6px">内科 · 出诊医生</div>
+          <div style="margin-top:10px">
+            <div class="card" style="padding:13px 14px">
+              <div style="display:flex;gap:11px;align-items:center">
+                <div class="ava" style="width:44px;height:44px;flex:0 0 44px;background:#D8E4DC;font-size:20px">👨‍⚕️</div>
+                <div style="flex:1">
+                  <div style="font-size:13px;font-weight:600">张三 <span style="font-size:9.5px;color:var(--muted);font-weight:400">主任医师</span></div>
+                  <div style="font-size:9.5px;color:var(--muted);margin-top:3px">擅长：呼吸道感染、高血压、慢病管理</div>
+                </div>
+                <span class="pill">余 8 号</span>
+              </div>
+              <div class="divider" style="margin:9px 0"></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
+                <span>挂号费 ¥ 18</span><span style="color:var(--pine);font-weight:600">选择 ›</span>
+              </div>
+            </div>
+            <div class="card" style="padding:13px 14px">
+              <div style="display:flex;gap:11px;align-items:center">
+                <div class="ava" style="width:44px;height:44px;flex:0 0 44px;background:#E4DFD0;font-size:20px">👩‍⚕️</div>
+                <div style="flex:1">
+                  <div style="font-size:13px;font-weight:600">李敏 <span style="font-size:9.5px;color:var(--muted);font-weight:400">副主任医师</span></div>
+                  <div style="font-size:9.5px;color:var(--muted);margin-top:3px">擅长：消化系统疾病、胃炎、功能性胃肠病</div>
+                </div>
+                <span class="pill ghost">余 3 号</span>
+              </div>
+              <div class="divider" style="margin:9px 0"></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
+                <span>挂号费 ¥ 12</span><span style="color:var(--pine);font-weight:600">选择 ›</span>
+              </div>
+            </div>
+            <div class="card" style="padding:13px 14px">
+              <div style="display:flex;gap:11px;align-items:center">
+                <div class="ava" style="width:44px;height:44px;flex:0 0 44px;background:#DDE3E7;font-size:20px">👨‍⚕️</div>
+                <div style="flex:1">
+                  <div style="font-size:13px;font-weight:600">王强 <span style="font-size:9.5px;color:var(--muted);font-weight:400">主治医师</span></div>
+                  <div style="font-size:9.5px;color:var(--muted);margin-top:3px">擅长：发热待查、糖尿病、甲状腺疾病</div>
+                </div>
+                <span class="pill">余 6 号</span>
+              </div>
+              <div class="divider" style="margin:9px 0"></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
+                <span>挂号费 ¥ 10</span><span style="color:var(--pine);font-weight:600">选择 ›</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><em>2/3</em><b>选医生</b><i>RegistrationScreen.kt · 职称 / 擅长 / 余号</i></div>
+    </div>
+
+    <!-- 选时段 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:21</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">挂号预约</span></div>
+        <div style="display:flex;align-items:center;gap:4px;padding:4px 18px 12px;font-size:10px;color:var(--muted)">
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center">✓</span>
+          <span>选科室</span>
+          <span style="flex:1;height:1px;background:var(--pine);opacity:.35;margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center">✓</span>
+          <span>选医生</span>
+          <span style="flex:1;height:1px;background:var(--pine);opacity:.35;margin:0 6px"></span>
+          <span style="width:20px;height:20px;border-radius:50%;background:var(--mint-soft);color:var(--pine);display:flex;align-items:center;justify-content:center;font-weight:600">3</span>
+          <span style="color:var(--ink);font-weight:600">选时段</span>
+        </div>
+        <div class="body">
+          <div class="h2" style="font-size:21px;margin-top:6px">选择就诊日期</div>
+          <div style="display:flex;gap:7px;margin-top:10px">
+            <div style="border-radius:14px;padding:9px 11px;background:var(--pine);color:#FBF7EA;text-align:center">
+              <div style="font-size:9px;opacity:.75">今天</div><div style="font-size:12px;margin-top:3px;font-weight:600">12-06</div></div>
+            <div style="border-radius:14px;padding:9px 11px;border:1px solid var(--line);text-align:center">
+              <div style="font-size:9px;color:var(--muted)">明天</div><div style="font-size:12px;margin-top:3px">12-07</div></div>
+            <div style="border-radius:14px;padding:9px 11px;border:1px solid var(--line);text-align:center">
+              <div style="font-size:9px;color:var(--muted)">周二</div><div style="font-size:12px;margin-top:3px">12-08</div></div>
+          </div>
+          <div class="h2" style="font-size:19px;margin-top:18px">上午</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:9px">
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px;background:var(--pine);color:#FBF7EA">08:00</div>
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px">08:30</div>
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px">09:00</div>
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px;color:#BCC4BB">09:30</div>
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px">10:00</div>
+            <div style="border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:10.5px">10:30</div>
+          </div>
+          <div class="card" style="margin-top:18px;background:#FBF7EB">
+            <div class="kv" style="padding:4px 0"><span>科室</span><b>内科</b></div>
+            <div class="kv" style="padding:4px 0"><span>医生</span><b>张三 · 主任医师</b></div>
+            <div class="kv" style="padding:4px 0"><span>时间</span><b>12-06 上午 08:00</b></div>
+            <div class="kv" style="padding:4px 0"><span>院区</span><b>本部 · 3F-302</b></div>
+          </div>
+          <div class="btn" style="margin-top:14px">确认预约</div>
+        </div>
+      </div></div>
+      <div class="cap"><em>3/3</em><b>选时段</b><i>RegistrationScreen.kt · 确认预约生成排队号</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 05 预约与候诊 ================= -->
+  <div class="stage" style="left:1390px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 05</div>
+      <div class="stage-title">预约与候诊</div>
+      <div class="stage-sub">预约管理、退号，候诊实时排队与签到状态</div>
+      <div class="stage-role">患者</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 我的预约 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:20</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:10px">
+          <div class="row">
+            <div>
+              <div class="eyebrow"><i></i>APPOINTMENTS</div>
+              <div class="h-serif" style="font-size:29px;margin-top:7px">我的预约</div>
+            </div>
+            <div style="border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:10px;color:var(--pine);font-weight:600">+ 新建预约</div>
+          </div>
+          <div class="card" style="margin-top:16px;padding:15px 15px">
+            <div class="row">
+              <div style="font-family:var(--serif);font-size:16px">内科 · 张三</div>
+              <span class="pill">待就诊</span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:6px">主任医师 · 本部 3F-302 · 挂号费 ¥18</div>
+            <div style="margin-top:10px;background:#FBF7EB;border-radius:12px;padding:9px 11px;font-size:10.5px">
+              12-06（今天） 上午 08:00-12:00
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;margin-top:11px;font-size:10.5px">
+              <span style="color:var(--pine-soft);font-weight:600">查看候诊</span>
+              <span style="color:var(--red)">取消预约</span>
+              <span style="margin-left:auto;color:var(--muted);font-size:9.5px">排队号 A001</span>
+            </div>
+          </div>
+          <div class="card" style="padding:15px">
+            <div class="row">
+              <div style="font-family:var(--serif);font-size:16px">外科 · 李四</div>
+              <span class="pill ghost">已完成</span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:6px">主治医师 · 本部 2F-208 · 已开方</div>
+            <div style="margin-top:10px;background:#FBF7EB;border-radius:12px;padding:9px 11px;font-size:10.5px">
+              11-28 上午 09:30-10:00
+            </div>
+            <div style="margin-top:11px;font-size:10.5px;color:var(--pine-soft);font-weight:600">查看处方与用药</div>
+          </div>
+        </div>
+        <div class="nav">
+          <div class="n">⌂<em>首页</em></div>
+          <div class="n on">▤<em>预约</em></div>
+          <div class="n">✚<em>用药</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>我的预约</b><i>AppointmentsScreen.kt · 待就诊/已完成 · 退号</i></div>
+    </div>
+
+    <!-- 候诊查询 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:21</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">候诊查询</span></div>
+        <div class="body">
+          <div style="border-radius:26px;background:linear-gradient(150deg,#062A21,#0A3A2C);padding:22px 18px;color:#FBF7EA;text-align:center;margin-top:6px">
+            <div style="font-size:9px;letter-spacing:.2em;color:#86EFBF">● NOW SERVING</div>
+            <div style="font-family:var(--serif);font-size:62px;letter-spacing:3px;margin-top:8px">A001</div>
+            <div style="font-size:11px;opacity:.8;margin-top:4px">内科 · 张三医生</div>
+            <div style="display:inline-block;margin-top:12px;font-size:10px;border-radius:999px;background:rgba(134,239,191,.16);color:#86EFBF;padding:5px 12px">● 候诊中</div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <div style="font-family:var(--serif);font-size:16px">候诊进度</div>
+            <div class="kv"><span>前方等待</span><b>0 人</b></div>
+            <div class="divider" style="margin:2px 0"></div>
+            <div class="kv"><span>预计等待</span><b>4 分钟</b></div>
+            <div class="divider" style="margin:2px 0"></div>
+            <div class="kv"><span>签到状态</span><b>已同步</b></div>
+          </div>
+          <div style="margin-top:12px;border-radius:22px;background:var(--mint-soft);padding:14px 15px">
+            <div style="font-family:var(--serif);font-size:16px;color:var(--pine-deep)">候诊小贴士</div>
+            <div style="font-size:10px;line-height:1.9;color:var(--pine-soft);margin-top:6px">
+              · 请保持手机畅通，叫号后 5 分钟内到诊室。<br>
+              · 过号可到护士站重新签到，无需重新挂号。<br>
+              · 复诊请携带既往检查报告。
+            </div>
+          </div>
+          <div class="h2" style="margin-top:14px;font-size:16px">我的排队号</div>
+          <div class="card" style="margin-top:8px;display:flex;align-items:center">
+            <div style="flex:1"><div style="font-size:12px;font-weight:600">内科 · 张三</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:3px">12-06（今天） 上午 08:00-12:00</div></div>
+            <span class="pill">A001</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>候诊查询</b><i>QueueScreen.kt · 叫号大屏 + 进度 + 小贴士</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 06 医生接诊 ================= -->
+  <div class="stage" style="left:1710px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 06</div>
+      <div class="stage-title">医生接诊</div>
+      <div class="stage-sub">候诊队列、今日已完成、开方可自定义药品与医嘱</div>
+      <div class="stage-role staff">医生</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 工作台 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>4:43</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div class="eyebrow"><i></i>DOCTOR WORKBENCH</div>
+          <div class="h-serif" style="font-size:30px;margin-top:6px">接诊候诊</div>
+          <div class="sub" style="margin-top:5px">张三 · 主任医师 · 今日已完成 9 人</div>
+          <div class="card" style="margin-top:12px;display:flex;align-items:center;gap:11px">
+            <div class="ava" style="width:44px;height:44px;flex:0 0 44px;font-size:20px">👨‍⚕️</div>
+            <div style="flex:1"><div style="font-size:14px;font-weight:600">张三</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:2px">候诊 3 人 · 已完成 9 人</div></div>
+            <span class="pill">出诊中</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <div style="flex:1;border-radius:12px;background:var(--cream-deep);padding:9px 0;text-align:center;font-size:11px;font-weight:600">候诊队列 3</div>
+            <div style="flex:1;border-radius:12px;border:1px solid var(--line);padding:9px 0;text-align:center;font-size:11px;color:var(--muted)">今日已完成 9</div>
+          </div>
+          <div class="h2" style="margin-top:14px;font-size:17px">候诊队列</div>
+          <div class="card" style="margin-top:8px;padding:13px 14px">
+            <div style="display:flex;align-items:center;gap:9px">
+              <div class="ava" style="width:34px;height:34px;flex:0 0 34px;font-size:13px">王</div>
+              <div style="flex:1"><div style="font-size:12.5px;font-weight:600">王强 <span style="font-size:9px;color:var(--muted);font-weight:400">男 · 52 岁</span></div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:2px">胸闷 2 小时，既往高血压</div></div>
+              <span class="pill ghost">待接诊</span>
+            </div>
+            <div style="font-size:9px;color:var(--muted);margin-top:8px">挂号 12-06 08:55 · 内科 · 张三 医生</div>
+            <div class="btn" style="margin-top:10px;height:38px;font-size:12px;letter-spacing:.5px">接诊并开方</div>
+          </div>
+          <div class="card" style="padding:13px 14px">
+            <div style="display:flex;align-items:center;gap:9px">
+              <div class="ava" style="width:34px;height:34px;flex:0 0 34px;font-size:13px">赵</div>
+              <div style="flex:1"><div style="font-size:12.5px;font-weight:600">赵磊 <span style="font-size:9px;color:var(--muted);font-weight:400">男 · 28 岁</span></div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:2px">右膝扭伤，肿胀</div></div>
+              <span class="pill ghost">待接诊</span>
+            </div>
+            <div style="font-size:9px;color:var(--muted);margin-top:8px">挂号 12-06 08:58 · 内科 · 张三 医生</div>
+            <div class="btn" style="margin-top:10px;height:38px;font-size:12px;letter-spacing:.5px">接诊并开方</div>
+          </div>
+        </div>
+        <div class="nav">
+          <div class="n on">✚<em>接诊</em></div>
+          <div class="n">💬<em>咨询</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>医生工作台</b><i>DoctorScreen.kt · 候诊队列 / 今日已完成</i></div>
+    </div>
+
+    <!-- 开方 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>4:45</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">开方</span></div>
+        <div class="body">
+          <div class="h2" style="font-size:21px">为王强 开方</div>
+          <div class="sub" style="margin-top:5px">男 · 52 岁 · 胸闷 2 小时，既往高血压</div>
+          <div style="margin-top:14px;font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:600">处方内容（可自定义）</div>
+          <div class="card" style="margin-top:8px;padding:12px 14px">
+            <div style="font-size:10.5px;line-height:2">
+              · 布洛芬缓释胶囊 0.3g × 12 粒<br>
+              · 阿莫西林胶囊 0.5g × 18 粒
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+            <span class="pill ghost" style="color:var(--ink)">+ 布洛芬</span>
+            <span class="pill ghost" style="color:var(--ink)">+ 阿莫西林</span>
+            <span class="pill ghost" style="color:var(--ink)">+ 头孢克肟</span>
+            <span class="pill ghost" style="color:var(--ink)">+ 奥美拉唑</span>
+          </div>
+          <div class="field ph" style="margin-top:12px">如：头孢克肟 0.1g × 6 粒</div>
+          <div style="margin-top:14px;font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:600">诊断 / 医嘱</div>
+          <div style="border-radius:16px;background:var(--paper);border:1px solid var(--line-soft);padding:11px 13px;margin-top:7px;min-height:74px;font-size:11px;line-height:1.8">
+            门诊接诊 · 已开方。饭后服用，多饮水，3 天复诊。
+          </div>
+          <div class="btn" style="margin-top:16px">提交并完成接诊</div>
+          <div class="sub" style="text-align:center;margin-top:9px;font-size:9.5px">提交后处方进入药房「待配药」</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>接诊开方</b><i>DoctorScreen.kt · 药品增删 + 诊断医嘱</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 07 药房配药 ================= -->
+  <div class="stage" style="left:2030px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 07</div>
+      <div class="stage-title">药房配药</div>
+      <div class="stage-sub">待配药 / 已配药，核对处方后患者才生成用药计划</div>
+      <div class="stage-role staff">药房</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 待配药 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>6:45</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div class="eyebrow"><i></i>PHARMACY DISPENSING</div>
+          <div class="h-serif" style="font-size:30px;margin-top:6px">药房配药</div>
+          <div class="sub" style="margin-top:5px">共 2 张处方 · 待配药 2 张</div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <div style="border-radius:10px;background:var(--pine);color:#FBF7EA;padding:8px 14px;font-size:11px;font-weight:600">待配药</div>
+            <div style="border-radius:10px;border:1px solid var(--line);padding:8px 14px;font-size:11px;color:var(--muted)">已配药</div>
+            <div style="border-radius:10px;border:1px solid var(--line);padding:8px 14px;font-size:11px;color:var(--muted)">全部</div>
+          </div>
+          <div class="card" style="margin-top:14px;padding:14px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div class="ava" style="width:36px;height:36px;flex:0 0 36px;font-size:16px">💊</div>
+              <div style="flex:1">
+                <div style="font-size:12.5px;font-weight:600">王强 <span style="font-size:9px;color:var(--muted);font-weight:400">男 · 52 岁</span></div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:2px">胸闷 2 小时，既往高血压</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:3px">开方医生 张三 · 12-06 06:44</div>
+              </div>
+              <span class="pill ghost">待配药</span>
+            </div>
+            <div style="font-size:10px;line-height:1.9;margin-top:8px">
+              · 布洛芬缓释胶囊 0.3g × 12 粒<br>· 阿莫西林胶囊 0.5g × 18 粒
+            </div>
+            <div class="btn" style="margin-top:11px;height:38px;font-size:12px;letter-spacing:.5px">核对处方并配药</div>
+          </div>
+          <div class="card" style="padding:14px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div class="ava" style="width:36px;height:36px;flex:0 0 36px;font-size:16px">💊</div>
+              <div style="flex:1">
+                <div style="font-size:12.5px;font-weight:600">刘敏 <span style="font-size:9px;color:var(--muted);font-weight:400">女 · 34 岁</span></div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:2px">持续发热 3 天，伴咳嗽</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:3px">开方医生 张三 · 12-06 08:42</div>
+              </div>
+              <span class="pill ghost">待配药</span>
+            </div>
+            <div class="btn" style="margin-top:11px;height:38px;font-size:12px;letter-spacing:.5px">核对处方并配药</div>
+          </div>
+          <div class="sub" style="margin-top:12px;font-size:9px">医生开方后处方才会出现在这里；未开方的患者无法配药。</div>
+        </div>
+        <div class="nav">
+          <div class="n on">✚<em>配药</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>待配药</b><i>PharmacyScreen.kt · 三类筛选 + 核对配药</i></div>
+    </div>
+
+    <!-- 已配药 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>6:52</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div class="eyebrow"><i></i>PHARMACY DISPENSING</div>
+          <div class="h-serif" style="font-size:30px;margin-top:6px">药房配药</div>
+          <div class="sub" style="margin-top:5px">共 3 张处方 · 待配药 1 张</div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <div style="border-radius:10px;border:1px solid var(--line);padding:8px 14px;font-size:11px;color:var(--muted)">待配药</div>
+            <div style="border-radius:10px;background:var(--pine);color:#FBF7EA;padding:8px 14px;font-size:11px;font-weight:600">已配药</div>
+            <div style="border-radius:10px;border:1px solid var(--line);padding:8px 14px;font-size:11px;color:var(--muted)">全部</div>
+          </div>
+          <div class="card" style="margin-top:14px;padding:14px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div class="ava" style="width:36px;height:36px;flex:0 0 36px;font-size:16px">💊</div>
+              <div style="flex:1">
+                <div style="font-size:12.5px;font-weight:600">刘小明 <span style="font-size:9px;color:var(--muted);font-weight:400">男 · 28 岁</span></div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:2px">复诊：咳嗽未愈，需调整用药</div>
+              </div>
+              <span class="pill">已配药</span>
+            </div>
+            <div style="font-size:10px;line-height:1.9;margin-top:8px">
+              · 布洛芬缓释胶囊 0.3g × 12 粒<br>· 阿莫西林胶囊 0.5g × 18 粒
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px">
+              <span style="font-size:9px;color:var(--muted)">配药完成 12-06 06:51</span>
+              <span style="font-size:10px;color:var(--pine);font-weight:600">已通知患者</span>
+            </div>
+          </div>
+          <div style="margin-top:14px;border-radius:18px;background:var(--mint-soft);padding:12px 14px;font-size:10px;line-height:1.8;color:var(--pine-soft)">
+            配药完成后，患者端会收到「药品已配好」消息，并自动生成用药打卡计划。
+          </div>
+        </div>
+        <div class="nav">
+          <div class="n on">✚<em>配药</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>已配药</b><i>PharmacyScreen.kt · 配药时间 + 通知患者</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 08 用药与随访 ================= -->
+  <div class="stage" style="left:2350px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 08</div>
+      <div class="stage-title">用药与随访</div>
+      <div class="stage-sub">用药打卡、在线咨询、消息中心，闭环回到患者</div>
+      <div class="stage-role">患者 · 医生</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 用药打卡 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>8:31</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div class="eyebrow"><i></i>MEDICATION</div>
+          <div class="h-serif" style="font-size:30px;margin-top:6px">用药打卡</div>
+          <div class="sub" style="margin-top:5px">今日已完成 0 / 5 次，按医嘱坚持服药。</div>
+          <div class="card" style="margin-top:12px;position:relative">
+            <div style="font-family:var(--serif);font-size:42px;color:var(--pine);line-height:1">0%</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:4px">今日依从率</div>
+            <div style="height:7px;border-radius:999px;background:var(--cream-deep);margin-top:12px;position:relative">
+              <div style="height:7px;width:6%;border-radius:999px;background:var(--mint)"></div>
+            </div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:9px">还有 5 次待服用，记得打卡。</div>
+            <div style="position:absolute;right:14px;top:16px;width:48px;height:48px;border-radius:50%;background:#062A21;display:flex;align-items:center;justify-content:center;font-size:20px">💊</div>
+          </div>
+          <div class="card" style="margin-top:12px;padding:14px">
+            <div class="row"><div style="font-family:var(--serif);font-size:16px">我的处方</div><span class="pill">已配药</span></div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:4px">内科 · 张三 医生 · 开方 12-06 16:27</div>
+            <div style="font-size:10px;line-height:1.9;margin-top:8px">· 布洛芬缓释胶囊 0.3g × 12 粒<br>· 阿莫西林胶囊 0.5g × 18 粒</div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:7px">诊断 / 医嘱：门诊接诊 · 已开方</div>
+            <div style="font-size:9.5px;margin-top:5px;font-weight:600">药房配药完成：12-06 16:31</div>
+          </div>
+          <div class="card" style="padding:13px 14px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="sq" style="background:#DFF3E6;font-size:18px">💊</div>
+              <div style="flex:1"><div style="font-size:12.5px;font-weight:600">布洛芬缓释胶囊</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">按处方剂量</div></div>
+              <span class="pill ghost">进行中</span>
+            </div>
+            <div style="display:flex;gap:14px;margin-top:10px;font-size:9.5px;color:var(--muted)">
+              <span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--mint);vertical-align:-1px"></i> 第 1 次</span>
+              <span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--mint);vertical-align:-1px"></i> 第 2 次</span>
+            </div>
+          </div>
+        </div>
+        <div class="nav">
+          <div class="n">⌂<em>首页</em></div>
+          <div class="n">▤<em>预约</em></div>
+          <div class="n on">✚<em>用药</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>用药打卡</b><i>MedicationScreen.kt · 依从率 + 处方 + 打卡点</i></div>
+    </div>
+
+    <!-- 在线咨询 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>7:23</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">在线咨询</span></div>
+        <div style="background:linear-gradient(150deg,#062A21,#0A3A2C);color:#FBF7EA;padding:13px 16px;display:flex;align-items:center;gap:11px">
+          <div style="width:40px;height:40px;border-radius:50%;background:#86EFBF;display:flex;align-items:center;justify-content:center;font-size:19px">👩‍⚕️</div>
+          <div style="flex:1"><div style="font-family:var(--serif);font-size:16px">在线问诊 · 全科门诊</div>
+            <div style="font-size:9px;opacity:.72;margin-top:2px">医生在线，通常 3 分钟内回复（演示）</div></div>
+          <span style="font-size:9px;border-radius:999px;background:rgba(134,239,191,.18);color:#86EFBF;padding:4px 9px">在线</span>
+        </div>
+        <div class="body" style="padding-top:9px;background:#F7F2E6">
+          <div style="font-size:9px;color:var(--muted)">线上问诊仅提供健康咨询，急危重症请立即到院就诊或拨打 120。</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:10px">
+            <div style="max-width:250px;background:var(--pine);color:#FBF7EA;border-radius:16px 16px 5px 16px;padding:11px 13px;font-size:11.5px;line-height:1.7">医生您好，我这两天咳嗽有点加重，需要调整用药吗？</div>
+          </div>
+          <div style="text-align:right;font-size:8.5px;color:var(--muted);margin-top:4px">我 · 09:12</div>
+          <div style="max-width:255px;background:var(--paper);border:1px solid var(--line-soft);border-radius:16px 16px 16px 5px;padding:11px 13px;font-size:11.5px;line-height:1.8;margin-top:9px">
+            先按原方案继续服用阿莫西林，多饮温水；若出现气促或持续高热请及时到院复诊。
+          </div>
+          <div style="font-size:8.5px;color:var(--muted);margin-top:4px">医生 · 09:26</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:9px">
+            <div style="background:var(--pine);color:#FBF7EA;border-radius:16px 16px 5px 16px;padding:10px 13px;font-size:11.5px">好的，谢谢医生！</div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:auto;padding:10px 0 6px;overflow:hidden">
+            <span class="pill" style="background:#DFF3E6">头疼发烧怎么办</span>
+            <span class="pill" style="background:#DFF3E6">抽血需要空腹吗</span>
+            <span class="pill" style="background:#DFF3E6">复诊要带什么</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;padding-bottom:14px">
+            <div class="field ph" style="flex:1;margin-top:0;background:var(--paper)">描述症状或咨询用药…</div>
+            <div style="width:36px;height:36px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;color:var(--pine)">➤</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>在线咨询</b><i>ConsultScreen.kt · 科室→医生→对话</i></div>
+    </div>
+
+    <!-- 消息中心 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>8:40</span><span class="r">3G <i class="bat"></i></span></div>
+        <div style="background:linear-gradient(150deg,#062A21,#0A3A2C);color:#FBF7EA;padding:16px 18px 20px">
+          <div style="font-family:var(--serif);font-size:26px">消息中心</div>
+          <div style="font-size:9.5px;opacity:.7;margin-top:5px">医生回复 · 配药完成 · 就诊提醒</div>
+        </div>
+        <div class="body">
+          <div class="eyebrow" style="margin-top:12px"><i></i>NOTIFICATIONS</div>
+          <div class="h2" style="margin-top:6px;font-size:17px">消息通知</div>
+          <div class="sub" style="font-size:9.5px">医生回复 · 配药完成</div>
+          <div class="card" style="margin-top:10px;padding:12px 13px">
+            <div style="display:flex;gap:9px">
+              <div class="ava" style="width:30px;height:30px;flex:0 0 30px;font-size:13px">🩺</div>
+              <div style="flex:1">
+                <div style="font-size:11.5px;font-weight:600">张三 医生回复了你</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:3px;line-height:1.7">先按原方案继续服用阿莫西林，多饮温水；若出现气促或持续高热请及时到院复诊。</div>
+                <div style="font-size:8.5px;color:#9AA69C;margin-top:5px">09:26</div>
+              </div>
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--pine);margin-top:5px"></div>
+            </div>
+          </div>
+          <div class="card" style="padding:12px 13px">
+            <div style="display:flex;gap:9px">
+              <div class="ava" style="width:30px;height:30px;flex:0 0 30px;font-size:13px">💊</div>
+              <div style="flex:1">
+                <div style="font-size:11.5px;font-weight:600">药品已配好</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:3px;line-height:1.7">药房已完成配药，请到一楼取药窗口取药，用药计划已生成。</div>
+                <div style="font-size:8.5px;color:#9AA69C;margin-top:5px">08:12</div>
+              </div>
+            </div>
+          </div>
+          <div class="h2" style="margin-top:14px;font-size:17px">历史咨询</div>
+          <div class="sub" style="font-size:9.5px">与医生的往期对话</div>
+          <div class="card" style="margin-top:9px;padding:11px 13px">
+            <div class="row"><span style="font-size:11.5px">李敏 医生 · 内科</span><span style="font-size:8.5px;color:var(--muted)">11-28</span></div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:4px">胃胀反酸需要做胃镜吗…</div>
+          </div>
+          <div class="sub" style="font-size:8.5px;margin-top:12px">消息保存在本机，重启 App 后仍可查看</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>消息中心</b><i>NotificationsScreen.kt · 通知 + 历史咨询</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 09 我的与设置 ================= -->
+  <div class="stage" style="left:2670px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 09</div>
+      <div class="stage-title">我的与设置</div>
+      <div class="stage-sub">个人信息、改密、后端连接与演示模式</div>
+      <div class="stage-role">患者 · 全员</div>
+      <div class="flow"></div>
+    </div>
+
+    <!-- 我的 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>9:02</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:12px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="ava" style="width:56px;height:56px;flex:0 0 56px;font-size:24px">🧑</div>
+            <div style="flex:1">
+              <div class="h-serif" style="font-size:24px">刘小明</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:3px">患者 · 138****0012</div>
+            </div>
+            <span class="pill ghost">已认证</span>
+          </div>
+          <div class="card" style="margin-top:14px;display:flex;text-align:center;padding:14px 10px">
+            <div style="flex:1"><div style="font-family:var(--serif);font-size:20px;color:var(--pine)">2</div><div style="font-size:9px;color:var(--muted);margin-top:2px">预约</div></div>
+            <div style="width:1px;background:var(--line-soft)"></div>
+            <div style="flex:1"><div style="font-family:var(--serif);font-size:20px;color:var(--pine)">1</div><div style="font-size:9px;color:var(--muted);margin-top:2px">咨询</div></div>
+            <div style="width:1px;background:var(--line-soft)"></div>
+            <div style="flex:1"><div style="font-family:var(--serif);font-size:20px;color:var(--pine)">5</div><div style="font-size:9px;color:var(--muted);margin-top:2px">用药</div></div>
+          </div>
+          <div class="card" style="margin-top:12px;padding:4px 14px">
+            <div class="list-row" style="border-bottom:1px solid var(--line-soft)">
+              <div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px;font-size:14px">🔔</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600">消息中心</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">医生回复与配药提醒</div></div>
+              <span style="color:var(--muted);font-size:12px">›</span>
+            </div>
+            <div class="list-row" style="border-bottom:1px solid var(--line-soft)">
+              <div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px;font-size:14px">🔒</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600">修改密码</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">8~64 位，含字母与数字</div></div>
+              <span style="color:var(--muted);font-size:12px">›</span>
+            </div>
+            <div class="list-row" style="border-bottom:1px solid var(--line-soft)">
+              <div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px;font-size:14px">⚙️</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600">后端连接设置</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">服务地址 · 演示模式</div></div>
+              <span style="color:var(--muted);font-size:12px">›</span>
+            </div>
+            <div class="list-row">
+              <div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px;font-size:14px">🚪</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600;color:var(--red)">退出登录</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="nav">
+          <div class="n">⌂<em>首页</em></div>
+          <div class="n">▤<em>预约</em></div>
+          <div class="n">✚<em>用药</em></div>
+          <div class="n on">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>我的</b><i>ProfileScreen.kt · 统计 + 菜单</i></div>
+    </div>
+
+    <!-- 修改密码 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>9:05</span><span class="r">3G <i class="bat"></i></span></div>
+        <div style="opacity:.45;flex:1;display:flex;flex-direction:column">
+          <div class="body" style="padding-top:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="ava" style="width:56px;height:56px;flex:0 0 56px;font-size:24px">🧑</div>
+              <div><div class="h-serif" style="font-size:24px">刘小明</div>
+                <div style="font-size:9.5px;color:var(--muted);margin-top:3px">患者 · 138****0012</div></div>
+            </div>
+            <div class="card" style="margin-top:14px;padding:4px 14px">
+              <div class="list-row"><div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px">🔒</div>
+                <div style="font-size:11.5px;font-weight:600">修改密码</div></div>
+              <div class="list-row"><div class="sq" style="width:32px;height:32px;border-radius:50%;flex:0 0 32px">⚙️</div>
+                <div style="font-size:11.5px;font-weight:600">后端连接设置</div></div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(18,36,30,.42);display:flex;align-items:center;justify-content:center;padding:0 26px">
+          <div style="width:100%;background:var(--paper);border-radius:26px;padding:20px 18px;box-shadow:0 18px 40px rgba(6,42,33,.3)">
+            <div style="font-family:var(--serif);font-size:21px;color:var(--ink)">修改密码</div>
+            <div class="sub" style="margin-top:6px;font-size:9.5px">修改成功后需重新登录</div>
+            <div class="field ph" style="margin-top:16px">原密码</div>
+            <div class="field ph">新密码（8~64 位，含字母和数字）</div>
+            <div class="field ph">确认新密码</div>
+            <div style="display:flex;justify-content:flex-end;gap:18px;margin-top:16px;font-size:11.5px">
+              <span style="color:var(--muted)">取消</span><span style="color:var(--pine);font-weight:600">确定</span>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>修改密码</b><i>ProfileScreen.kt · ChangePasswordDialog</i></div>
+    </div>
+
+    <!-- 后端连接 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>9:08</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">设置</span></div>
+        <div class="body">
+          <div class="card" style="margin-top:6px">
+            <div style="font-family:var(--serif);font-size:16px">后端连接</div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:6px">服务地址</div>
+            <div class="field" style="margin-top:7px;font-size:11px">http://10.0.2.2:8080</div>
+            <div class="row" style="margin-top:12px">
+              <div style="font-size:11.5px;font-weight:600">演示模式</div>
+              <div style="width:38px;height:22px;border-radius:999px;background:var(--mint);position:relative">
+                <div style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff"></div>
+              </div>
+            </div>
+            <div class="btn ghost" style="margin-top:12px;height:38px;font-size:11px;letter-spacing:.5px">刷新数据</div>
+          </div>
+          <div class="card">
+            <div style="font-family:var(--serif);font-size:16px">连接状态</div>
+            <div class="kv"><span>会话类型</span><b>真实后端</b></div>
+            <div class="divider" style="margin:2px 0"></div>
+            <div class="kv"><span>登录账号</span><b>刘小明</b></div>
+            <div class="divider" style="margin:2px 0"></div>
+            <div class="kv"><span>接口延迟</span><b>128 ms</b></div>
+          </div>
+          <div style="margin-top:12px;border-radius:18px;background:var(--mint-soft);padding:13px 14px">
+            <div style="font-family:var(--serif);font-size:15px;color:var(--pine-deep)">演示指引</div>
+            <div style="font-size:9.5px;line-height:1.85;color:var(--pine-soft);margin-top:6px">
+              后端不可用时可切到演示模式：登录、挂号、开方、配药用本地 DataStore 数据，但不会静默降级——顶部会明确标注当前状态。
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>后端连接</b><i>SettingsScreen.kt · 地址 / 演示开关 / 状态</i></div>
+    </div>
+  </div>
+
+  <!-- ================= 10 管理端与运维 ================= -->
+  <div class="stage" style="left:2990px;top:330px">
+    <div class="stage-head">
+      <div class="stage-no">STAGE 10</div>
+      <div class="stage-title">管理端与运维</div>
+      <div class="stage-sub">管理工作台、账号发放、运营看板与接口清单</div>
+      <div class="stage-role admin">管理员</div>
+    </div>
+
+    <!-- 管理工作台 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>5:28</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="body" style="padding-top:8px">
+          <div class="eyebrow"><i></i>ADMINISTRATION</div>
+          <div class="h-serif" style="font-size:29px;margin-top:6px">管理工作台</div>
+          <div class="sub" style="margin-top:5px">系统管理员 · 系统运营与配置</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px">
+            <div class="card" style="padding:12px 14px"><div style="font-size:9px;color:var(--muted)">今日挂号</div>
+              <div style="font-family:var(--serif);font-size:30px;color:var(--pine);margin-top:4px">128<span style="font-size:9px;margin-left:3px">人次</span></div></div>
+            <div class="card" style="padding:12px 14px"><div style="font-size:9px;color:var(--muted)">今日就诊</div>
+              <div style="font-family:var(--serif);font-size:30px;color:var(--pine);margin-top:4px">96<span style="font-size:9px;margin-left:3px">人次</span></div></div>
+            <div class="card" style="padding:12px 14px"><div style="font-size:9px;color:var(--muted)">待处理会诊</div>
+              <div style="font-family:var(--serif);font-size:30px;color:var(--amber);margin-top:4px">7<span style="font-size:9px;margin-left:3px">条</span></div></div>
+            <div class="card" style="padding:12px 14px"><div style="font-size:9px;color:var(--muted)">签到率</div>
+              <div style="font-family:var(--serif);font-size:30px;color:var(--pine);margin-top:4px">82<span style="font-size:16px">%</span></div></div>
+          </div>
+          <div class="h2" style="margin-top:14px;font-size:17px">管理功能</div>
+          <div class="card" style="margin-top:8px;display:flex;align-items:center;gap:11px;padding:13px 14px">
+            <div class="sq" style="background:#DCE7E1">👥</div>
+            <div style="flex:1"><div style="font-size:12.5px;font-weight:600">用户与角色</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:2px">查看在册用户、角色与权限分配</div></div>
+            <span class="pill">进入</span>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:11px;padding:13px 14px">
+            <div class="sq" style="background:#E7E2D2">📊</div>
+            <div style="flex:1"><div style="font-size:12.5px;font-weight:600">运营统计</div>
+              <div style="font-size:9.5px;color:var(--muted);margin-top:2px">全院门诊量、接诊趋势与药房发药统计</div></div>
+            <span class="pill">进入</span>
+          </div>
+          <div class="sub" style="margin-top:12px;font-size:9px;line-height:1.8">管理员不参与看病流程；挂号、接诊、配药分别由患者端、医生端、药房端完成。</div>
+        </div>
+        <div class="nav">
+          <div class="n on">▮<em>管理</em></div>
+          <div class="n">☺<em>我的</em></div>
+        </div>
+      </div></div>
+      <div class="cap"><b>管理工作台</b><i>AdminScreen.kt · 四项指标 + 两个入口</i></div>
+    </div>
+
+    <!-- 用户与角色 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>5:33</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">用户与角色</span></div>
+        <div class="body">
+          <div class="h-serif" style="font-size:25px">职工账号发放</div>
+          <div class="sub" style="margin-top:5px">开通医生 / 药房账号，邮箱登录</div>
+          <div class="eyebrow" style="margin-top:14px"><i></i>EXISTING</div>
+          <div class="h2" style="margin-top:5px;font-size:15px">已发放账号</div>
+          <div class="card" style="margin-top:8px;padding:11px 13px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="ava" style="width:30px;height:30px;flex:0 0 30px;font-size:12px">张</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600">张三</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">k001@hospital.cn</div></div>
+              <span class="pill">医生</span>
+            </div>
+          </div>
+          <div class="card" style="padding:11px 13px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="ava" style="width:30px;height:30px;flex:0 0 30px;font-size:12px">李</div>
+              <div style="flex:1"><div style="font-size:11.5px;font-weight:600">李四</div>
+                <div style="font-size:9px;color:var(--muted);margin-top:2px">y001@hospital.cn</div></div>
+              <span class="pill ghost">药房</span>
+            </div>
+          </div>
+          <div class="eyebrow" style="margin-top:16px"><i></i>NEW ACCOUNT</div>
+          <div class="h2" style="margin-top:5px;font-size:15px">开通新账号</div>
+          <div class="field ph" style="margin-top:9px">姓名</div>
+          <div class="field ph">邮箱（登录账号）</div>
+          <div style="font-size:9.5px;color:var(--muted);margin-top:10px">角色</div>
+          <div style="display:flex;gap:7px;margin-top:6px">
+            <span class="pill" style="background:var(--pine);color:#fff">医生</span>
+            <span class="pill ghost" style="color:var(--ink)">药房</span>
+          </div>
+          <div class="btn" style="margin-top:16px">发放账号</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>用户与角色</b><i>StaffAccountsScreen.kt · 已发放 + 开通表单</i></div>
+    </div>
+
+    <!-- 运营看板 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>5:36</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">运营看板</span></div>
+        <div class="body">
+          <div class="eyebrow" style="margin-top:6px"><i></i>STATISTICS</div>
+          <div class="h2" style="margin-top:5px;font-size:16px">近 7 日挂号趋势</div>
+          <div class="sub" style="font-size:9px">单位：人次</div>
+          <div class="card" style="margin-top:9px;padding:14px">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;height:88px">
+              <div style="width:16px;height:44%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:62%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:38%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:74%;background:var(--pine);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:56%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:88%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+              <div style="width:16px;height:66%;background:var(--mint);border-radius:5px 5px 2px 2px"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--muted);margin-top:7px">
+              <span>12-01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>今天</span>
+            </div>
+          </div>
+          <div class="h2" style="margin-top:16px;font-size:16px">科室负荷</div>
+          <div class="card" style="margin-top:9px;padding:14px">
+            <div style="font-size:9.5px;color:var(--muted)">内科 · 128 人次</div>
+            <div style="height:6px;border-radius:999px;background:var(--cream-deep);margin-top:5px"><div style="width:86%;height:6px;border-radius:999px;background:var(--pine)"></div></div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:11px">外科 · 74 人次</div>
+            <div style="height:6px;border-radius:999px;background:var(--cream-deep);margin-top:5px"><div style="width:52%;height:6px;border-radius:999px;background:var(--pine);opacity:.75"></div></div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:11px">儿科 · 56 人次</div>
+            <div style="height:6px;border-radius:999px;background:var(--cream-deep);margin-top:5px"><div style="width:40%;height:6px;border-radius:999px;background:var(--pine);opacity:.6"></div></div>
+            <div style="font-size:9.5px;color:var(--muted);margin-top:11px">皮肤科 · 33 人次</div>
+            <div style="height:6px;border-radius:999px;background:var(--cream-deep);margin-top:5px"><div style="width:24%;height:6px;border-radius:999px;background:var(--pine);opacity:.45"></div></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>运营看板</b><i>StatsScreen.kt · 趋势 + 科室负荷</i></div>
+    </div>
+
+    <!-- 接口清单 -->
+    <div class="cell">
+      <div class="phone"><div class="screen">
+        <div class="sb"><span>5:40</span><span class="r">3G <i class="bat"></i></span></div>
+        <div class="appbar"><span class="back">←</span><span class="appbar-t">接口文档</span></div>
+        <div class="body">
+          <div class="h-serif" style="font-size:24px;margin-top:4px">后端接口清单</div>
+          <div class="sub" style="margin-top:5px">Spring Boot + MySQL · 与 Web 版共用</div>
+          <div class="card" style="margin-top:12px;padding:12px 13px">
+            <div style="font-size:10px;line-height:2.05;font-family:ui-monospace,Menlo,monospace">
+              <b style="color:var(--pine)">POST</b> /api/auth/login<br>
+              <b style="color:var(--pine)">POST</b> /api/auth/register/email-code<br>
+              <b style="color:var(--pine)">POST</b> /api/auth/register<br>
+              <b style="color:var(--pine)">POST</b> /api/auth/reset-password<br>
+              <b style="color:#2F6B4F">GET</b>&nbsp; /api/depts<br>
+              <b style="color:#2F6B4F">GET</b>&nbsp; /api/depts/{id}/doctors<br>
+              <b style="color:var(--pine)">POST</b> /api/appointments<br>
+              <b style="color:var(--pine)">POST</b> /api/appointments/{id}/cancel<br>
+              <b style="color:#2F6B4F">GET</b>&nbsp; /api/queue/{deptId}<br>
+              <b style="color:var(--pine)">POST</b> /api/prescriptions<br>
+              <b style="color:var(--pine)">POST</b> /api/pharmacy/{id}/dispense
+            </div>
+          </div>
+          <div style="margin-top:12px;border-radius:18px;background:var(--mint-soft);padding:12px 14px;font-size:9.5px;line-height:1.8;color:var(--pine-soft)">
+            业务演示数据（预约、处方、咨询、消息）持久化在本地 DataStore，后端不可用时仍可完整演示。
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>接口清单</b><i>ApiDocScreen.kt · 11 个核心接口</i></div>
+    </div>
+  </div>
+
+  <!-- ============ 页脚 ============ -->
+  <div style="position:absolute;left:110px;top:2790px;font-size:11.5px;color:var(--muted);line-height:1.9">
+    重绘说明：页面结构、字段文案与配色取自 <b style="color:var(--pine)">ui/screens/*.kt</b> 与 <b style="color:var(--pine)">ui/theme/Theme.kt</b>；
+    插图与照片用色块占位，真机效果以 screenshots/ 下的截图为准备。<br>
+    蓉城医家 · Android 客户端 · 4 端 19 页面 · 就医闭环 DOC
+  </div>
+
+</main>
+</body>
+</html>

@@ -105,6 +105,17 @@ class HisRepository(
         } ?: false
     }
 
+    /**
+     * 登录入口不再由页签决定，改为按账号形态推断：
+     * 11 位手机号 → 患者端；字母+数字工号（K001/Y001/A001…）→ 员工端；
+     * 邮箱等无法判定的返回 null，交给后端按账号自行匹配。
+     */
+    private fun inferPortal(loginId: String): String? = when {
+        loginId.matches(Regex("^1\\d{10}$")) -> "patient"
+        loginId.matches(Regex("^[A-Za-z]{1,3}\\d{3,}$")) -> "staff"
+        else -> null
+    }
+
     suspend fun login(
         baseUrl: String,
         loginId: String,
@@ -123,8 +134,8 @@ class HisRepository(
                 LoginRequestDto(
                     loginId = loginId.trim(),
                     password = password,
-                    // 入口由登录页页签显式决定；未指定时按手机号推断。
-                    portal = portal ?: if (loginId.trim().matches(Regex("^1\\d{10}$"))) "patient" else "staff",
+                    // 入口按账号形态推断；推不出来的交给后端匹配。
+                    portal = portal ?: inferPortal(loginId.trim()),
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
                 ),

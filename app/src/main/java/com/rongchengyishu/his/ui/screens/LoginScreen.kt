@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,8 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,15 +72,11 @@ import com.rongchengyishu.his.ui.theme.PineSoft
  * 登录页：按 design/登录页设计稿-单屏版-v8 落地。
  * 深松绿品牌头 + 护士吉祥物 + 米色纸片卡 + 患者/员工页签 + 胶囊输入 + 深绿胶囊 CTA。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
     var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
     var password by rememberSaveable { mutableStateOf("123456") }
-    var demoMode by rememberSaveable { mutableStateOf(false) }
     var captchaInput by rememberSaveable { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(0) } // 0 患者 1 员工
-    val isPatient = tab == 0
 
     Column(
         modifier = Modifier
@@ -178,37 +170,26 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                     .border(1.dp, LineColor, RoundedCornerShape(34.dp))
                     .padding(horizontal = 22.dp, vertical = 22.dp),
             ) {
-                // 页签
-                Row(verticalAlignment = Alignment.Bottom) {
-                    TabTitle("患者登录", selected = isPatient) {
-                        if (!isPatient) { loginId = "patient_liu@hospitalfx.local"; password = "123456"; captchaInput = ""; tab = 0 }
-                    }
-                    Spacer(Modifier.width(22.dp))
-                    TabTitle("员工登录", selected = !isPatient) {
-                        if (isPatient) { loginId = ""; password = ""; captchaInput = ""; tab = 1 }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
+                // 标题：不区分身份，统一入口，由账号决定进入哪个端
                 Text(
-                    if (isPatient) "邮箱 + 密码，查看预约与报告"
-                    else "工号 + 密码，进入医生 / 药房 / 管理后台",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
+                    "账号登录",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
                 )
                 Spacer(Modifier.height(18.dp))
 
-                PillField(
+                FloatingLabelField(
                     value = loginId,
                     onValueChange = { loginId = it },
-                    placeholder = if (isPatient) "邮箱" else "工号 / 邮箱",
-                    keyboardType = if (isPatient) KeyboardType.Phone else KeyboardType.Text,
+                    label = "账号",
+                    keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 )
-                Spacer(Modifier.height(12.dp))
-                PillField(
+                Spacer(Modifier.height(16.dp))
+                FloatingLabelField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = "密码",
+                    label = "密码",
                     isPassword = true,
                     imeAction = ImeAction.Done,
                 )
@@ -281,33 +262,6 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 }
 
                 Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text("演示模式", style = MaterialTheme.typography.titleSmall, color = Ink)
-                        Text(
-                            "关闭后连接后端真实账号",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Muted,
-                        )
-                    }
-                    Switch(
-                        checked = demoMode,
-                        onCheckedChange = { demoMode = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = CreamOnPine,
-                            checkedTrackColor = Pine,
-                            uncheckedThumbColor = Paper,
-                            uncheckedTrackColor = CreamDeep,
-                            uncheckedBorderColor = LineColor,
-                        ),
-                    )
-                }
-
-                Spacer(Modifier.height(14.dp))
                 if (ui.busy) {
                     Box(
                         modifier = Modifier
@@ -326,7 +280,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                 } else {
                     HisPrimaryButton(
                         text = "登 录",
-                        onClick = { vm.login(loginId, password, demoMode, captchaInput.ifBlank { null }, isPatient) },
+                        onClick = { vm.login(loginId, password, false, captchaInput.ifBlank { null }) },
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -357,33 +311,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
             }
         }
 
-        // 演示账号
         Column(modifier = Modifier.padding(horizontal = 22.dp).offset(y = (-14).dp)) {
-            Text(
-                "演示账号 · 密码均为 123456",
-                style = MaterialTheme.typography.labelSmall,
-                color = Muted,
-                letterSpacing = 1.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DemoChip("患者 刘小明", selected = isPatient) {
-                    loginId = "patient_liu@hospitalfx.local"; password = "123456"; demoMode = false; tab = 0
-                }
-                DemoChip("医生 K001", selected = !isPatient) {
-                    loginId = "K001"; password = "123456"; demoMode = false; tab = 1
-                }
-                DemoChip("药房 Y001") {
-                    loginId = "Y001"; password = "123456"; demoMode = false; tab = 1
-                }
-                DemoChip("管理员 A001") {
-                    loginId = "A001"; password = "123456"; demoMode = false; tab = 1
-                }
-                DemoChip("离线演示 H001") {
-                    loginId = "H001"; password = "123456"; demoMode = true; tab = 0
-                }
-            }
-            Spacer(Modifier.height(18.dp))
             Spacer(Modifier.height(28.dp))
             Text(
                 "© 2026 蓉城医家 · 教学演示项目",
@@ -398,27 +326,37 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
 }
 
 @Composable
-private fun TabTitle(text: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text,
-            style = if (selected) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-            color = if (selected) Pine else Muted.copy(alpha = 0.75f),
-        )
-        Spacer(Modifier.height(5.dp))
-        Box(
-            modifier = Modifier
-                .height(2.dp)
-                .width(if (selected) 26.dp else 0.dp)
-                .background(Pine, RoundedCornerShape(1.dp)),
-        )
-    }
+private fun FloatingLabelField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    isPassword: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Next,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        modifier = Modifier.fillMaxWidth(),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedBorderColor = Pine,
+            unfocusedBorderColor = LineColor,
+            disabledBorderColor = LineColor,
+            focusedTextColor = Ink,
+            unfocusedTextColor = Ink,
+            focusedLabelColor = Pine,
+            unfocusedLabelColor = Muted,
+            cursorColor = Pine,
+        ),
+    )
 }
 
 @Composable
@@ -449,24 +387,5 @@ private fun PillField(
             cursorColor = Pine,
         ),
     )
-}
-
-@Composable
-private fun DemoChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .border(1.dp, if (selected) Color.Transparent else LineColor, RoundedCornerShape(999.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) Pine else Muted,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        )
-    }
 }
 

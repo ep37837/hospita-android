@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -24,8 +24,6 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,21 +33,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Eyebrow
+import com.rongchengyishu.his.ui.components.HisGroupTitle
+import com.rongchengyishu.his.ui.components.HisHairline
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
+import com.rongchengyishu.his.ui.components.HisTextLink
 import com.rongchengyishu.his.ui.components.HisTopBar
+import com.rongchengyishu.his.ui.components.HisUnderlineField
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.theme.Cream
-import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.Ink
+import com.rongchengyishu.his.ui.theme.LineColor
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
@@ -58,12 +63,13 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
 /**
- * 患者自助注册：手机号 + 邮箱验证码 + 姓名 + 性别 + 出生日期 + 年龄 + 住址 + 密码。
+ * 患者自助注册：邮箱验证码 + 姓名 + 性别 + 出生日期 + 年龄 + 住址 + 密码。
  * 注册成功直接返回患者首页；医生 / 药房账号只能由管理员开通。
+ *
+ * 版式：米色底直接平铺，字段为「只留下划线」的极简样式，按基本信息 / 联系方式 /
+ * 就医信息 / 账户设置四段分组，段落之间用细分隔线隔开。
  */
 @Composable
 fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
@@ -80,7 +86,10 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var showBirthPicker by remember { mutableStateOf(false) }
+
+    val mismatch = confirm.isNotEmpty() && confirm != password
 
     // 发送成功后倒计时，避免连续点击触发后端频控
     LaunchedEffect(countdown) {
@@ -99,7 +108,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 18.dp),
+                .padding(horizontal = 22.dp, vertical = 14.dp),
         ) {
             Eyebrow("CREATE PATIENT ACCOUNT")
             Spacer(Modifier.height(10.dp))
@@ -114,106 +123,167 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(28.dp))
 
-            SignupField("姓名", realName) { realName = it }
-            SignupField("邮箱（接收注册验证码）", email, KeyboardType.Email) { email = it }
-            Spacer(Modifier.height(10.dp))
+            // ── 基本信息 ──────────────────────────────────────────────
+            HisGroupTitle("基本信息")
+            Spacer(Modifier.height(4.dp))
+            HisUnderlineField(
+                value = realName,
+                onValueChange = { realName = it },
+                label = "姓名",
+            )
+            Spacer(Modifier.height(16.dp))
+
             Row(
+                modifier = Modifier.fillMaxWidth().height(54.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextField(
-                    value = emailCode,
-                    onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("邮箱验证码", color = Muted, fontSize = 14.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Paper,
-                        unfocusedContainerColor = Paper,
-                        focusedIndicatorColor = Pine,
-                        unfocusedIndicatorColor = CreamDeep,
-                        cursorColor = Pine,
-                    ),
-                )
-                TextButton(
-                    enabled = countdown == 0,
-                    onClick = {
-                        emailNotice = null
-                        vm.sendRegisterEmailCode(email) { ok, message, devCode ->
-                            emailNotice = message
-                            emailNoticeIsError = !ok
-                            if (ok) {
-                                countdown = 60
-                                // 本机演示环境后端会回显验证码，直接填入，免去翻日志
-                                if (!devCode.isNullOrBlank()) emailCode = devCode
-                            }
+                Text("性别", style = MaterialTheme.typography.labelMedium, color = Muted)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("男", "女").forEach { option ->
+                        Box(modifier = Modifier.clickable { gender = option }) {
+                            Pill(
+                                text = option,
+                                containerColor = if (gender == option) Pine else Paper,
+                                contentColor = if (gender == option) Color.White else Ink,
+                            )
                         }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+
+            UnderlinePicker(
+                label = "出生日期",
+                value = birthdate,
+                hint = "选择出生日期",
+                onClick = { showBirthPicker = true },
+            )
+            Spacer(Modifier.height(16.dp))
+
+            HisUnderlineField(
+                value = age,
+                onValueChange = { age = it.filter(Char::isDigit).take(3) },
+                label = "年龄",
+                keyboardType = KeyboardType.Number,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Next,
+                supportingText = "选择出生日期后自动填写，可手动修改",
+            )
+
+            Spacer(Modifier.height(36.dp))
+
+            // ── 联系方式 ──────────────────────────────────────────────
+            HisGroupTitle("联系方式")
+            Spacer(Modifier.height(4.dp))
+            HisUnderlineField(
+                value = email,
+                onValueChange = { email = it.trim() },
+                label = "邮箱（接收注册验证码）",
+                keyboardType = KeyboardType.Email,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val stroke = 1.dp.toPx()
+                        drawLine(
+                            color = LineColor,
+                            start = Offset(0f, size.height - stroke / 2),
+                            end = Offset(size.width, size.height - stroke / 2),
+                            strokeWidth = stroke,
+                        )
                     },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    Text(
-                        text = if (countdown > 0) "${countdown}s 后重发" else "获取验证码",
+                    HisUnderlineField(
+                        value = emailCode,
+                        onValueChange = { emailCode = it.filter(Char::isDigit).take(6) },
+                        label = "邮箱验证码",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f),
+                        showLine = false,
+                    )
+                    HisTextLink(
+                        text = if (countdown > 0) "${countdown}s 后可重发" else "获取验证码",
+                        onClick = {
+                            if (countdown > 0) return@HisTextLink
+                            emailNotice = null
+                            vm.sendRegisterEmailCode(email) { ok, message, devCode ->
+                                emailNotice = message
+                                emailNoticeIsError = !ok
+                                if (ok) {
+                                    countdown = 60
+                                    // 本机演示环境后端会回显验证码，直接填入，免去翻日志
+                                    if (!devCode.isNullOrBlank()) emailCode = devCode
+                                }
+                            }
+                        },
+                        modifier = Modifier.padding(bottom = 6.dp),
                         color = if (countdown > 0) Muted else Pine,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
             emailNotice?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = if (emailNoticeIsError) MaterialTheme.colorScheme.error else Muted,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Text("性别", style = MaterialTheme.typography.labelMedium, color = Muted)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("男", "女").forEach { option ->
-                    Box(modifier = Modifier.clickable { gender = option }) {
-                        Pill(
-                            text = option,
-                            containerColor = if (gender == option) Pine else Paper,
-                            contentColor = if (gender == option) Color.White else Ink,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.height(10.dp))
-            Box(modifier = Modifier.fillMaxWidth()) {
-                TextField(
-                    value = birthdate,
-                    onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    readOnly = true,
-                    placeholder = { Text("选择出生日期", color = Muted, fontSize = 14.sp) },
-                    trailingIcon = { Text("📅", fontSize = 16.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Paper,
-                        unfocusedContainerColor = Paper,
-                        focusedIndicatorColor = Pine,
-                        unfocusedIndicatorColor = CreamDeep,
-                        cursorColor = Pine,
-                    ),
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable { showBirthPicker = true },
-                )
-            }
-            SignupField("年龄", age, KeyboardType.Number) { age = it }
-            SignupField("就诊卡号（选填）", cardNumber) { cardNumber = it }
-            SignupField("居住地址", address) { address = it }
-            SignupField("密码（8~64 位，含字母与数字）", password, isPassword = true) { password = it }
-            SignupField("确认密码", confirm, isPassword = true) { confirm = it }
+
+            // 验证码行自带通栏下划线，这里不再叠一条分割线，避免出现双线
+            Spacer(Modifier.height(32.dp))
+
+            // ── 就医信息 ──────────────────────────────────────────────
+            HisGroupTitle("就医信息")
+            Spacer(Modifier.height(4.dp))
+            HisUnderlineField(
+                value = cardNumber,
+                onValueChange = { cardNumber = it },
+                label = "就诊卡号（选填）",
+            )
+            Spacer(Modifier.height(16.dp))
+            HisUnderlineField(
+                value = address,
+                onValueChange = { address = it },
+                label = "居住地址",
+            )
+
+            Spacer(Modifier.height(36.dp))
+
+            // ── 账户设置 ──────────────────────────────────────────────
+            HisGroupTitle("账户设置")
+            Spacer(Modifier.height(4.dp))
+            HisUnderlineField(
+                value = password,
+                onValueChange = { password = it },
+                label = "密码（8~64 位，含字母与数字）",
+                isPassword = !showPassword,
+                trailing = {
+                    HisTextLink(
+                        text = if (showPassword) "隐藏" else "显示",
+                        onClick = { showPassword = !showPassword },
+                        color = Muted,
+                    )
+                },
+            )
+            Spacer(Modifier.height(16.dp))
+            HisUnderlineField(
+                value = confirm,
+                onValueChange = { confirm = it },
+                label = "确认密码",
+                isPassword = !showPassword,
+                isError = mismatch,
+                supportingText = if (mismatch) "两次输入的密码不一致" else null,
+            )
 
             if (showBirthPicker) {
                 BirthDatePickerDialog(
@@ -228,7 +298,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
             }
 
             if (ui.message != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
                     ui.message ?: "",
                     style = MaterialTheme.typography.bodySmall,
@@ -236,7 +306,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(26.dp))
             if (ui.busy) {
                 Row(
                     modifier = Modifier
@@ -256,7 +326,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 HisPrimaryButton(
                     text = "注册并登录",
                     enabled = realName.isNotBlank() && email.isNotBlank() && emailCode.isNotBlank() &&
-                        address.isNotBlank() && password.isNotBlank() && confirm.isNotBlank(),
+                        address.isNotBlank() && password.isNotBlank() && confirm.isNotBlank() && !mismatch,
                     onClick = {
                         vm.registerPatient(
                             realName = realName,
@@ -274,7 +344,7 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                     },
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -290,43 +360,72 @@ fun SignupScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                         .clickable { onBack() },
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(28.dp))
         }
     }
 }
 
+/** 下划线样式的日期选择行：整行可点，右侧「选择」提示可交互。 */
 @Composable
-private fun SignupField(
+private fun UnderlinePicker(
     label: String,
     value: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    isPassword: Boolean = false,
-    onValueChange: (String) -> Unit,
+    hint: String,
+    onClick: () -> Unit,
 ) {
-    Spacer(Modifier.height(10.dp))
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(label, color = Muted, fontSize = 14.sp) },
-        singleLine = true,
-        shape = RoundedCornerShape(16.dp),
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Paper,
-            unfocusedContainerColor = Paper,
-            focusedIndicatorColor = Pine,
-            unfocusedIndicatorColor = CreamDeep,
-            cursorColor = Pine,
-        ),
-    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .drawBehind {
+                    val stroke = 1.dp.toPx()
+                    drawLine(
+                        color = LineColor,
+                        start = Offset(0f, size.height - stroke / 2),
+                        end = Offset(size.width, size.height - stroke / 2),
+                        strokeWidth = stroke,
+                    )
+                },
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                color = Muted,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = value.ifBlank { hint },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (value.isBlank()) Muted else Ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "选择",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Pine,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
 }
 
 /** 根据出生日期自动推算年龄，避免与后端校验不一致。 */
 private fun calcAge(birthdate: String): Int? = runCatching {
-    val birth = java.time.LocalDate.parse(birthdate.trim())
-    java.time.Period.between(birth, java.time.LocalDate.now()).years
+    val birth = LocalDate.parse(birthdate.trim())
+    java.time.Period.between(birth, LocalDate.now()).years
 }.getOrNull()
 
 /** 出生日期选择器：限制不可选未来日期，确认后回填 yyyy-MM-dd。 */
