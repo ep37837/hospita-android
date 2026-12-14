@@ -78,6 +78,7 @@ import com.rongchengyishu.his.ui.screens.SettingsScreen
 import com.rongchengyishu.his.ui.screens.SignupScreen
 import com.rongchengyishu.his.ui.screens.StaffAccountsScreen
 import com.rongchengyishu.his.ui.screens.StatsScreen
+import com.rongchengyishu.his.ui.screens.TriageResultScreen
 import com.rongchengyishu.his.ui.screens.TriageScreen
 import com.rongchengyishu.his.ui.theme.HisTheme
 
@@ -327,7 +328,23 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("triage") {
                 Frame("智能分诊", onBack = { nav.popBackStack() }) {
-                    TriageScreen(ui, vm) { nav.navigate(it) }
+                    TriageScreen(ui, vm) {
+                        nav.navigate("triage-result") { launchSingleTop = true }
+                    }
+                }
+            }
+            composable("triage-result") {
+                Frame("分诊结果", onBack = { nav.popBackStack() }) {
+                    TriageResultScreen(
+                        ui = ui,
+                        onBack = { nav.popBackStack() },
+                        onRegister = {
+                            nav.navigate("register") {
+                                popUpTo("triage-result") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
                 }
             }
             composable(
