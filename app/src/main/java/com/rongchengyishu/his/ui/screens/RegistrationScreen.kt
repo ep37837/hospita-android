@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.ui.AppUiState
@@ -192,11 +193,11 @@ fun RegistrationScreen(
                 } else {
                     if (slots.morning.isNotEmpty()) {
                         item { SlotGroupTitle("上午") }
-                        item { SlotGrid(slots.morning, ui.selectedSlot?.time, vm::selectSlot) }
+                        item { SlotRow(slots.morning, ui.selectedSlot?.time, vm::selectSlot) }
                     }
                     if (slots.afternoon.isNotEmpty()) {
                         item { SlotGroupTitle("下午") }
-                        item { SlotGrid(slots.afternoon, ui.selectedSlot?.time, vm::selectSlot) }
+                        item { SlotRow(slots.afternoon, ui.selectedSlot?.time, vm::selectSlot) }
                     }
                     if (slots.slots.none { it.available }) {
                         item {
@@ -295,22 +296,16 @@ private fun SlotGroupTitle(text: String) {
     )
 }
 
-/** 三列时间网格；不可约的格子置灰且不可点。 */
+/** 一行横滑的时段格：屏幕内约露出 5 格，其余靠左右滑动。 */
 @Composable
-private fun SlotGrid(cells: List<SlotCell>, selectedTime: String?, onPick: (SlotCell) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        cells.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { cell ->
-                    SlotCellView(
-                        cell = cell,
-                        selected = cell.time == selectedTime,
-                        modifier = Modifier.weight(1f),
-                        onPick = { onPick(cell) },
-                    )
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
+private fun SlotRow(cells: List<SlotCell>, selectedTime: String?, onPick: (SlotCell) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(cells) { cell ->
+            SlotCellView(
+                cell = cell,
+                selected = cell.time == selectedTime,
+                onPick = { onPick(cell) },
+            )
         }
     }
 }
@@ -319,7 +314,6 @@ private fun SlotGrid(cells: List<SlotCell>, selectedTime: String?, onPick: (Slot
 private fun SlotCellView(
     cell: SlotCell,
     selected: Boolean,
-    modifier: Modifier,
     onPick: () -> Unit,
 ) {
     val background = when {
@@ -337,19 +331,28 @@ private fun SlotCellView(
         cell.available -> LineColor
         else -> LineColor.copy(alpha = 0.35f)
     }
-    Box(
-        modifier = modifier
+    Column(
+        modifier = Modifier
+            .width(66.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(background)
             .border(1.dp, edge, RoundedCornerShape(12.dp))
             .then(if (cell.available) Modifier.clickable(onClick = onPick) else Modifier)
-            .padding(vertical = 11.dp),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             cell.time,
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             color = content,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            cell.label,
+            fontSize = 9.sp,
+            color = content.copy(alpha = if (selected) 0.8f else 0.7f),
+            maxLines = 1,
         )
     }
 }
