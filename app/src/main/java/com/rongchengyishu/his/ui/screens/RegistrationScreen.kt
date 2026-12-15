@@ -359,14 +359,16 @@ private fun SlotCellView(
             fontWeight = FontWeight.SemiBold,
             color = content,
             maxLines = 1,
+            lineHeight = 16.sp,
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(1.dp))
         Text(
             remainText,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
             color = remainColor,
             maxLines = 1,
+            lineHeight = 14.sp,
         )
     }
 }
