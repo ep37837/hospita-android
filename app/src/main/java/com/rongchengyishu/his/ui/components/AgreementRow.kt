@@ -102,7 +102,7 @@ fun HisAgreementRow(
                     linkInteractionListener = { onOpenTerms() },
                 ),
             ) { append("《服务协议》") }
-            append(" 与 ")
+            append("与")
             withLink(
                 LinkAnnotation.Clickable(
                     tag = "privacy",
