@@ -299,7 +299,7 @@ private fun SlotGroupTitle(text: String) {
 /** 一行横滑的时段格：屏幕内约露出 4 格，其余靠左右滑动。 */
 @Composable
 private fun SlotRow(cells: List<SlotCell>, selectedTime: String?, onPick: (SlotCell) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(cells) { cell ->
             SlotCellView(
                 cell = cell,
@@ -344,31 +344,26 @@ private fun SlotCellView(
     }
     Column(
         modifier = Modifier
-            .width(84.dp)
+            .width(85.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(background)
             .border(1.dp, edge, RoundedCornerShape(12.dp))
             .then(if (cell.available) Modifier.clickable(onClick = onPick) else Modifier)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            cell.time,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = content,
-        )
-        Spacer(Modifier.height(2.dp))
+        // 主文字直接给时间区间，避免「08:00」和「08:00-08:30」两行读起来重复。
         Text(
             cell.label,
-            fontSize = 9.sp,
-            color = content.copy(alpha = if (selected) 0.75f else 0.62f),
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
             maxLines = 1,
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
             remainText,
-            fontSize = 10.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
             color = remainColor,
             maxLines = 1,
