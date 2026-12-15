@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.HisAgreementRow
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.SvgCaptcha
 import com.rongchengyishu.his.ui.theme.Cream
@@ -82,6 +84,9 @@ fun LoginScreen(
     var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var captchaInput by rememberSaveable { mutableStateOf("") }
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    var agreeError by rememberSaveable { mutableStateOf(false) }
+    var legalDoc by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     Column(
         modifier = Modifier
@@ -214,9 +219,19 @@ fun LoginScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        "注册患者账号",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Pine,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onNavigate("signup") }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
                     TextButton(onClick = { onNavigate("forgot") }) {
                         Text(
                             "忘记密码？",
@@ -279,7 +294,18 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(6.dp))
+                HisAgreementRow(
+                    checked = agreed,
+                    onCheckedChange = {
+                        agreed = it
+                        if (it) agreeError = false
+                    },
+                    onOpenTerms = { legalDoc = TERMS to TERMS_BODY },
+                    onOpenPrivacy = { legalDoc = PRIVACY to PRIVACY_BODY },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
                 if (ui.busy) {
                     Box(
                         modifier = Modifier
@@ -298,27 +324,25 @@ fun LoginScreen(
                 } else {
                     HisPrimaryButton(
                         text = "登 录",
-                        onClick = { vm.login(loginId, password, false, captchaInput.ifBlank { null }) },
+                        onClick = {
+                            if (agreed) {
+                                agreeError = false
+                                vm.login(loginId, password, false, captchaInput.ifBlank { null })
+                            } else {
+                                agreeError = true
+                            }
+                        },
+                    )
+                }
+                if (agreeError) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "请先阅读并勾选同意《服务协议》与《隐私政策》",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("还没有账号？", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    Text(
-                        "注册患者账号",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Pine,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .clickable { onNavigate("signup") },
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
                 if (ui.message != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -342,7 +366,52 @@ fun LoginScreen(
             Spacer(Modifier.height(20.dp))
         }
     }
+
+    legalDoc?.let { (title, body) ->
+        AlertDialog(
+            onDismissRequest = { legalDoc = null },
+            containerColor = Paper,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
+            titleContentColor = Pine,
+            textContentColor = Ink,
+            title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = Ink)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { legalDoc = null }) {
+                    Text("我知道了", color = Pine, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
 }
+
+private const val TERMS = "服务协议"
+private const val PRIVACY = "隐私政策"
+
+private const val TERMS_BODY =
+    "一、项目性质\n" +
+        "蓉城医家（蓉城医枢 HIS）为教学演示项目，仅用于展示医院信息系统的挂号、建档与智能分诊流程，不提供真实医疗服务，也不能替代医生面诊。\n\n" +
+        "二、使用规则\n" +
+        "1. 请按真实情况填写就诊人信息，信息不实可能影响分诊结果。\n" +
+        "2. 请妥善保管账号与密码，不要与他人共用。\n" +
+        "3. 症状描述中请只填写与就诊相关的内容，不要填写身份证号、银行卡号等无关敏感信息。\n\n" +
+        "三、免责说明\n" +
+        "分诊结果为系统依据本地模型与规则给出的参考建议。出现胸痛、呼吸困难、意识障碍、大出血等急危重症，请立即拨打 120 或前往急诊。"
+
+private const val PRIVACY_BODY =
+    "一、我们收集什么\n" +
+        "建档与分诊所必需的信息：姓名、性别、出生日期、年龄、就诊卡号、居住地址、邮箱与手机号，以及您主动填写的症状描述。\n\n" +
+        "二、信息怎么用\n" +
+        "实名信息仅用于院内建档、就诊记录关联与分诊，不对外提供、不用于商业广告或其他用途。\n\n" +
+        "三、您的权利\n" +
+        "您可以随时查看并更正本人信息；如需删除账号或更正实名信息，请联系院内管理员处理。\n\n" +
+        "四、数据安全\n" +
+        "账号数据由管理员统一维护，密码以加密方式存储，演示环境的就诊数据仅用于功能验证。"
 
 @Composable
 private fun FloatingLabelField(
@@ -407,4 +476,5 @@ private fun PillField(
         ),
     )
 }
+
 

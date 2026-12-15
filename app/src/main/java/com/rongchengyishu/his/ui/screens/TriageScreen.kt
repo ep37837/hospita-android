@@ -1,12 +1,8 @@
 package com.rongchengyishu.his.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,13 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.BodyMap
@@ -54,6 +43,7 @@ import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisGroupTitle
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.HisUnderlineField
+import com.rongchengyishu.his.ui.components.HisUnderlineTextArea
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.LineColor
@@ -161,7 +151,7 @@ fun TriageScreen(ui: AppUiState, vm: AppViewModel, onShowResult: () -> Unit) {
         }
 
         Spacer(Modifier.height(26.dp))
-        SymptomField(
+        HisUnderlineTextArea(
             value = symptom,
             onValueChange = { symptom = it },
             label = if (bodyPart != null) "症状描述 · ${bodyPart.label}" else "症状描述",
@@ -174,16 +164,6 @@ fun TriageScreen(ui: AppUiState, vm: AppViewModel, onShowResult: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
             )
-        }
-
-        Spacer(Modifier.height(14.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf("发烧咳嗽三天", "胳膊起红疹很痒", "腹痛腹泻", "头晕失眠两周").forEach { preset ->
-                PresetChip(text = preset, onClick = { symptom = preset })
-            }
         }
 
         Spacer(Modifier.height(30.dp))
@@ -292,96 +272,5 @@ fun TriageScreen(ui: AppUiState, vm: AppViewModel, onShowResult: () -> Unit) {
 
         // 给小蓉悬浮球留出空间，避免压住底部内容
         Spacer(Modifier.height(104.dp))
-    }
-}
-
-/** 多行症状输入：与注册页同款，无边框、只有一条下划线，聚焦时变松绿并加粗。 */
-@Composable
-private fun SymptomField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val floated = focused || value.isNotEmpty()
-    val progress by animateFloatAsState(
-        targetValue = if (floated) 1f else 0f,
-        animationSpec = tween(durationMillis = 170),
-        label = "symptomFloat",
-    )
-    val lineColor = if (focused) Pine else LineColor
-    val labelColor = if (focused) Pine else Muted
-    val lineWidth = if (focused) 2.dp else 1.dp
-    val textTop = (6f + 20f * progress).dp
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val stroke = lineWidth.toPx()
-                drawLine(
-                    color = lineColor,
-                    start = Offset(0f, size.height - stroke / 2),
-                    end = Offset(size.width, size.height - stroke / 2),
-                    strokeWidth = stroke,
-                )
-            }
-            .padding(bottom = 10.dp),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = false,
-            minLines = 4,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-            cursorBrush = SolidColor(Pine),
-            interactionSource = interaction,
-            decorationBox = { inner ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 96.dp),
-                ) {
-                    Text(
-                        text = label,
-                        color = labelColor,
-                        fontSize = (16f - 4f * progress).sp,
-                        modifier = Modifier.offset(y = (5f * (1f - progress)).dp),
-                    )
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = textTop)) {
-                        // 空态时标签本身就当占位文字，只有标签上浮后才显示示例提示，避免两层文字叠在一起
-                        if (value.isEmpty() && floated) {
-                            Text(
-                                placeholder,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Muted.copy(alpha = 0.7f),
-                            )
-                        }
-                        inner()
-                    }
-                }
-            },
-        )
-    }
-}
-
-/** 预设症状小胶囊：描边、无底色，点击填入症状框。 */
-@Composable
-private fun PresetChip(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .border(1.dp, LineColor, RoundedCornerShape(999.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = Ink,
-        )
     }
 }

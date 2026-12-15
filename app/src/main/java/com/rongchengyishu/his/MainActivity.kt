@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -501,9 +502,18 @@ private fun Frame(
     onBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    // 外层 Scaffold 已经把状态栏 / 导航栏的 insets 算进 padding，
+    // 这里再让内层 Scaffold 和 TopAppBar 各消费一次就会顶出一大块空白。
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { HisTopBar(title = title, onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            HisTopBar(
+                title = title,
+                onBack = onBack,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
+        },
     ) { inner ->
         Box(modifier = Modifier.fillMaxSize().padding(inner)) { content() }
     }
