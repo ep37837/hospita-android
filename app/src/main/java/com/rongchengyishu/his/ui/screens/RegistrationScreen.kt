@@ -296,7 +296,7 @@ private fun SlotGroupTitle(text: String) {
     )
 }
 
-/** 一行横滑的时段格：屏幕内约露出 5 格，其余靠左右滑动。 */
+/** 一行横滑的时段格：屏幕内约露出 4 格，其余靠左右滑动。 */
 @Composable
 private fun SlotRow(cells: List<SlotCell>, selectedTime: String?, onPick: (SlotCell) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,14 +331,25 @@ private fun SlotCellView(
         cell.available -> LineColor
         else -> LineColor.copy(alpha = 0.35f)
     }
+    // 余号：可约显示剩余数；余量为 0 记作已满，有量但不可约说明当天该时段已过。
+    val remainText = when {
+        cell.available -> "余 ${cell.remaining}"
+        cell.remaining > 0 -> "已过"
+        else -> "已满"
+    }
+    val remainColor = when {
+        selected -> CreamOnPine.copy(alpha = 0.85f)
+        cell.available -> Pine
+        else -> Muted.copy(alpha = 0.6f)
+    }
     Column(
         modifier = Modifier
-            .width(66.dp)
+            .width(84.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(background)
             .border(1.dp, edge, RoundedCornerShape(12.dp))
             .then(if (cell.available) Modifier.clickable(onClick = onPick) else Modifier)
-            .padding(vertical = 9.dp),
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -351,7 +362,15 @@ private fun SlotCellView(
         Text(
             cell.label,
             fontSize = 9.sp,
-            color = content.copy(alpha = if (selected) 0.8f else 0.7f),
+            color = content.copy(alpha = if (selected) 0.75f else 0.62f),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            remainText,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = remainColor,
             maxLines = 1,
         )
     }
