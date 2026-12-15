@@ -315,35 +315,35 @@ fun LoginScreen(
                         imeAction = ImeAction.Next,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FloatingLabelField(
-                            value = emailCode,
-                            onValueChange = { emailCode = it },
-                            label = "邮箱验证码",
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        val counting = codeCountdown > 0
-                        Text(
-                            if (counting) "${codeCountdown}s 后重发" else "获取验证码",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (counting) Muted else Pine,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(enabled = !counting) {
-                                    focusManager.clearFocus()
-                                    formError = null
-                                    vm.sendLoginEmailCode(email) { ok, msg ->
-                                        codeHint = if (ok) "验证码已发送 · 演示环境固定为 000000" else msg
-                                        if (ok) codeCountdown = 60 else formError = msg
+                    // 验证码框与邮箱框同宽，「获取验证码」作为框内右侧后缀，右缘对齐
+                    val counting = codeCountdown > 0
+                    FloatingLabelField(
+                        value = emailCode,
+                        onValueChange = { emailCode = it },
+                        label = "邮箱验证码",
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                        trailing = {
+                            Text(
+                                if (counting) "${codeCountdown}s" else "获取验证码",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (counting) Muted else Pine,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .padding(end = 14.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !counting) {
+                                        focusManager.clearFocus()
+                                        formError = null
+                                        vm.sendLoginEmailCode(email) { ok, msg ->
+                                            codeHint = if (ok) "验证码已发送 · 演示环境固定为 000000" else msg
+                                            if (ok) codeCountdown = 60 else formError = msg
+                                        }
                                     }
-                                }
-                                .padding(horizontal = 6.dp, vertical = 8.dp),
-                        )
-                    }
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                            )
+                        },
+                    )
                     codeHint?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -564,6 +564,7 @@ private fun FloatingLabelField(
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // 网上通用登录表单的写法：小号标签在上，输入框在下，标签不会随输入内容消失
     Column(modifier = modifier.fillMaxWidth()) {
@@ -582,6 +583,7 @@ private fun FloatingLabelField(
             visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             modifier = Modifier.fillMaxWidth(),
+            trailingIcon = trailing,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Paper,
                 unfocusedContainerColor = CreamDeep.copy(alpha = 0.45f),
