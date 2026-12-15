@@ -172,9 +172,14 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         }
     }
 
-    LaunchedEffect(ui.loading) {
+    LaunchedEffect(ui.loading, ui.session?.user?.id) {
         if (!ui.loading && nav.currentDestination == null) {
-            nav.navigate(if (ui.session == null) "login" else roleHome(ui)) {
+            val start = when {
+                ui.guest -> "home"
+                ui.session == null -> "login"
+                else -> roleHome(ui)
+            }
+            nav.navigate(start) {
                 popUpTo(0) { inclusive = true }
             }
         }
@@ -265,7 +270,13 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                             NavigationBarItem(
                                 selected = route == tab.route,
                                 onClick = {
-                                    if (route != tab.route) {
+                                    if (ui.guest && tab.route != "home") {
+                                        // 游客只能逛首页；其余入口一律引导登录
+                                        nav.navigate("login") {
+                                            popUpTo(rootRoute) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
+                                    } else if (route != tab.route) {
                                         nav.navigate(tab.route) {
                                             popUpTo(rootRoute) { inclusive = false }
                                             launchSingleTop = true
@@ -299,10 +310,27 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         }
         NavHost(
             navController = nav,
-            startDestination = if (ui.session == null) "login" else rootRoute,
+            startDestination = when {
+                ui.guest -> "home"
+                ui.session == null -> "login"
+                else -> rootRoute
+            },
             modifier = Modifier.padding(padding),
         ) {
-            composable("login") { LoginScreen(ui, vm) { nav.navigate(it) } }
+            composable("login") {
+                LoginScreen(
+                    ui,
+                    vm,
+                    onNavigate = { nav.navigate(it) },
+                    onGuest = {
+                        vm.enterGuest()
+                        nav.navigate("home") {
+                            popUpTo("login") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
         composable("forgot") {
             ForgotPasswordScreen(ui, vm, onBack = { nav.popBackStack() })
         }
@@ -320,11 +348,19 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                 }
             }
             composable("appointments") {
-                AppointmentsScreen(ui, vm) { nav.navigate(it) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    AppointmentsScreen(ui, vm) { nav.navigate(it) }
+                }
             }
-            composable("medication") { MedicationScreen(ui, vm) { nav.navigate(it) } }
+            composable("medication") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    MedicationScreen(ui, vm) { nav.navigate(it) }
+                }
+            }
             composable("profile") {
-                ProfileScreen(ui, vm) { nav.navigate(it) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    ProfileScreen(ui, vm) { nav.navigate(it) }
+                }
             }
             composable("triage") {
                 Frame("智能分诊", onBack = { nav.popBackStack() }) {
@@ -351,73 +387,99 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                 route = "register?dept={dept}",
                 arguments = listOf(navArgument("dept") { defaultValue = "" }),
             ) { entry ->
-                Frame("挂号预约", onBack = { nav.popBackStack() }) {
-                    RegistrationScreen(
-                        ui = ui,
-                        vm = vm,
-                        initialDept = entry.arguments?.getString("dept")?.takeIf { it.isNotBlank() },
-                    ) { target ->
-                        nav.navigate(target) {
-                            popUpTo("register?dept={dept}") { inclusive = true }
-                            launchSingleTop = true
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("挂号预约", onBack = { nav.popBackStack() }) {
+                        RegistrationScreen(
+                            ui = ui,
+                            vm = vm,
+                            initialDept = entry.arguments?.getString("dept")?.takeIf { it.isNotBlank() },
+                        ) { target ->
+                            nav.navigate(target) {
+                                popUpTo("register?dept={dept}") { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     }
                 }
             }
             composable("register") {
-                Frame("挂号预约", onBack = { nav.popBackStack() }) {
-                    RegistrationScreen(ui, vm) { target ->
-                        // 预约成功后直接替换掉挂号页，避免返回栈里堆积 register/appointments 两层
-                        nav.navigate(target) {
-                            popUpTo("register") { inclusive = true }
-                            launchSingleTop = true
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("挂号预约", onBack = { nav.popBackStack() }) {
+                        RegistrationScreen(ui, vm) { target ->
+                            // 预约成功后直接替换掉挂号页，避免返回栈里堆积 register/appointments 两层
+                            nav.navigate(target) {
+                                popUpTo("register") { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     }
                 }
             }
             composable("queue") {
-                Frame("候诊查询", onBack = { nav.popBackStack() }) { QueueScreen(ui) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("候诊查询", onBack = { nav.popBackStack() }) { QueueScreen(ui) }
+                }
             }
             composable("consult") {
-                Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
+                }
             }
             composable("consult/{threadId}") { entry ->
-                Frame("", onBack = { nav.popBackStack() }) {
-                    RemoteConsultScreen(
-                        ui = ui,
-                        vm = vm,
-                        initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
-                        onCloseThread = { nav.popBackStack() },
-                    )
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("", onBack = { nav.popBackStack() }) {
+                        RemoteConsultScreen(
+                            ui = ui,
+                            vm = vm,
+                            initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
+                            onCloseThread = { nav.popBackStack() },
+                        )
+                    }
                 }
             }
             composable("notifications") {
-                Frame("", onBack = { nav.popBackStack() }) {
-                    NotificationsScreen(
-                        ui,
-                        onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
-                        onOpenMedication = {
-                            nav.navigate("medication") {
-                                popUpTo(rootRoute) { inclusive = false }
-                                launchSingleTop = true
-                            }
-                        },
-                    )
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("", onBack = { nav.popBackStack() }) {
+                        NotificationsScreen(
+                            ui,
+                            onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
+                            onOpenMedication = {
+                                nav.navigate("medication") {
+                                    popUpTo(rootRoute) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                        )
+                    }
                 }
             }
             // 角色工作台是各自的一级页面，没有返回箭头
-            composable("doctor") { DoctorScreen(ui) { nav.navigate(it) } }
-            composable("doctor-consult") { RemoteDoctorConsultScreen(ui) }
-            composable("pharmacy") { PharmacyScreen(ui) }
-            composable("admin") { AdminScreen(ui, vm) { nav.navigate(it) } }
+            composable("doctor") {
+                GuestGuard(ui.guest, nav, rootRoute) { DoctorScreen(ui) { nav.navigate(it) } }
+            }
+            composable("doctor-consult") {
+                GuestGuard(ui.guest, nav, rootRoute) { RemoteDoctorConsultScreen(ui) }
+            }
+            composable("pharmacy") {
+                GuestGuard(ui.guest, nav, rootRoute) { PharmacyScreen(ui) }
+            }
+            composable("admin") {
+                GuestGuard(ui.guest, nav, rootRoute) { AdminScreen(ui, vm) { nav.navigate(it) } }
+            }
             composable("staff") {
-                StaffAccountsScreen(ui, vm, onBack = { nav.popBackStack() })
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    StaffAccountsScreen(ui, vm, onBack = { nav.popBackStack() })
+                }
             }
             composable("stats") {
-                Frame("", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
+                }
             }
             composable("settings") {
-                Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
+                }
             }
             composable("api-doc") {
                 Frame("接口清单", onBack = { nav.popBackStack() }) { ApiDocScreen() }
@@ -444,5 +506,25 @@ private fun Frame(
         topBar = { HisTopBar(title = title, onBack = onBack) },
     ) { inner ->
         Box(modifier = Modifier.fillMaxSize().padding(inner)) { content() }
+    }
+}
+
+/** 游客模式兜底：直接进到需要登录的页面时，自动引导去登录。 */
+@Composable
+private fun GuestGuard(
+    guest: Boolean,
+    nav: androidx.navigation.NavHostController,
+    rootRoute: String,
+    content: @Composable () -> Unit,
+) {
+    if (!guest) {
+        content()
+        return
+    }
+    LaunchedEffect(Unit) {
+        nav.navigate("login") {
+            popUpTo(rootRoute) { inclusive = false }
+            launchSingleTop = true
+        }
     }
 }

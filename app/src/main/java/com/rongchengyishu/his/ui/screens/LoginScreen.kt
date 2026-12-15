@@ -73,7 +73,12 @@ import com.rongchengyishu.his.ui.theme.PineSoft
  * 深松绿品牌头 + 护士吉祥物 + 米色纸片卡 + 患者/员工页签 + 胶囊输入 + 深绿胶囊 CTA。
  */
 @Composable
-fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
+fun LoginScreen(
+    ui: AppUiState,
+    vm: AppViewModel,
+    onNavigate: (String) -> Unit = {},
+    onGuest: () -> Unit = {},
+) {
     var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var captchaInput by rememberSaveable { mutableStateOf("") }
@@ -152,6 +157,19 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                         letterSpacing = 1.sp,
                     )
                 }
+            }
+            TextButton(
+                onClick = onGuest,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, end = 10.dp),
+            ) {
+                Text(
+                    "游客浏览",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CreamOnPine,
+                )
             }
         }
 
@@ -300,6 +318,7 @@ fun LoginScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit =
                             .clickable { onNavigate("signup") },
                     )
                 }
+                Spacer(Modifier.height(10.dp))
                 if (ui.message != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(

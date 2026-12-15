@@ -31,6 +31,8 @@ data class AppUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
     val session: Session? = null,
+    /** 游客浏览模式：可以看页面，但使用具体功能会被要求登录。 */
+    val guest: Boolean = false,
     val config: AppConfig = AppConfig("http://10.0.2.2:8080", true),
     val online: Boolean = false,
     val departments: List<Department> = emptyList(),
@@ -421,8 +423,29 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     fun logout() {
         viewModelScope.launch {
             repo.clearSession()
-            _ui.update { AppUiState(loading = false, config = it.config, online = it.online, departments = repo.departments(), doctors = repo.doctors(null)) }
+            _ui.update { AppUiState(loading = false, guest = false, config = it.config, online = it.online, departments = repo.departments(), doctors = repo.doctors(null)) }
         }
+    }
+
+    /** 游客浏览：不建会话，只放开页面浏览；具体功能入口会跳回登录。 */
+    fun enterGuest() {
+        _ui.update {
+            it.copy(
+                guest = true,
+                session = null,
+                message = null,
+                appointments = emptyList(),
+                queue = null,
+                plans = emptyList(),
+                checkIns = emptyList(),
+                messages = emptyList(),
+            )
+        }
+    }
+
+    /** 游客点了需要登录的功能。 */
+    fun requireLoginTip() {
+        toast("请先登录后再使用该功能")
     }
 
     fun saveConnection(baseUrl: String, demoMode: Boolean) {
