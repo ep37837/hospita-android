@@ -124,6 +124,10 @@ class HisRepository(
         captchaId: String? = null,
         captchaCode: String? = null,
         portal: String? = null,
+        /** PASSWORD / SMS_CODE / EMAIL_CODE，默认账号口令登录。 */
+        method: String = "PASSWORD",
+        emailCode: String? = null,
+        smsCode: String? = null,
     ): Pair<Session, Boolean> = withContext(Dispatchers.IO) {
         if (demoMode) {
             // 演示登录必须由用户显式开启演示模式，且真实校验演示口令。
@@ -136,8 +140,11 @@ class HisRepository(
                     password = password,
                     // 入口按账号形态推断；推不出来的交给后端匹配。
                     portal = portal ?: inferPortal(loginId.trim()),
+                    method = method,
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
+                    emailCode = emailCode?.takeIf { it.isNotBlank() },
+                    smsCode = smsCode?.takeIf { it.isNotBlank() },
                 ),
             )
         } catch (e: CancellationException) {

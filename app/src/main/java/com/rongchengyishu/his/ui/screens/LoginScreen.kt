@@ -31,7 +31,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +91,22 @@ fun LoginScreen(
     var agreed by rememberSaveable { mutableStateOf(false) }
     var agreeError by rememberSaveable { mutableStateOf(false) }
     var legalDoc by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // 登录方式：PASSWORD 账号口令 / EMAIL_CODE 邮箱验证码
+    var loginMode by rememberSaveable { mutableStateOf("PASSWORD") }
+    var email by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
+    var emailCode by rememberSaveable { mutableStateOf("") }
+    var codeCountdown by rememberSaveable { mutableIntStateOf(0) }
+    var formError by rememberSaveable { mutableStateOf<String?>(null) }
+    var codeHint by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
+
+    // 验证码 60 秒倒计时
+    LaunchedEffect(codeCountdown) {
+        if (codeCountdown > 0) {
+            kotlinx.coroutines.delay(1000)
+            codeCountdown -= 1
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -201,60 +219,142 @@ fun LoginScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = Ink,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(14.dp))
 
-                FloatingLabelField(
-                    value = loginId,
-                    onValueChange = { loginId = it },
-                    label = "账号",
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next,
-                )
-                Spacer(Modifier.height(16.dp))
-                FloatingLabelField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = "密码",
-                    isPassword = true,
-                    imeAction = ImeAction.Done,
-                )
+                // 登录方式切换：两段式，选中项深绿加粗 + 2dp 下划线
+                Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                    listOf("PASSWORD" to "密码登录", "EMAIL_CODE" to "验证码登录").forEach { (mode, label) ->
+                        val active = loginMode == mode
+                        Column(
+                            modifier = Modifier
+                                .width(IntrinsicSize.Max)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    loginMode = mode
+                                    formError = null
+                                    agreeError = false
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (active) Pine else Muted,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(if (active) Pine else Color.Transparent),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
 
-                // 注册与忘记密码并排一行：左注册、右忘记密码，和输入框左右缘对齐
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "注册患者账号",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Pine,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                focusManager.clearFocus()
-                                onNavigate("signup")
-                            }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                if (loginMode == "PASSWORD") {
+                    FloatingLabelField(
+                        value = loginId,
+                        onValueChange = { loginId = it },
+                        label = "账号",
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Next,
                     )
-                    Text(
-                        "忘记密码？",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PineSoft,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                focusManager.clearFocus()
-                                onNavigate("forgot")
-                            }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    Spacer(Modifier.height(16.dp))
+                    FloatingLabelField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "密码",
+                        isPassword = true,
+                        imeAction = ImeAction.Done,
                     )
+
+                    // 注册与忘记密码并排一行：左注册、右忘记密码，和输入框左右缘对齐
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "注册患者账号",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Pine,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    onNavigate("signup")
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                        Text(
+                            "忘记密码？",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PineSoft,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    onNavigate("forgot")
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    }
+                } else {
+                    FloatingLabelField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = "邮箱",
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FloatingLabelField(
+                            value = emailCode,
+                            onValueChange = { emailCode = it },
+                            label = "邮箱验证码",
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        val counting = codeCountdown > 0
+                        Text(
+                            if (counting) "${codeCountdown}s 后重发" else "获取验证码",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (counting) Muted else Pine,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = !counting) {
+                                    focusManager.clearFocus()
+                                    formError = null
+                                    vm.sendLoginEmailCode(email) { ok, msg ->
+                                        codeHint = if (ok) "验证码已发送 · 演示环境固定为 000000" else msg
+                                        if (ok) codeCountdown = 60 else formError = msg
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                        )
+                    }
+                    codeHint?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (it.startsWith("验证码已发送")) PineSoft else MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
 
-                if (ui.captchaRequired) {
+                if (loginMode == "PASSWORD" && ui.captchaRequired) {
                     Spacer(Modifier.height(14.dp))
                     Text(
                         "请输入图形验证码",
@@ -341,11 +441,35 @@ fun LoginScreen(
                         text = "登 录",
                         onClick = {
                             focusManager.clearFocus()
-                            if (agreed) {
-                                agreeError = false
-                                vm.login(loginId, password, false, captchaInput.ifBlank { null })
-                            } else {
-                                agreeError = true
+                            formError = null
+                            when {
+                                !agreed -> {
+                                    agreeError = true
+                                }
+
+                                loginMode == "EMAIL_CODE" -> {
+                                    if (email.isBlank()) {
+                                        formError = "请输入邮箱"
+                                    } else if (emailCode.isBlank()) {
+                                        formError = "请输入邮箱验证码"
+                                    } else {
+                                        agreeError = false
+                                        vm.login(
+                                            loginId = email,
+                                            password = "",
+                                            demoMode = false,
+                                            method = "EMAIL_CODE",
+                                            emailCode = emailCode,
+                                            // v1 接口缺省按员工入口，邮箱账号这里显式走患者端
+                                            portal = "patient",
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    agreeError = false
+                                    vm.login(loginId, password, false, captchaInput.ifBlank { null })
+                                }
                             }
                         },
                     )
@@ -354,6 +478,7 @@ fun LoginScreen(
                 // 错误提示统一放在按钮下方居中，避免占位跳动影响按钮位置
                 val errorText = when {
                     agreeError -> "请先阅读并勾选同意《服务协议》与《隐私政策》"
+                    !formError.isNullOrBlank() -> formError
                     !ui.message.isNullOrBlank() -> ui.message
                     else -> null
                 }
@@ -438,9 +563,10 @@ private fun FloatingLabelField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
+    modifier: Modifier = Modifier,
 ) {
     // 网上通用登录表单的写法：小号标签在上，输入框在下，标签不会随输入内容消失
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,

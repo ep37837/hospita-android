@@ -18,13 +18,17 @@ data class ApiEnvelope<T>(
 
 data class LoginRequestDto(
     @SerializedName("loginId") val loginId: String,
-    @SerializedName("password") val password: String,
+    @SerializedName("password") val password: String = "",
     /** 登录入口：staff 员工（医生/药房/管理员），patient 患者（手机号）。 */
     @SerializedName("portal") val portal: String? = null,
     @SerializedName("method") val method: String = "PASSWORD",
     @SerializedName("deviceId") val deviceId: String? = null,
     @SerializedName("captchaId") val captchaId: String? = null,
     @SerializedName("captchaCode") val captchaCode: String? = null,
+    /** 手机短信验证码登录（method = SMS_CODE 时必填）。 */
+    @SerializedName("smsCode") val smsCode: String? = null,
+    /** 邮箱验证码登录（method = EMAIL_CODE 时必填）。 */
+    @SerializedName("emailCode") val emailCode: String? = null,
 )
 
 /**

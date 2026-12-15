@@ -130,9 +130,14 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         password: String,
         demoMode: Boolean,
         captchaCode: String? = null,
+        method: String = "PASSWORD",
+        emailCode: String? = null,
+        smsCode: String? = null,
+        portal: String? = null,
     ) {
+        val label = if (method == "EMAIL_CODE") "邮箱" else "账号"
         if (loginId.isBlank()) {
-            toast("请输入账号")
+            toast("请输入$label")
             return
         }
         viewModelScope.launch {
@@ -146,6 +151,10 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     demoMode = demoMode,
                     captchaId = state.captchaId,
                     captchaCode = captchaCode,
+                    method = method,
+                    emailCode = emailCode,
+                    smsCode = smsCode,
+                    portal = portal,
                 )
             }
             result.onSuccess { (session, usedDemo) ->
@@ -177,6 +186,20 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     }
                 }
             }
+        }
+    }
+
+    /** 登录页发送邮箱验证码（scene=LOGIN）。回调：是否成功、提示文案。 */
+    fun sendLoginEmailCode(email: String, onResult: (Boolean, String) -> Unit) {
+        val target = email.trim()
+        if (!target.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+            onResult(false, "请输入正确的邮箱地址")
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repo.sendEmailCode(_ui.value.config.baseUrl, target, scene = "LOGIN") }
+                .onSuccess { dto -> onResult(true, dto.hint ?: "验证码已发送") }
+                .onFailure { onResult(false, it.message ?: "验证码发送失败") }
         }
     }
 
