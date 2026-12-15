@@ -5,6 +5,7 @@ import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
+import com.rongchengyishu.his.data.model.DaySlotsDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.PageResultDto
@@ -46,6 +47,14 @@ interface HisApi {
 
     @GET("/api/v1/auth/me")
     suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>
+
+    /** 某医生某天的号源日历：固定 16 个 30 分钟格，available 决定能否点选。 */
+    @GET("/api/v1/schedules/slots")
+    suspend fun daySlots(
+        @Header("Authorization") bearer: String,
+        @Query("doctorId") doctorId: String,
+        @Query("date") date: String,
+    ): ApiEnvelope<DaySlotsDto>
 
     @POST("/api/ai/patient-advice")
     suspend fun patientAdvice(

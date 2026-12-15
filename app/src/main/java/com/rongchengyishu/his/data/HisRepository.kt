@@ -14,6 +14,7 @@ import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.LoginRequestDto
@@ -22,8 +23,8 @@ import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueTicket
-import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -389,7 +390,37 @@ class HisRepository(
     fun departmentByCode(code: String): Department =
         DemoData.departments.firstOrNull { it.code == code } ?: DemoData.departments.last()
 
-    fun slots(doctorId: String): List<ScheduleSlot> = DemoData.slotsFor(doctorId)
+    /**
+     * 某医生某天的 30 分钟号源：在线时读后端真实排班（含余量、停用、已过时间），
+     * 离线或请求失败时用本地生成的 16 格兜底，保证演示链路不空。
+     */
+    suspend fun daySlots(
+        baseUrl: String,
+        online: Boolean,
+        doctorId: String,
+        date: String,
+    ): DaySlots = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val data = ApiFactory.api(baseUrl).daySlots(bearer, doctorId, date).data ?: error("无数据")
+                val cells = data.slots.orEmpty().mapNotNull { cell ->
+                    val time = cell.slotTime ?: return@mapNotNull null
+                    SlotCell(
+                        scheduleId = cell.scheduleId,
+                        time = time,
+                        label = cell.slotLabel ?: time,
+                        remaining = cell.remaining ?: 0,
+                        available = cell.available == true,
+                    )
+                }
+                if (cells.isEmpty()) error("号源为空")
+                DaySlots(date = data.workDate ?: date, slots = cells)
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        DemoData.daySlots(doctorId, date)
+    }
 
     /* ---------------- 智能分诊 ---------------- */
 
@@ -486,7 +517,12 @@ class HisRepository(
 
     suspend fun appointments(): List<Appointment> = store.appointments()
 
-    suspend fun book(slot: ScheduleSlot, doctor: Doctor, department: Department): Appointment {
+    suspend fun book(
+        date: String,
+        slot: SlotCell,
+        doctor: Doctor,
+        department: Department,
+    ): Appointment {
         val current = store.appointments().toMutableList()
         val queueNo = (current.size + 1).let { String.format("A%03d", it) }
         val appointment = Appointment(
@@ -494,8 +530,8 @@ class HisRepository(
             doctorName = doctor.name,
             doctorTitle = doctor.title,
             departmentName = department.name,
-            date = slot.date,
-            period = slot.period,
+            date = date,
+            period = "${slot.period} ${slot.time}",
             status = "已预约",
             fee = doctor.fee,
             queueNumber = queueNo,

@@ -9,13 +9,14 @@ import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.QueueTicket
-import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
@@ -37,10 +38,14 @@ data class AppUiState(
     val online: Boolean = false,
     val departments: List<Department> = emptyList(),
     val doctors: List<Doctor> = emptyList(),
-    val slots: List<ScheduleSlot> = emptyList(),
+    /** 挂号可选日期（yyyy-MM-dd，今天起 7 天）。 */
+    val slotDates: List<String> = emptyList(),
+    val selectedDate: String? = null,
+    val daySlots: DaySlots? = null,
+    val selectedSlot: SlotCell? = null,
+    val slotsLoading: Boolean = false,
     val selectedDeptCode: String? = null,
     val selectedDoctorId: String? = null,
-    val selectedSlotId: String? = null,
     val appointments: List<Appointment> = emptyList(),
     val queue: QueueTicket? = null,
     val plans: List<MedicationPlan> = emptyList(),
@@ -495,22 +500,54 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
             it.copy(
                 selectedDeptCode = code,
                 selectedDoctorId = null,
-                selectedSlotId = null,
+                selectedDate = null,
+                selectedSlot = null,
+                daySlots = null,
                 doctors = repo.doctors(code),
-                slots = emptyList(),
             )
         }
     }
 
     fun selectDoctor(id: String) {
-        _ui.update { it.copy(selectedDoctorId = id, selectedSlotId = null, slots = repo.slots(id)) }
+        val dates = bookingDates()
+        _ui.update {
+            it.copy(
+                selectedDoctorId = id,
+                selectedDate = null,
+                selectedSlot = null,
+                daySlots = null,
+                slotDates = dates,
+            )
+        }
+        loadDaySlots(dates.first())
     }
 
-    fun selectSlot(id: String) = _ui.update { it.copy(selectedSlotId = id) }
+    fun selectDate(date: String) = loadDaySlots(date)
+
+    fun selectSlot(cell: SlotCell) = _ui.update { it.copy(selectedSlot = cell) }
+
+    /** 挂号可选日期：今天起 7 天，与后端排班覆盖范围一致。 */
+    private fun bookingDates(): List<String> =
+        (0..6).map { java.time.LocalDate.now().plusDays(it.toLong()).toString() }
+
+    /** 拉取某天的 30 分钟号源：在线读后端真实排班，离线走本地兜底。 */
+    private fun loadDaySlots(date: String) {
+        val doctorId = _ui.value.selectedDoctorId ?: return
+        _ui.update { it.copy(selectedDate = date, selectedSlot = null, slotsLoading = true) }
+        viewModelScope.launch {
+            val state = _ui.value
+            val online = state.online && !state.config.demoMode
+            val data = repo.daySlots(state.config.baseUrl, online, doctorId, date)
+            _ui.update {
+                if (it.selectedDate == date) it.copy(daySlots = data, slotsLoading = false)
+                else it.copy(slotsLoading = false)
+            }
+        }
+    }
 
     /** 换医生：回到当前科室的医生列表 */
     fun backToDoctors() = _ui.update {
-        it.copy(selectedDoctorId = null, selectedSlotId = null, slots = emptyList())
+        it.copy(selectedDoctorId = null, selectedDate = null, selectedSlot = null, daySlots = null)
     }
 
     /** 重选科室：回到科室列表 */
@@ -518,32 +555,36 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         it.copy(
             selectedDeptCode = null,
             selectedDoctorId = null,
-            selectedSlotId = null,
+            selectedDate = null,
+            selectedSlot = null,
+            daySlots = null,
             doctors = emptyList(),
-            slots = emptyList(),
         )
     }
 
     fun book() {
         val state = _ui.value
         val doctor = repo.doctorById(state.selectedDoctorId)
-        val slot = state.slots.firstOrNull { it.id == state.selectedSlotId }
-        if (doctor == null || slot == null) {
+        val slot = state.selectedSlot
+        val date = state.selectedDate
+        if (doctor == null || slot == null || date == null) {
             toast("请选择医生与就诊时段")
             return
         }
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
             val dept = repo.departmentByCode(doctor.departmentCode)
-            val appointment = repo.book(slot, doctor, dept)
+            val appointment = repo.book(date, slot, doctor, dept)
             refreshBusiness()
             _ui.update {
                 it.copy(
                     busy = false,
-                    selectedSlotId = null,
+                    selectedSlot = null,
                     message = "预约成功：${appointment.departmentName} ${appointment.date} ${appointment.period}，排队号 ${appointment.queueNumber}",
                 )
             }
+            // 重新拉号源，让刚占掉的格立刻反映最新余量。
+            loadDaySlots(date)
         }
     }
 

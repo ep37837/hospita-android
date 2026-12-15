@@ -1,6 +1,7 @@
 package com.rongchengyishu.his.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,23 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rongchengyishu.his.data.model.Doctor
+import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.DoctorAvatar
@@ -38,13 +39,21 @@ import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.CreamOnPine
-import com.rongchengyishu.his.ui.theme.Mint
-import com.rongchengyishu.his.ui.theme.MintSoft
+import com.rongchengyishu.his.ui.theme.LineColor
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** 摘要卡底色，与设计稿一致（#FBF7EB）。 */
+private val CreamCard = Color(0xFFFBF7EB)
+
+private val MONTH_DAY = DateTimeFormatter.ofPattern("MM-dd")
+private val WEEK_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 @Composable
 fun RegistrationScreen(
@@ -59,7 +68,6 @@ fun RegistrationScreen(
     }
     val dept = ui.departments.firstOrNull { it.code == ui.selectedDeptCode }
     val doctor = ui.doctors.firstOrNull { it.id == ui.selectedDoctorId }
-    val slot = ui.slots.firstOrNull { it.id == ui.selectedSlotId }
 
     Column(modifier = Modifier.fillMaxSize().background(Cream)) {
         StepBar(
@@ -138,99 +146,93 @@ fun RegistrationScreen(
                     }
                 }
             } else {
+                // 选时段：按设计稿「日期条 → 上午 / 下午网格 → 摘要卡 → 确认预约」
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SectionTitle("${doctor.name}${doctor.title} · 选择时段")
+                        Text(
+                            "选择就诊日期",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = PineDeep,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                        )
                         Text(
                             "换医生",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Pine,
                             modifier = Modifier.clickable { vm.backToDoctors() },
                         )
                     }
                 }
-                items(ui.slots) { s ->
-                    val selected = s.id == ui.selectedSlotId
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (selected) Pine else Paper,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { vm.selectSlot(s.id) },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text(
-                                    s.date,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (selected) CreamOnPine else PineDeep,
-                                )
-                                Text(
-                                    s.period,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (selected) CreamOnPine.copy(alpha = 0.7f) else Muted,
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Pill(text = "余 ${s.remaining}", positive = s.remaining > 0)
-                                if (selected) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(if (selected) Mint else MintSoft),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = PineDeep, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ui.slotDates) { date ->
+                            DateChip(
+                                date = date,
+                                selected = date == ui.selectedDate,
+                                onClick = { vm.selectDate(date) },
+                            )
                         }
                     }
                 }
-            }
-        }
 
-        if (slot != null && doctor != null) {
-            Surface(shadowElevation = 8.dp, color = Paper) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${doctor.name} · ${slot.date} ${slot.period}", style = MaterialTheme.typography.titleMedium, color = PineDeep)
+                val slots = ui.daySlots
+                if (slots == null) {
+                    item {
                         Text(
-                            "挂号费 ¥${doctor.fee}",
+                            if (ui.slotsLoading) "正在读取号源…" else "暂无号源，换个日期或换位医生",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Pine,
+                            color = Muted,
+                            modifier = Modifier.padding(vertical = 24.dp),
                         )
                     }
-                    Button(
-                        onClick = {
-                            vm.book()
-                            onNavigate("appointments")
-                        },
-                        enabled = !ui.busy,
-                        shape = RoundedCornerShape(999.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Pine,
-                            contentColor = CreamOnPine,
-                        ),
-                    ) {
-                        Text("确认预约", modifier = Modifier.padding(horizontal = 6.dp))
+                } else {
+                    if (slots.morning.isNotEmpty()) {
+                        item { SlotGroupTitle("上午") }
+                        item { SlotGrid(slots.morning, ui.selectedSlot?.time, vm::selectSlot) }
                     }
+                    if (slots.afternoon.isNotEmpty()) {
+                        item { SlotGroupTitle("下午") }
+                        item { SlotGrid(slots.afternoon, ui.selectedSlot?.time, vm::selectSlot) }
+                    }
+                    if (slots.slots.none { it.available }) {
+                        item {
+                            Text(
+                                "当天号源已约满，建议换个日期",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Muted,
+                            )
+                        }
+                    }
+                    item {
+                        BookingSummary(
+                            deptName = dept.name,
+                            doctor = doctor,
+                            date = ui.selectedDate,
+                            slot = ui.selectedSlot,
+                        )
+                    }
+                    item {
+                        Button(
+                            onClick = {
+                                vm.book()
+                                onNavigate("appointments")
+                            },
+                            enabled = ui.selectedSlot != null && !ui.busy,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Pine,
+                                contentColor = CreamOnPine,
+                            ),
+                        ) {
+                            Text("确认预约", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
@@ -245,6 +247,152 @@ private fun SectionTitle(text: String) {
         color = PineDeep,
         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
     )
+}
+
+/** 日期胶囊：今天 / 明天 / 周X + MM-dd，选中为松绿实心。 */
+@Composable
+private fun DateChip(date: String, selected: Boolean, onClick: () -> Unit) {
+    val day = runCatching { LocalDate.parse(date) }.getOrNull()
+    val today = LocalDate.now()
+    val label = when {
+        day == null -> ""
+        day == today -> "今天"
+        day == today.plusDays(1) -> "明天"
+        else -> WEEK_LABELS.getOrElse(day.dayOfWeek.value - 1) { "" }
+    }
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Pine else Paper)
+            .border(1.dp, if (selected) Pine else LineColor, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) CreamOnPine.copy(alpha = 0.75f) else Muted,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            day?.format(MONTH_DAY) ?: date,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) CreamOnPine else PineDeep,
+        )
+    }
+}
+
+@Composable
+private fun SlotGroupTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = PineDeep,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+/** 三列时间网格；不可约的格子置灰且不可点。 */
+@Composable
+private fun SlotGrid(cells: List<SlotCell>, selectedTime: String?, onPick: (SlotCell) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cells.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { cell ->
+                    SlotCellView(
+                        cell = cell,
+                        selected = cell.time == selectedTime,
+                        modifier = Modifier.weight(1f),
+                        onPick = { onPick(cell) },
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotCellView(
+    cell: SlotCell,
+    selected: Boolean,
+    modifier: Modifier,
+    onPick: () -> Unit,
+) {
+    val background = when {
+        selected -> Pine
+        cell.available -> Paper
+        else -> CreamDeep.copy(alpha = 0.45f)
+    }
+    val content = when {
+        selected -> CreamOnPine
+        cell.available -> PineDeep
+        else -> Muted.copy(alpha = 0.55f)
+    }
+    val edge = when {
+        selected -> Pine
+        cell.available -> LineColor
+        else -> LineColor.copy(alpha = 0.35f)
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .border(1.dp, edge, RoundedCornerShape(12.dp))
+            .then(if (cell.available) Modifier.clickable(onClick = onPick) else Modifier)
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            cell.time,
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+        )
+    }
+}
+
+/** 预约摘要：科室 / 医生 / 时间 / 院区，对应设计稿的米色卡。 */
+@Composable
+private fun BookingSummary(deptName: String, doctor: Doctor, date: String?, slot: SlotCell?) {
+    val timeText = if (date != null && slot != null) {
+        val md = runCatching { LocalDate.parse(date).format(MONTH_DAY) }.getOrDefault(date)
+        "$md ${slot.period} ${slot.time}"
+    } else {
+        "待选择"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(CreamCard)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        SummaryRow("科室", deptName, muted = false)
+        SummaryRow("医生", "${doctor.name} · ${doctor.title}", muted = false)
+        SummaryRow("时间", timeText, muted = slot == null)
+        SummaryRow("院区", "本部 · 3F-302", muted = false)
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, muted: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (muted) FontWeight.Normal else FontWeight.SemiBold,
+            color = if (muted) Muted else PineDeep,
+        )
+    }
 }
 
 @Composable

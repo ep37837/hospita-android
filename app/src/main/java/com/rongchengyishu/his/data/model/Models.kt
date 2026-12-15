@@ -227,13 +227,31 @@ data class Doctor(
     val fee: Int = 20,
 )
 
-data class ScheduleSlot(
-    val id: String,
-    val doctorId: String,
-    val date: String,
-    val period: String,
+/**
+ * 单个 30 分钟号源格，与后端 SlotWindows 规则对齐：
+ * 08:00–11:30 为上午、13:30–17:00 为下午，共 16 格，12:00–13:30 午休不开放。
+ */
+data class SlotCell(
+    val scheduleId: Int?,
+    /** 号源格起始时刻，HH:mm */
+    val time: String,
+    /** 展示区间，如 08:00-08:30 */
+    val label: String,
     val remaining: Int,
-)
+    val available: Boolean,
+) {
+    val period: String get() = if (time < "12:00") "上午" else "下午"
+}
+
+/** 某医生某天的完整号源日历，包含暂未开放的置灰格。 */
+data class DaySlots(
+    /** 就诊日期，yyyy-MM-dd */
+    val date: String,
+    val slots: List<SlotCell>,
+) {
+    val morning: List<SlotCell> get() = slots.filter { it.time < "12:00" }
+    val afternoon: List<SlotCell> get() = slots.filter { it.time >= "12:00" }
+}
 
 data class Appointment(
     val id: String,
@@ -299,4 +317,29 @@ data class TriageResult(
 data class AppConfig(
     val baseUrl: String,
     val demoMode: Boolean,
+)
+
+/** 号源格（后端 SlotSummary）。字段全部可空，便于后端演进时前端不崩。 */
+data class SlotCellDto(
+    val scheduleId: Int? = null,
+    val slotTime: String? = null,
+    val slotLabel: String? = null,
+    val capacity: Int? = null,
+    val bookedCount: Int? = null,
+    val remaining: Int? = null,
+    val enabled: Boolean? = null,
+    val available: Boolean? = null,
+)
+
+/** 某医生某天号源日历（后端 DaySlotsResponse）。 */
+data class DaySlotsDto(
+    val doctorId: String? = null,
+    val doctorName: String? = null,
+    val deptName: String? = null,
+    val workDate: String? = null,
+    val slotCount: Int? = null,
+    val totalCapacity: Int? = null,
+    val totalBooked: Int? = null,
+    val totalRemaining: Int? = null,
+    val slots: List<SlotCellDto>? = null,
 )
