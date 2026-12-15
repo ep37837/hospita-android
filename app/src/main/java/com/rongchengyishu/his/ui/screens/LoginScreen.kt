@@ -183,19 +183,6 @@ fun LoginScreen(
                     )
                 }
             }
-            TextButton(
-                onClick = onGuest,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, end = 10.dp),
-            ) {
-                Text(
-                    "游客浏览",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = CreamOnPine,
-                )
-            }
         }
 
         // 纸片登录卡
