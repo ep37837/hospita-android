@@ -440,18 +440,17 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("notifications") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) {
-                        NotificationsScreen(
-                            ui,
-                            onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
-                            onOpenMedication = {
-                                nav.navigate("medication") {
-                                    popUpTo(rootRoute) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
-                        )
-                    }
+                    // 消息中心不需要顶部返回箭头模块，整页直接由内容区铺满
+                    NotificationsScreen(
+                        ui,
+                        onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
+                        onOpenMedication = {
+                            nav.navigate("medication") {
+                                popUpTo(rootRoute) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
                 }
             }
             // 角色工作台是各自的一级页面，没有返回箭头
