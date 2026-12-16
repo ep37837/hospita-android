@@ -519,6 +519,11 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         toast("请先登录后再使用该功能")
     }
 
+    /** 页面设计稿阶段的占位入口提示（功能尚未接后端）。 */
+    fun comingSoon(name: String) {
+        toast("「$name」正在建设中，敬请期待")
+    }
+
     fun saveConnection(baseUrl: String, demoMode: Boolean) {
         viewModelScope.launch {
             val normalized = ApiFactory.normalize(baseUrl.trim().ifBlank { _ui.value.config.baseUrl })
