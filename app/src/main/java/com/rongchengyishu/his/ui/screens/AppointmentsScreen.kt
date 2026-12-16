@@ -370,7 +370,6 @@ private fun AppointmentCard(
                         ) {
                             ActionButton("查看凭证", primary = true, onClick = onOpenQueue)
                             LinkAction("取消预约", Muted2, onCancel)
-                            LinkAction("去候诊 ›", Pine, onOpenQueue)
                         }
                     }
                     cancelled -> {
