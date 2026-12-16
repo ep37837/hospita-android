@@ -258,7 +258,8 @@ fun XiaorongAssistant(
                     } else {
                         (posX + itemW + gap).coerceAtMost((containerW - bubbleW - gap).coerceAtLeast(gap))
                     }
-                    val y = (posY + with(density) { 10.dp.toPx() })
+                    val y = (posY - with(density) { 22.dp.toPx() })
+                        .coerceAtLeast(topBound)
                         .coerceAtMost((containerH - with(density) { 96.dp.toPx() }).coerceAtLeast(topBound))
                     IntOffset(x.roundToInt(), y.roundToInt())
                 },
