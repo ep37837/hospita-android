@@ -332,18 +332,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         }
                     }
                 }
-                item {
-                    HisCard(containerColor = MintSoft) {
-                        Text("为什么会漏服？", style = MaterialTheme.typography.titleMedium, color = PineDeep)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "App 会在 8:00–21:00 每 6 小时检查一次计划；建议同时开启系统通知权限，避免提醒被拦截。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Pine,
-                        )
-                    }
                 }
-            }
         }
     }
 }
