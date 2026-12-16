@@ -38,7 +38,9 @@ import com.rongchengyishu.his.data.chat.RealtimeChat
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.model.ConsultSessionDto
 import com.rongchengyishu.his.ui.AppUiState
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
+import com.rongchengyishu.his.ui.components.doctorCodeByName
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.components.SectionHeader
@@ -273,15 +275,12 @@ fun NotificationsScreen(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MintSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("🩺", style = MaterialTheme.typography.titleMedium)
-                    }
+                    DoctorAvatar(
+                        doctorId = doctorCodeByName(s.doctorName),
+                        name = s.doctorName.ifBlank { "医生" },
+                        size = 40.dp,
+                        fontSize = 16.sp,
+                    )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
