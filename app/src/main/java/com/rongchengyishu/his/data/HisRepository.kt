@@ -56,6 +56,13 @@ import java.time.format.DateTimeFormatter
  */
 class CaptchaRequiredException(message: String) : Exception(message)
 
+/** 用药页一次刷新拿到的数据：fromServer=true 为后端真实用药计划，false 为本地演示数据。 */
+data class MedicationOverview(
+    val plans: List<MedicationPlan>,
+    val checkIns: List<CheckInRecord>,
+    val fromServer: Boolean,
+)
+
 /**
  * 数据仓储：
  * 1) 后端在线时优先走 Retrofit（登录、智能分诊建议）；
@@ -748,6 +755,81 @@ class HisRepository(
     }
 
     /* ---------------- 用药 ---------------- */
+
+    /**
+     * 用药页数据：在线且后端有进行中的用药计划时，读真实计划 + 今日各剂次打卡状态
+     * （GET /medication-plans/mine 与 /mine/adherence）；否则回落本地演示流程（药房已配药才出计划）。
+     */
+    suspend fun medicationOverview(baseUrl: String, online: Boolean): MedicationOverview = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val api = ApiFactory.api(baseUrl)
+                val plans = api.myMedicationPlans(bearer).data?.list.orEmpty()
+                    .filter { (it.status ?: "ACTIVE").equals("ACTIVE", ignoreCase = true) }
+                    .sortedBy { it.id ?: Int.MAX_VALUE }
+                if (plans.isEmpty()) return@runCatching null
+                val adh = api.medicationAdherence(bearer).data
+                val today = adh?.today?.date?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString()
+                val mapped = plans.map { p ->
+                    val per = (p.frequencyPerDay ?: 1).coerceIn(1, 4)
+                    val extras = listOfNotNull(
+                        p.dosage?.takeIf { it.isNotBlank() },
+                        p.frequencyLabel?.takeIf { it.isNotBlank() } ?: "每日 $per 次",
+                        p.unit?.takeIf { it.isNotBlank() }?.let { u -> "共 ${p.quantity ?: 1} $u" },
+                    )
+                    MedicationPlan(
+                        id = HIS_PLAN_PREFIX + (p.id ?: 0),
+                        name = p.medicationName.orEmpty(),
+                        dosage = extras.joinToString(" · "),
+                        timesPerDay = per,
+                        remark = p.instructions?.takeIf { it.isNotBlank() } ?: "按医嘱服用",
+                    )
+                }
+                // 后端保证按剂次顺序打卡：今日已服 N 剂即占第 1..N 格
+                val checks = adh?.doses.orEmpty()
+                    .filter { (it.status ?: "").equals("TAKEN", ignoreCase = true) }
+                    .groupBy { it.planId }
+                    .flatMap { (pid, list) ->
+                        list.sortedBy { it.time ?: "" }.mapIndexed { idx, d ->
+                            CheckInRecord(HIS_PLAN_PREFIX + pid, today, idx, d.time)
+                        }
+                    }
+                MedicationOverview(mapped, checks, fromServer = true)
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        MedicationOverview(medicationPlans(), checkIns(), fromServer = false)
+    }
+
+    /** 后端用药计划服药打卡：PUT /api/v1/medication-plans/{id}/check-in，失败时返回后端文案。 */
+    suspend fun checkInMedication(baseUrl: String, online: Boolean, planId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val id = planId.removePrefix(HIS_PLAN_PREFIX).toIntOrNull()
+                ?: return@withContext Result.failure(IllegalStateException("用药计划编号无效"))
+            val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+            if (!online || bearer == null) {
+                return@withContext Result.failure(IllegalStateException("当前离线，暂不能提交打卡，请连接院内服务后重试"))
+            }
+            try {
+                val res = ApiFactory.api(baseUrl).medicationCheckIn(bearer, id)
+                if (res.isSuccess) Result.success(Unit)
+                else Result.failure(IllegalStateException(res.message ?: "打卡失败，请稍后重试"))
+            } catch (e: HttpException) {
+                val msg = runCatching {
+                    val raw = e.response()?.errorBody()?.string()
+                    com.google.gson.JsonParser.parseString(raw).asJsonObject.get("message")?.asString
+                }.getOrNull()
+                Result.failure(IllegalStateException(msg ?: "打卡失败，请稍后重试"))
+            } catch (_: Throwable) {
+                Result.failure(IllegalStateException("网络异常，打卡失败，请稍后重试"))
+            }
+        }
+
+    companion object {
+        /** 后端用药计划在端内的 id 前缀，用来区分本地演示计划（RX- 开头）。 */
+        const val HIS_PLAN_PREFIX = "HIS-"
+    }
 
     /**
      * 用药计划只来自「药房已配药」的就诊记录：

@@ -50,6 +50,8 @@ data class AppUiState(
     val queue: QueueTicket? = null,
     val plans: List<MedicationPlan> = emptyList(),
     val checkIns: List<CheckInRecord> = emptyList(),
+    /** 用药页数据来自后端真实计划（true）还是本地演示流转（false）。 */
+    val medicationFromServer: Boolean = false,
     val messages: List<ConsultMessage> = emptyList(),
     val stats: StatsOverview? = null,
     val triage: TriageResult? = null,
@@ -112,12 +114,14 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         val online = state.online && !state.config.demoMode
         val queue = repo.queue(state.config.baseUrl, online)
         val appointments = repo.appointments(state.config.baseUrl, online)
+        val medication = repo.medicationOverview(state.config.baseUrl, online)
         _ui.update {
             it.copy(
                 appointments = appointments,
                 queue = queue,
-                plans = repo.medicationPlans(),
-                checkIns = repo.checkIns(),
+                plans = medication.plans,
+                checkIns = medication.checkIns,
+                medicationFromServer = medication.fromServer,
                 messages = repo.messages(),
                 stats = repo.stats(),
             )
@@ -619,6 +623,27 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     fun toggleCheckIn(planId: String, slot: Int) {
         viewModelScope.launch {
+            if (planId.startsWith(HisRepository.HIS_PLAN_PREFIX)) {
+                // 后端真实计划：打卡走 PUT /medication-plans/{id}/check-in，不支持撤销
+                val today = java.time.LocalDate.now().toString()
+                val done = _ui.value.checkIns
+                    .filter { it.planId == planId && it.date == today }
+                    .map { it.slot }
+                    .toSet()
+                if (slot in done) {
+                    toast("服务端打卡记录不支持撤销")
+                    return@launch
+                }
+                val state = _ui.value
+                val online = state.online && !state.config.demoMode
+                repo.checkInMedication(state.config.baseUrl, online, planId)
+                    .onSuccess {
+                        refreshBusiness()
+                        toast("打卡成功，已记录本次服药")
+                    }
+                    .onFailure { error -> toast(error.message ?: "打卡失败，请稍后重试") }
+                return@launch
+            }
             if (repo.toggleCheckIn(planId, slot)) {
                 _ui.update { it.copy(checkIns = repo.checkIns()) }
             } else {

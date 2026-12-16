@@ -8,6 +8,9 @@ import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.DaySlotsDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
+import com.rongchengyishu.his.data.model.MedicationAdherenceDto
+import com.rongchengyishu.his.data.model.MedicationCheckInDto
+import com.rongchengyishu.his.data.model.MedicationPlanDto
 import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
@@ -84,6 +87,28 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Path("id") id: Int,
     ): Response<Unit>
+
+    /** 我的用药计划：分页返回当前登录患者本人的用药计划。 */
+    @GET("/api/v1/medication-plans/mine")
+    suspend fun myMedicationPlans(
+        @Header("Authorization") bearer: String,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 50,
+    ): ApiEnvelope<PageResultDto<MedicationPlanDto>>
+
+    /** 我的用药依从性：这里取 today 与今日各剂次（time + status）。 */
+    @GET("/api/v1/medication-plans/mine/adherence")
+    suspend fun medicationAdherence(
+        @Header("Authorization") bearer: String,
+        @Query("days") days: Int = 30,
+    ): ApiEnvelope<MedicationAdherenceDto>
+
+    /** 服药打卡：成功返回本次打卡流水；未到时间 / 重复打卡返回 400 / 409。 */
+    @PUT("/api/v1/medication-plans/{id}/check-in")
+    suspend fun medicationCheckIn(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<MedicationCheckInDto>
 
     @POST("/api/ai/patient-advice")
     suspend fun patientAdvice(

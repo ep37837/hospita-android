@@ -432,6 +432,57 @@ data class CheckInRecord(
     val at: String? = null,
 )
 
+/** GET /api/v1/medication-plans/mine 的用药计划摘要。 */
+data class MedicationPlanDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("medicationName") val medicationName: String? = null,
+    @SerializedName("dosage") val dosage: String? = null,
+    @SerializedName("quantity") val quantity: Int? = null,
+    @SerializedName("frequencyCode") val frequencyCode: String? = null,
+    @SerializedName("frequencyLabel") val frequencyLabel: String? = null,
+    @SerializedName("frequencyPerDay") val frequencyPerDay: Int? = null,
+    @SerializedName("unit") val unit: String? = null,
+    @SerializedName("instructions") val instructions: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("createdAt") val createdAt: String? = null,
+    @SerializedName("nextReminderAt") val nextReminderAt: String? = null,
+    @SerializedName("lastCheckedInAt") val lastCheckedInAt: String? = null,
+)
+
+/** 今日某一剂次的状态：TAKEN 已服 / MISSED 漏服 / PENDING 待服。 */
+data class MedicationDoseDto(
+    @SerializedName("planId") val planId: Int? = null,
+    @SerializedName("medicationName") val medicationName: String? = null,
+    @SerializedName("dosage") val dosage: String? = null,
+    @SerializedName("instructions") val instructions: String? = null,
+    @SerializedName("time") val time: String? = null,
+    @SerializedName("status") val status: String? = null,
+)
+
+data class MedicationTodayDto(
+    @SerializedName("date") val date: String? = null,
+    @SerializedName("expected") val expected: Int? = null,
+    @SerializedName("taken") val taken: Int? = null,
+    @SerializedName("nextTime") val nextTime: String? = null,
+    @SerializedName("nextPlanId") val nextPlanId: Int? = null,
+    @SerializedName("nextMedicationName") val nextMedicationName: String? = null,
+    @SerializedName("nextDosage") val nextDosage: String? = null,
+)
+
+/** GET /api/v1/medication-plans/mine/adherence 的返回（这里只取今日剂量格）。 */
+data class MedicationAdherenceDto(
+    @SerializedName("today") val today: MedicationTodayDto? = null,
+    @SerializedName("doses") val doses: List<MedicationDoseDto>? = null,
+)
+
+/** PUT /api/v1/medication-plans/{id}/check-in 返回的打卡流水。 */
+data class MedicationCheckInDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("planId") val planId: Int? = null,
+    @SerializedName("status") val status: String? = null,
+)
+
 data class ConsultMessage(
     val id: String,
     val fromDoctor: Boolean,

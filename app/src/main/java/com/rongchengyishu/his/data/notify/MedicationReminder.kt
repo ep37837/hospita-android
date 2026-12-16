@@ -38,7 +38,8 @@ object MedicationReminder {
     fun slotsFor(timesPerDay: Int): List<LocalTime> = when {
         timesPerDay <= 1 -> listOf(LocalTime.of(8, 0))
         timesPerDay == 2 -> listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
-        else -> listOf(LocalTime.of(8, 0), LocalTime.of(14, 0), LocalTime.of(20, 0))
+        timesPerDay == 3 -> listOf(LocalTime.of(8, 0), LocalTime.of(12, 0), LocalTime.of(19, 0))
+        else -> listOf(LocalTime.of(7, 0), LocalTime.of(8, 0), LocalTime.of(12, 30), LocalTime.of(19, 30))
     }
 
     fun canNotify(context: Context): Boolean =

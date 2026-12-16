@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.data.HisRepository
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.RxRecord
 import com.rongchengyishu.his.data.model.MedicationPlan
@@ -76,9 +77,12 @@ import kotlin.math.roundToInt
 @Composable
 fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
     val today = LocalDate.now().toString()
+    val fromServer = ui.medicationFromServer
+    // 后端在线模式：ui.plans / ui.checkIns 已是 HIS- 前缀的真实计划与今日打卡；本地演示沿用 DemoRxStore 流转
+    val serverPlans = if (fromServer) ui.plans else emptyList()
     val todayChecks = ui.checkIns.filter { it.date == today }
     val myCase = ui.session?.user?.let { DemoRxStore.recordForPatient(it.id) }
-    val plans: List<MedicationPlan> = when {
+    val plans: List<MedicationPlan> = if (fromServer) serverPlans else when {
         myCase == null -> emptyList()
         myCase.status == "已配药" -> myCase.drugs.distinct().mapIndexed { index, drug ->
             MedicationPlan(
@@ -92,7 +96,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
         else -> emptyList()
     }
     val totalSlots = plans.sumOf { it.timesPerDay }.coerceAtLeast(1)
-    val doneCount = todayChecks.size
+    val doneCount = todayChecks.count { c -> plans.any { it.id == c.planId } }
     val percent = (doneCount * 100f / totalSlots).coerceIn(0f, 100f)
 
     val context = LocalContext.current
@@ -128,6 +132,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
             )
             Text(
                 when {
+                    fromServer -> "今日已完成 $doneCount / $totalSlots 次，按医嘱坚持服药。"
                     myCase == null -> "还没有就诊记录，挂号就诊后这里会出现用药计划。"
                     myCase.status == "已挂号" -> "已挂号，等待 ${myCase.department} 医生接诊。"
                     myCase.status == "待配药" -> "处方已开好，请先去药房取药，配药后按医嘱服药。"
@@ -145,7 +150,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         Column(modifier = Modifier.weight(1f)) {
                             Text("用药提醒", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "到点（08:00 / 14:00 / 20:00）会在通知栏提醒，点按钮可立即演示一次。",
+                                "到用药时点（如 08:00、19:00、20:00）会在通知栏提醒，点按钮可立即演示一次。",
                                 color = Muted,
                                 fontSize = 12.sp,
                             )
@@ -160,8 +165,9 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
             }
         }
 
+        val localCase = myCase
         when {
-            myCase == null -> {
+            localCase == null && !fromServer -> {
                 item {
                     StatusPrompt(
                         title = "请先挂号",
@@ -171,27 +177,27 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                     )
                 }
             }
-            myCase.status == "已挂号" -> {
+            localCase != null && !fromServer && localCase.status == "已挂号" -> {
                 item {
                     StatusPrompt(
-                        title = "请先前往${myCase.department}接诊",
-                        body = "你的挂号已生效，医生 ${myCase.doctorName} 正在出诊。请先前往「${myCase.department}」完成接诊，医生开方后药房才能配药。",
+                        title = "请先前往${localCase.department}接诊",
+                        body = "你的挂号已生效，医生 ${localCase.doctorName} 正在出诊。请先前往「${localCase.department}」完成接诊，医生开方后药房才能配药。",
                         actionText = "查看候诊",
                         onAction = { onNavigate("queue") },
                     )
                 }
             }
-            myCase.status == "待配药" -> {
+            localCase != null && !fromServer && localCase.status == "待配药" -> {
                 item {
                     StatusPrompt(
                         title = "请前往药房取药",
-                        body = "医生 ${myCase.doctorName} 已为你开好处方，药房配药完成后，用药计划会自动出现在这里。",
+                        body = "医生 ${localCase.doctorName} 已为你开好处方，药房配药完成后，用药计划会自动出现在这里。",
                         actionText = "查看我的预约",
                         onAction = { onNavigate("appointments") },
                     )
                 }
                 item {
-                    PrescriptionDetail(myCase, dispensed = false)
+                    PrescriptionDetail(localCase, dispensed = false)
                 }
             }
             else -> {
@@ -239,8 +245,10 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         }
                     }
                 }
-                item {
-                    PrescriptionDetail(myCase, dispensed = true)
+                if (!fromServer && localCase != null) {
+                    item {
+                        PrescriptionDetail(localCase, dispensed = true)
+                    }
                 }
                 items(plans, key = { it.id }) { plan ->
                     val checkedSlots = todayChecks
@@ -260,7 +268,10 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         .mapNotNull { r -> r.at?.let { runCatching { LocalTime.parse(it) }.getOrNull() } }
                         .maxOrNull()
                     val intervalUnlock = lastCheckAt?.plusMinutes(intervalMinutes.toLong())
-                    val unlockAt = listOfNotNull(nextSlotAt, intervalUnlock).maxOrNull()
+                    // 后端真实计划以服务端剂次时点为准（服务端会提前 30 分钟放行），本地演示仍叠加间隔解锁
+                    val serverPlan = plan.id.startsWith(HisRepository.HIS_PLAN_PREFIX)
+                    val unlockAt = if (serverPlan) nextSlotAt
+                        else listOfNotNull(nextSlotAt, intervalUnlock).maxOrNull()
                     val unlockDateTime = unlockAt?.let { LocalDateTime.of(clock.toLocalDate(), it) }
                     val unlocked = nextIndex != null &&
                         (unlockDateTime == null || !clock.isBefore(unlockDateTime))
