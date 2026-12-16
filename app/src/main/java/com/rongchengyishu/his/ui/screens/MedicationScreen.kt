@@ -1,6 +1,8 @@
 package com.rongchengyishu.his.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,11 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.R
 import com.rongchengyishu.his.data.HisRepository
+import com.rongchengyishu.his.ui.theme.LineSoft
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.RxRecord
 import com.rongchengyishu.his.data.model.MedicationPlan
@@ -50,7 +55,6 @@ import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
-import com.rongchengyishu.his.ui.components.IconBubble
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.theme.Cream
 import com.rongchengyishu.his.ui.theme.CreamOnPine
@@ -141,28 +145,6 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                 style = MaterialTheme.typography.bodyMedium,
                 color = Muted,
             )
-        }
-
-        if (plans.isNotEmpty()) {
-            item {
-                HisCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("用药提醒", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "到用药时点（如 08:00、19:00、20:00）会在通知栏提醒，点按钮可立即演示一次。",
-                                color = Muted,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        TextButton(onClick = {
-                            plans.firstOrNull()?.let { MedicationReminder.notifyNow(context, it) }
-                        }) {
-                            Text("模拟提醒", color = Pine)
-                        }
-                    }
-                }
-            }
         }
 
         val localCase = myCase
@@ -277,7 +259,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         (unlockDateTime == null || !clock.isBefore(unlockDateTime))
                     HisCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBubble("💊", tint = MintSoft)
+                            DrugIcon(plan.name)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(plan.name, style = MaterialTheme.typography.titleMedium, color = PineDeep)
@@ -375,6 +357,50 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
             }
         }
     }
+}
+
+/** 药品缩略图：按药品名固定映射到 5 张药品素材（与网页端 medArtKey 规则一致，同名药始终同图）。 */
+@Composable
+private fun DrugIcon(name: String) {
+    Image(
+        painter = painterResource(drugArtRes(name)),
+        contentDescription = name,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .size(46.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White)
+            .border(1.dp, LineSoft, RoundedCornerShape(14.dp)),
+    )
+}
+
+private fun drugArtRes(name: String): Int {
+    val key = when {
+        Regex("布洛芬|芬必得").containsMatchIn(name) ->
+            if (Regex("胶囊|胶丸").containsMatchIn(name)) "capsule-amber" else "tablet-oval"
+        name.contains("阿莫西林") ->
+            if (Regex("胶囊|胶丸").containsMatchIn(name)) "capsule-blue" else "tablet-white"
+        name.contains("阿司匹林") || name.contains("拜阿司匹灵") -> "tablet-white"
+        name.contains("肠溶片") || name.contains("肠溶胶囊") -> "tablet-white"
+        Regex("胶囊|软胶囊|胶丸").containsMatchIn(name) ->
+            if (medHash(name) % 2L == 1L) "capsule-blue" else "capsule-amber"
+        Regex("片|丸|锭").containsMatchIn(name) ->
+            listOf("tablet-white", "tablet-oval", "tablet-round")[(medHash(name) % 3L).toInt()]
+        else -> "tablet-oval"
+    }
+    return when (key) {
+        "capsule-amber" -> R.drawable.med_capsule_amber
+        "capsule-blue" -> R.drawable.med_capsule_blue
+        "tablet-white" -> R.drawable.med_tablet_white
+        "tablet-round" -> R.drawable.med_tablet_round
+        else -> R.drawable.med_tablet_oval
+    }
+}
+
+private fun medHash(value: String): Long {
+    var hash = 0
+    for (c in value) hash = hash * 31 + c.code
+    return hash.toLong() and 0xFFFFFFFFL
 }
 
 @Composable
