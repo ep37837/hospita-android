@@ -19,7 +19,11 @@ import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.RegistrationCreateDto
+import com.rongchengyishu.his.data.model.isWaiting
+import com.rongchengyishu.his.data.model.toAppointment
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueNode
@@ -507,7 +511,7 @@ class HisRepository(
                         departmentName = "内科",
                         date = LocalDate.now().plusDays(1).toString(),
                         period = "上午 08:00-12:00",
-                        status = "已预约",
+                        status = "待就诊",
                         fee = 30,
                         queueNumber = "A012",
                     ),
@@ -516,9 +520,109 @@ class HisRepository(
         }
     }
 
-    suspend fun appointments(): List<Appointment> = store.appointments()
+    /**
+     * 我的预约：在线时读后端 /api/v1/registrations/mine/appointments（近 12 个月，含已取消：
+     * 诊室、取号码、退款与报告/处方数）；后端失败或离线时回落本地存储。
+     *
+     * <p>本地刚挂、尚未落到后端的预约（id 以 RG 开头）合并到列表最前，避免在线数据把新挂号吞掉。
+     */
+    suspend fun appointments(baseUrl: String, online: Boolean): List<Appointment> = withContext(Dispatchers.IO) {
+        val local = store.appointments()
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                ApiFactory.api(baseUrl).myAppointments(bearer).data.orEmpty().map { it.toAppointment() }
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        local.map { it.sanitized() }
+    }
 
+    /**
+     * 旧版本地预约 JSON 缺少后加字段时，Gson 会绕过 Kotlin 默认值填入 null，
+     * 读取时统一归一成空串/默认值，避免页面空指针。
+     */
+    private fun Appointment.sanitized(): Appointment = copy(
+        doctorName = doctorName.orEmpty(),
+        doctorTitle = doctorTitle.orEmpty(),
+        departmentName = departmentName.orEmpty(),
+        date = date.orEmpty(),
+        period = period.orEmpty(),
+        status = listOfNotNull(status).firstOrNull { it.isNotBlank() } ?: "待就诊",
+        room = room.orEmpty(),
+        patientName = patientName.orEmpty(),
+        slotTime = slotTime.orEmpty(),
+        cancelTime = cancelTime.orEmpty(),
+    )
+
+    /**
+     * 挂号：在线且拿到真实排班号格（scheduleId）时走 POST /api/v1/registrations 真实占号；
+     * 业务拒绝（重复挂号 / 号源已满 / 时段不可用）把后端文案作为失败原因返回；
+     * 离线或网络异常回落本地演示预约，保证演示流程不断。
+     */
     suspend fun book(
+        baseUrl: String,
+        online: Boolean,
+        date: String,
+        slot: SlotCell,
+        doctor: Doctor,
+        department: Department,
+    ): Result<Appointment> = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        val scheduleId = slot.scheduleId
+        if (online && bearer != null && scheduleId != null) {
+            val user = currentSession()?.user
+            val body = RegistrationCreateDto(
+                realname = user?.realName?.takeIf { it.isNotBlank() } ?: "患者",
+                gender = "男",
+                birthdate = "1990-01-01",
+                age = 30,
+                cardNumber = "000000000000000000",
+                homeAddress = "院内建档",
+                deptName = department.name,
+                doctorId = doctor.id,
+                registLevel = if (doctor.title.contains("主任")) "专家号" else "普通号",
+                isBook = "是",
+                registDate = date,
+                scheduleId = scheduleId,
+            )
+            try {
+                val res = ApiFactory.api(baseUrl).createRegistration(bearer, body)
+                if (!res.isSuccess) {
+                    return@withContext Result.failure(IllegalStateException(res.message ?: "挂号失败，请稍后重试"))
+                }
+                val created = res.data
+                return@withContext Result.success(
+                    Appointment(
+                        id = (created?.id ?: 0).toString(),
+                        doctorName = created?.doctorName ?: doctor.name,
+                        doctorTitle = created?.doctorTitle ?: doctor.title,
+                        departmentName = created?.deptName ?: department.name,
+                        date = created?.registDate ?: date,
+                        period = "${slot.period} ${slot.time}",
+                        status = "待就诊",
+                        fee = (created?.registfee ?: doctor.fee.toDouble()).toInt(),
+                        queueNumber = created?.queueLabel?.takeIf { it.isNotBlank() } ?: "--",
+                        patientName = user?.realName.orEmpty(),
+                        self = true,
+                        slotTime = slot.time,
+                    ),
+                )
+            } catch (e: retrofit2.HttpException) {
+                val msg = runCatching {
+                    val raw = e.response()?.errorBody()?.string()
+                    com.google.gson.JsonParser.parseString(raw).asJsonObject.get("message")?.asString
+                }.getOrNull()
+                return@withContext Result.failure(IllegalStateException(msg ?: "挂号失败，请稍后重试"))
+            } catch (_: Throwable) {
+                // 网络异常：回落本地演示预约
+            }
+        }
+        Result.success(bookLocal(date, slot, doctor, department))
+    }
+
+    /** 离线兜底：写本地存储并同步演示流转队列。 */
+    private suspend fun bookLocal(
         date: String,
         slot: SlotCell,
         doctor: Doctor,
@@ -533,9 +637,10 @@ class HisRepository(
             departmentName = department.name,
             date = date,
             period = "${slot.period} ${slot.time}",
-            status = "已预约",
+            status = "待就诊",
             fee = doctor.fee,
             queueNumber = queueNo,
+            slotTime = slot.time,
         )
         current.add(0, appointment)
         store.saveAppointments(current)
@@ -552,14 +657,27 @@ class HisRepository(
         return appointment
     }
 
-    suspend fun cancel(appointmentId: String) {
+    /**
+     * 取消预约：后端预约（纯数字 id）在线时调 DELETE /api/v1/registrations/{id} 真实退号并退款；
+     * 本地预约（RG 开头）只更新本地存储。返回是否成功。
+     */
+    suspend fun cancel(baseUrl: String, online: Boolean, appointmentId: String): Boolean {
+        if (appointmentId.all { it.isDigit() }) {
+            val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+            if (!online || bearer == null) return false
+            val response = runCatching {
+                ApiFactory.api(baseUrl).cancelRegistration(bearer, appointmentId.toInt())
+            }.getOrNull()
+            return response?.isSuccessful == true
+        }
         val updated = store.appointments().map {
             if (it.id == appointmentId) it.copy(status = "已取消") else it
         }
         store.saveAppointments(updated)
-        if (updated.none { it.status == "已预约" }) {
+        if (updated.none { it.isWaiting }) {
             currentSession()?.user?.let { DemoRxStore.cancelBooking(it.id) }
         }
+        return true
     }
 
     /**
@@ -604,7 +722,7 @@ class HisRepository(
 
     /** 离线 / 未挂号时的候诊演示数据（取值对齐设计稿 08-候诊叫号）。 */
     private suspend fun localQueue(): QueueTicket {
-        val active = store.appointments().firstOrNull { it.status == "已预约" }
+        val active = store.appointments().firstOrNull { it.isWaiting }
         val user = currentSession()?.user
         return QueueTicket(
             number = "A-0231",

@@ -324,7 +324,7 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
             }
         }
 
-        val next = ui.appointments.firstOrNull { it.status == "已预约" }
+        val next = ui.appointments.firstOrNull { it.status == "待就诊" || it.status == "已预约" }
         item {
             Column(modifier = Modifier.padding(horizontal = 18.dp)) {
                 SectionHeader(

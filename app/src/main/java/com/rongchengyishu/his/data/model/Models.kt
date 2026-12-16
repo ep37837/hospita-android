@@ -260,9 +260,98 @@ data class Appointment(
     val departmentName: String,
     val date: String,
     val period: String,
-    val status: String = "已预约",
+    /** 待就诊 / 已完成 / 已取消 / 已过期；本地旧数据可能仍是「已预约」。 */
+    val status: String = "待就诊",
     val fee: Int = 20,
     val queueNumber: String = "--",
+    // ---- 以下字段来自后端「我的预约」接口；本地演示/离线数据保持默认 ----
+    /** 诊室，如「门诊二层 A 区 1 号诊室」。 */
+    val room: String = "",
+    val patientName: String = "",
+    val self: Boolean = true,
+    /** 就诊时刻 HH:mm（排班 30 分钟格的起点），旧数据为空。 */
+    val slotTime: String = "",
+    /** 取消费用退回金额（已取消时有效）。 */
+    val refund: Int = 0,
+    /** 取消时间 MM-dd HH:mm（已取消时有效）。 */
+    val cancelTime: String = "",
+    val reportCount: Int = 0,
+    val prescriptionCount: Int = 0,
+)
+
+/** 是否为待就诊（兼容旧本地数据里的「已预约」文案）。 */
+val Appointment.isWaiting: Boolean get() = status == "待就诊" || status == "已预约"
+
+/** GET /api/v1/registrations/mine/appointments 的单条返回。 */
+data class MyAppointmentDto(
+    @SerializedName("registId") val registId: Int? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("doctorId") val doctorId: String? = null,
+    @SerializedName("registDate") val registDate: String? = null,
+    @SerializedName("periodLabel") val periodLabel: String? = null,
+    @SerializedName("slotTime") val slotTime: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+    @SerializedName("room") val room: String? = null,
+    @SerializedName("patientName") val patientName: String? = null,
+    @SerializedName("self") val self: Boolean? = null,
+    @SerializedName("fee") val fee: Double? = null,
+    @SerializedName("cancelTime") val cancelTime: String? = null,
+    @SerializedName("refundAmount") val refundAmount: Double? = null,
+    @SerializedName("reportCount") val reportCount: Int? = null,
+    @SerializedName("prescriptionCount") val prescriptionCount: Int? = null,
+)
+
+fun MyAppointmentDto.toAppointment(): Appointment = Appointment(
+    id = (registId ?: 0).toString(),
+    doctorName = doctorName.orEmpty(),
+    doctorTitle = doctorTitle.orEmpty(),
+    departmentName = deptName.orEmpty(),
+    date = registDate.orEmpty(),
+    period = listOf(periodLabel.orEmpty(), slotTime.orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString(" "),
+    status = statusLabel?.takeIf { it.isNotBlank() } ?: "待就诊",
+    fee = (fee ?: 0.0).toInt(),
+    queueNumber = queueLabel?.takeIf { it.isNotBlank() } ?: "--",
+    room = room.orEmpty(),
+    patientName = patientName.orEmpty(),
+    self = self ?: true,
+    slotTime = slotTime.orEmpty(),
+    refund = (refundAmount ?: 0.0).toInt(),
+    cancelTime = cancelTime.orEmpty(),
+    reportCount = reportCount ?: 0,
+    prescriptionCount = prescriptionCount ?: 0,
+)
+
+/** POST /api/v1/registrations 请求体（在线挂号）。 */
+data class RegistrationCreateDto(
+    @SerializedName("realname") val realname: String,
+    @SerializedName("gender") val gender: String,
+    @SerializedName("birthdate") val birthdate: String,
+    @SerializedName("age") val age: Int,
+    @SerializedName("cardNumber") val cardNumber: String,
+    @SerializedName("homeAddress") val homeAddress: String,
+    @SerializedName("deptName") val deptName: String,
+    @SerializedName("doctorId") val doctorId: String,
+    @SerializedName("registLevel") val registLevel: String,
+    @SerializedName("isBook") val isBook: String,
+    @SerializedName("registDate") val registDate: String,
+    @SerializedName("scheduleId") val scheduleId: Int?,
+)
+
+/** POST /api/v1/registrations 返回的挂号摘要（只取移动端需要的字段）。 */
+data class RegistrationCreatedDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("registDate") val registDate: String? = null,
+    @SerializedName("registfee") val registfee: Double? = null,
+    @SerializedName("queueLabel") val queueLabel: String? = null,
 )
 
 /** 候诊叫号「排队进度」节点：已过号 / 叫号中 / 我的号码。 */

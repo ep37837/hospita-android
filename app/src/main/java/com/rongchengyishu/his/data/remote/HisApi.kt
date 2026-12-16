@@ -8,10 +8,13 @@ import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.DaySlotsDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
+import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueDetailDto
+import com.rongchengyishu.his.data.model.RegistrationCreateDto
+import com.rongchengyishu.his.data.model.RegistrationCreatedDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -20,13 +23,16 @@ import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Query
 import java.net.URI
 import java.util.concurrent.TimeUnit
@@ -60,6 +66,24 @@ interface HisApi {
     /** 患者当天候诊叫号详情：当前叫号、我的号码、预计时间、诊室时段与排队进度节点。 */
     @GET("/api/v1/visits/mine/detail")
     suspend fun queueDetail(@Header("Authorization") bearer: String): ApiEnvelope<QueueDetailDto>
+
+    /** 我的预约：近 12 个月本人预约（含已取消），带诊室、取号码、退款与报告/处方数量。 */
+    @GET("/api/v1/registrations/mine/appointments")
+    suspend fun myAppointments(@Header("Authorization") bearer: String): ApiEnvelope<List<MyAppointmentDto>>
+
+    /** 在线挂号：成功返回 201 + 挂号摘要；同患者同医生同日重复或号源已满返回 409。 */
+    @POST("/api/v1/registrations")
+    suspend fun createRegistration(
+        @Header("Authorization") bearer: String,
+        @Body body: RegistrationCreateDto,
+    ): ApiEnvelope<RegistrationCreatedDto>
+
+    /** 退号：仅待就诊可退，成功返回 204 No Content（后端按全退档位计算退款）。 */
+    @DELETE("/api/v1/registrations/{id}")
+    suspend fun cancelRegistration(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): Response<Unit>
 
     @POST("/api/ai/patient-advice")
     suspend fun patientAdvice(

@@ -111,9 +111,10 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         val state = _ui.value
         val online = state.online && !state.config.demoMode
         val queue = repo.queue(state.config.baseUrl, online)
+        val appointments = repo.appointments(state.config.baseUrl, online)
         _ui.update {
             it.copy(
-                appointments = repo.appointments(),
+                appointments = appointments,
                 queue = queue,
                 plans = repo.medicationPlans(),
                 checkIns = repo.checkIns(),
@@ -577,25 +578,40 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
             val dept = repo.departmentByCode(doctor.departmentCode)
-            val appointment = repo.book(date, slot, doctor, dept)
-            refreshBusiness()
-            _ui.update {
-                it.copy(
-                    busy = false,
-                    selectedSlot = null,
-                    message = "预约成功：${appointment.departmentName} ${appointment.date} ${appointment.period}，排队号 ${appointment.queueNumber}",
-                )
-            }
-            // 重新拉号源，让刚占掉的格立刻反映最新余量。
-            loadDaySlots(date)
+            val online = state.online && !state.config.demoMode
+            repo.book(state.config.baseUrl, online, date, slot, doctor, dept)
+                .onSuccess { appointment ->
+                    refreshBusiness()
+                    val queueTip = appointment.queueNumber.takeIf { it.isNotBlank() && it != "--" }
+                        ?.let { "，排队号 $it" }.orEmpty()
+                    _ui.update {
+                        it.copy(
+                            busy = false,
+                            selectedSlot = null,
+                            message = "预约成功：${appointment.departmentName} ${appointment.date} ${appointment.period}$queueTip",
+                        )
+                    }
+                    // 重新拉号源，让刚占掉的格立刻反映最新余量。
+                    loadDaySlots(date)
+                }
+                .onFailure { error ->
+                    _ui.update {
+                        it.copy(
+                            busy = false,
+                            message = error.message ?: "挂号失败，请稍后重试",
+                        )
+                    }
+                }
         }
     }
 
     fun cancelAppointment(id: String) {
         viewModelScope.launch {
-            repo.cancel(id)
+            val state = _ui.value
+            val online = state.online && !state.config.demoMode
+            val ok = repo.cancel(state.config.baseUrl, online, id)
             refreshBusiness()
-            toast("已取消该预约")
+            toast(if (ok) "已取消该预约，挂号费将原路退回" else "取消失败，请稍后重试")
         }
     }
 

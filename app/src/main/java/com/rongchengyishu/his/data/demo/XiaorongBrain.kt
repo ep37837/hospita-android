@@ -153,7 +153,7 @@ object XiaorongBrain {
 
         // 6. 预约与费用
         if (q.containsAny("我的预约", "预约记录", "挂的号", "挂号记录", "查预约")) {
-            val active = ctx.appointments.filter { it.status != "已取消" && it.status != "已退号" }
+            val active = ctx.appointments.filter { it.status != "已取消" && it.status != "已退号" && it.status != "已过期" }
             return if (active.isEmpty()) {
                 Reply(
                     "你目前没有预约记录。需要就诊的话，我可以帮你走挂号流程：选科室 → 选医生 → 选时段。",
