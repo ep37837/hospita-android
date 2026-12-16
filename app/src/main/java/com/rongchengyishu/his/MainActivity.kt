@@ -488,10 +488,11 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         }
     }
         XiaorongAssistant(
-            // 挂号选时段页底部是摘要卡与确认按钮，悬浮球会压住院区与时间，这里先隐藏。
+            // 挂号选时段页底部是摘要卡与确认按钮，候诊叫号页是整页信息卡，悬浮球都会压住内容，这里隐藏。
             // 注意该路由带可选参数，实际值为 register?dept={dept}，只能按前缀判断。
             visible = ui.session?.user?.roleCode.equals("PATIENT", true) &&
-                !route.orEmpty().startsWith("register"),
+                !route.orEmpty().startsWith("register") &&
+                !route.orEmpty().startsWith("queue"),
             currentRoute = route,
             ctx = xrCtx,
             onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },

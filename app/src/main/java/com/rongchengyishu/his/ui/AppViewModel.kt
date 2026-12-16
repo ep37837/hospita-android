@@ -108,10 +108,13 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     }
 
     private suspend fun refreshBusiness() {
+        val state = _ui.value
+        val online = state.online && !state.config.demoMode
+        val queue = repo.queue(state.config.baseUrl, online)
         _ui.update {
             it.copy(
                 appointments = repo.appointments(),
-                queue = repo.queue(),
+                queue = queue,
                 plans = repo.medicationPlans(),
                 checkIns = repo.checkIns(),
                 messages = repo.messages(),

@@ -22,6 +22,7 @@ import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.QueueNode
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.SlotCell
@@ -561,16 +562,70 @@ class HisRepository(
         }
     }
 
-    suspend fun queue(): QueueTicket {
+    /**
+     * 候诊叫号：在线时读后端 /api/v1/visits/mine/detail（真实叫号、预计时间、诊室与排队节点），
+     * 当天没有候诊号或离线时回落到本地演示数据，保证页面不空白。
+     */
+    suspend fun queue(baseUrl: String, online: Boolean): QueueTicket = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val data = ApiFactory.api(baseUrl).queueDetail(bearer).data ?: error("当天没有候诊号")
+                val myNumber = data.myNumber?.takeIf { it.isNotBlank() } ?: error("缺少我的号码")
+                QueueTicket(
+                    number = myNumber,
+                    departmentName = data.deptName ?: "—",
+                    doctorName = data.doctorName ?: "—",
+                    ahead = data.aheadCount ?: 0,
+                    estimateMinutes = data.estimatedMinutes ?: 0,
+                    status = data.myStatusLabel ?: "候诊",
+                    currentCalled = data.currentCalledLabel,
+                    estimatedAt = data.estimatedAt ?: "--:--",
+                    doctorTitle = data.doctorTitle.orEmpty(),
+                    room = data.room.orEmpty(),
+                    period = data.periodLabel.orEmpty(),
+                    patientName = data.patientName.orEmpty(),
+                    cardNumber = data.cardNumber.orEmpty(),
+                    nodes = data.nodes.orEmpty().mapNotNull { node ->
+                        val label = node.queueLabel ?: return@mapNotNull null
+                        QueueNode(
+                            label = label,
+                            status = node.status ?: "WAITING",
+                            caption = node.caption ?: node.statusLabel.orEmpty(),
+                            mine = node.mine == true,
+                        )
+                    },
+                )
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        localQueue()
+    }
+
+    /** 离线 / 未挂号时的候诊演示数据（取值对齐设计稿 08-候诊叫号）。 */
+    private suspend fun localQueue(): QueueTicket {
         val active = store.appointments().firstOrNull { it.status == "已预约" }
-        val ahead = ((active?.queueNumber?.drop(1)?.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+        val user = currentSession()?.user
         return QueueTicket(
-            number = active?.queueNumber ?: "A012",
-            departmentName = active?.departmentName ?: "内科",
-            doctorName = active?.doctorName ?: "张三",
-            ahead = ahead,
-            estimateMinutes = ahead * 6 + 4,
-            status = if (active == null) "未候诊" else "候诊中",
+            number = "A-0231",
+            departmentName = active?.departmentName ?: "心血管内科",
+            doctorName = active?.doctorName ?: "李明远",
+            ahead = 5,
+            estimateMinutes = 18,
+            status = "候诊",
+            currentCalled = "A-0186",
+            estimatedAt = "09:52",
+            doctorTitle = "主任医师",
+            room = "门诊二层 A 区 3 号诊室",
+            period = "09:30-10:00",
+            patientName = user?.realName ?: "张伟",
+            cardNumber = "2024 1106 26",
+            nodes = listOf(
+                QueueNode("A-0181", "PASSED", "已过号"),
+                QueueNode("A-0183", "PASSED", "已过号"),
+                QueueNode("A-0186", "CALLED", "叫号中"),
+                QueueNode("A-0231", "WAITING", "还有 5 位", mine = true),
+            ),
         )
     }
 

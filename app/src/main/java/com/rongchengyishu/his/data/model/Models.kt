@@ -265,6 +265,16 @@ data class Appointment(
     val queueNumber: String = "--",
 )
 
+/** 候诊叫号「排队进度」节点：已过号 / 叫号中 / 我的号码。 */
+data class QueueNode(
+    val label: String,
+    /** 后端 QueueStatus 原始状态码：PASSED / CALLED / WAITING / SERVED。 */
+    val status: String,
+    /** 节点下方短说明：已过号 / 叫号中 / 还有 5 位。 */
+    val caption: String,
+    val mine: Boolean = false,
+)
+
 data class QueueTicket(
     val number: String,
     val departmentName: String,
@@ -272,6 +282,49 @@ data class QueueTicket(
     val ahead: Int,
     val estimateMinutes: Int,
     val status: String,
+    /** 当前叫号（如 A-0186），无人叫号时为空。 */
+    val currentCalled: String? = null,
+    /** 预计进入诊室时刻 HH:mm。 */
+    val estimatedAt: String = "--:--",
+    val doctorTitle: String = "",
+    val room: String = "",
+    /** 就诊时段，如 09:30-10:00。 */
+    val period: String = "",
+    val patientName: String = "",
+    val cardNumber: String = "",
+    /** 排队进度节点：最近已过号 → 叫号中 → 我的号码。 */
+    val nodes: List<QueueNode> = emptyList(),
+)
+
+/** GET /api/v1/visits/mine/detail 的排队节点。 */
+data class QueueNodeDto(
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+    @SerializedName("queueNo") val queueNo: Int? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("mine") val mine: Boolean? = null,
+    @SerializedName("caption") val caption: String? = null,
+)
+
+/** GET /api/v1/visits/mine/detail 的响应体（候诊叫号详情）。 */
+data class QueueDetailDto(
+    @SerializedName("registId") val registId: Int? = null,
+    @SerializedName("doctorId") val doctorId: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("myNumber") val myNumber: String? = null,
+    @SerializedName("myStatus") val myStatus: String? = null,
+    @SerializedName("myStatusLabel") val myStatusLabel: String? = null,
+    @SerializedName("aheadCount") val aheadCount: Int? = null,
+    @SerializedName("estimatedAt") val estimatedAt: String? = null,
+    @SerializedName("estimatedMinutes") val estimatedMinutes: Int? = null,
+    @SerializedName("currentCalledLabel") val currentCalledLabel: String? = null,
+    @SerializedName("room") val room: String? = null,
+    @SerializedName("periodLabel") val periodLabel: String? = null,
+    @SerializedName("patientName") val patientName: String? = null,
+    @SerializedName("cardNumber") val cardNumber: String? = null,
+    @SerializedName("nodes") val nodes: List<QueueNodeDto>? = null,
 )
 
 data class MedicationPlan(

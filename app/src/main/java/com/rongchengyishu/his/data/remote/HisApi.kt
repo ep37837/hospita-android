@@ -11,6 +11,7 @@ import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.QueueDetailDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -55,6 +56,10 @@ interface HisApi {
         @Query("doctorId") doctorId: String,
         @Query("date") date: String,
     ): ApiEnvelope<DaySlotsDto>
+
+    /** 患者当天候诊叫号详情：当前叫号、我的号码、预计时间、诊室时段与排队进度节点。 */
+    @GET("/api/v1/visits/mine/detail")
+    suspend fun queueDetail(@Header("Authorization") bearer: String): ApiEnvelope<QueueDetailDto>
 
     @POST("/api/ai/patient-advice")
     suspend fun patientAdvice(
