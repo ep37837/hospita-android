@@ -116,7 +116,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 SectionHeader(title = "就医档案", eyebrow = "RECORDS")
             }
             item {
-                HisCard {
+                HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                     MenuRow(
                         Icons.Filled.History,
                         "就诊记录",
@@ -139,7 +139,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 }
             }
             item {
-                HisCard {
+                HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                     MenuRow(
                         Icons.Filled.People,
                         "就诊人管理",
@@ -152,7 +152,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             SectionHeader(title = "服务与设置", eyebrow = "SERVICES")
         }
         item {
-            HisCard {
+            HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                 if (isPatient) {
                     val unread = NotificationStore.unreadCount(user?.realName ?: "")
                     MenuRow(
@@ -189,7 +189,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             SectionHeader(title = "账号与安全", eyebrow = "ACCOUNT")
         }
         item {
-            HisCard {
+            HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                 MenuRow(
                     Icons.Filled.Lock,
                     "修改密码",
@@ -427,7 +427,7 @@ private fun MenuRow(icon: ImageVector, title: String, subtitle: String? = null, 
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
