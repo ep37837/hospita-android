@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.ui.AppUiState
-import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.components.SectionHeader
@@ -179,56 +178,6 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = CreamOnPine.copy(alpha = 0.7f),
                     )
-                }
-            }
-        }
-
-        // AI 分诊
-        item {
-            Box(modifier = Modifier.padding(horizontal = 18.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Brush.linearGradient(listOf(PineDeep, Pine.copy(alpha = 0.94f)))),
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Eyebrow("AI 智能分诊", color = Mint)
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            "说说哪里不舒服",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = CreamOnPine,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "根据症状推荐科室与医生，减少挂错科、重复排队。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CreamOnPine.copy(alpha = 0.72f),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Mint)
-                                .clickable { onNavigate("triage") }
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "开始分诊",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = PineDeep,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = PineDeep,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
                 }
             }
         }

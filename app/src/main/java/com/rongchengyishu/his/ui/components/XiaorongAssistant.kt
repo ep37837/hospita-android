@@ -241,6 +241,55 @@ fun XiaorongAssistant(
             }
         }
 
+        // 首页智能分诊气泡提示：每次进入首页、聊天面板未打开时在小蓉旁弹出，点击直达智能分诊页
+        val showTriageHint = !open && currentRoute == "home"
+        AnimatedVisibility(
+            visible = showTriageHint,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset {
+                    val bubbleW = with(density) { 178.dp.toPx() }
+                    val gap = with(density) { 8.dp.toPx() }
+                    val preferLeft = posX - bubbleW - gap
+                    val x = if (preferLeft >= gap) {
+                        preferLeft
+                    } else {
+                        (posX + itemW + gap).coerceAtMost((containerW - bubbleW - gap).coerceAtLeast(gap))
+                    }
+                    val y = (posY + with(density) { 10.dp.toPx() })
+                        .coerceAtMost((containerH - with(density) { 96.dp.toPx() }).coerceAtLeast(topBound))
+                    IntOffset(x.roundToInt(), y.roundToInt())
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(178.dp)
+                    .shadow(8.dp, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Paper)
+                    .border(1.dp, Mint, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate("triage") }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    "小蓉提示 · 智能分诊",
+                    fontSize = 10.sp,
+                    color = Pine,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "哪里不舒服？点这里，我帮你推荐科室",
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    color = Ink,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+
         // 聊天面板
         AnimatedVisibility(
             visible = open,
