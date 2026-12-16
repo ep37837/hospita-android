@@ -1,5 +1,6 @@
 package com.rongchengyishu.his.ui
 
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -22,11 +23,43 @@ import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
 import com.rongchengyishu.his.data.model.User
 import com.rongchengyishu.his.data.remote.ApiFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/**
+ * 扫码确认登录电脑网页端的状态机：
+ * 空闲 → 扫码请求中 → 已扫码待确认（弹确认框）→ 确认中 → 已确认成功 / 失败（可重新扫描）。
+ */
+sealed interface QrLoginState {
+    /** 空闲：等待扫码。 */
+    data object Idle : QrLoginState
+
+    /** 已识别到电脑端二维码，正在调用后端 scan 上报。 */
+    data object Scanning : QrLoginState
+
+    /** 已扫码待确认：保存 ticket、登录入口、有效期与当前 App 登录人信息。 */
+    data class Scanned(
+        val ticket: String,
+        val portal: String,
+        val expiresInSeconds: Int,
+        val userName: String,
+        val userAccount: String,
+        val roleLabel: String,
+    ) : QrLoginState
+
+    /** 正在提交 confirm（确认或取消）；保留已扫码信息供弹窗展示。 */
+    data class Confirming(val scanned: Scanned) : QrLoginState
+
+    /** 已确认成功：电脑端将自动登录；App 自身保持原登录账号不变。 */
+    data class Confirmed(val portal: String) : QrLoginState
+
+    /** 失败原因（中文文案）；needLogin=true 表示未登录，需要引导去登录。 */
+    data class Failed(val message: String, val needLogin: Boolean = false) : QrLoginState
+}
 
 data class AppUiState(
     val loading: Boolean = true,
@@ -62,6 +95,8 @@ data class AppUiState(
     val captchaImageBase64: String? = null,
     /** 管理员端：可管理的职工账号。 */
     val staffAccounts: List<User> = emptyList(),
+    /** 扫一扫确认登录电脑网页端的状态。 */
+    val qrLogin: QrLoginState = QrLoginState.Idle,
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -718,6 +753,113 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     }
 
     fun clearTriage() = _ui.update { it.copy(triage = null) }
+
+    /* ---------------- 扫码确认登录电脑网页端 ---------------- */
+
+    /**
+     * 上报扫码结果：仅调用后端 scan 接口（使用当前 App 登录令牌），
+     * 成功后进入 Scanned 状态等待用户确认。演示模式 / 未登录直接拒绝。
+     */
+    fun scanQrTicket(ticket: String) {
+        val current = _ui.value
+        if (current.qrLogin is QrLoginState.Scanning ||
+            current.qrLogin is QrLoginState.Confirming ||
+            current.qrLogin is QrLoginState.Scanned ||
+            current.qrLogin is QrLoginState.Confirmed
+        ) {
+            return
+        }
+        val session = current.session
+        if (session == null) {
+            _ui.update { it.copy(qrLogin = QrLoginState.Failed("请先登录后再扫码确认电脑端登录", needLogin = true)) }
+            return
+        }
+        if (session.demo) {
+            _ui.update { it.copy(qrLogin = QrLoginState.Failed("演示模式不支持扫码登录")) }
+            return
+        }
+        _ui.update { it.copy(qrLogin = QrLoginState.Scanning) }
+        viewModelScope.launch {
+            if (repo.demoMode()) {
+                _ui.update { it.copy(qrLogin = QrLoginState.Failed("演示模式不支持扫码登录")) }
+                return@launch
+            }
+            val state = _ui.value
+            val active = state.session
+            if (active == null) {
+                _ui.update { it.copy(qrLogin = QrLoginState.Failed("请先登录后再扫码确认电脑端登录", needLogin = true)) }
+                return@launch
+            }
+            val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            runCatching { repo.qrScan(state.config.baseUrl, active.token, ticket, device) }
+                .onSuccess { dto ->
+                    val user = active.user
+                    _ui.update {
+                        it.copy(
+                            qrLogin = QrLoginState.Scanned(
+                                ticket = ticket,
+                                portal = dto.portal?.takeIf { p -> p.isNotBlank() } ?: "staff",
+                                expiresInSeconds = (dto.expiresInSeconds ?: 120).coerceAtLeast(1),
+                                userName = user.realName.ifBlank { user.username },
+                                userAccount = user.loginCode.ifBlank { user.email.orEmpty() }
+                                    .ifBlank { user.phoneNumber.orEmpty() }
+                                    .ifBlank { user.username },
+                                roleLabel = user.roleLabel,
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    if (err is CancellationException) return@onFailure
+                    _ui.update {
+                        it.copy(qrLogin = QrLoginState.Failed(err.message?.takeIf { m -> m.isNotBlank() } ?: "扫码确认失败，请稍后重试"))
+                    }
+                }
+        }
+    }
+
+    /**
+     * 确认 / 取消电脑端登录：approve=true 确认登录，false 取消。
+     * 成功后 App 自身保持原登录账号与会话，不用后端返回状态覆盖本地会话。
+     */
+    fun confirmQrLogin(approve: Boolean) {
+        val state = _ui.value
+        val scanned = state.qrLogin as? QrLoginState.Scanned ?: return
+        val session = state.session
+        if (session == null) {
+            _ui.update { it.copy(qrLogin = QrLoginState.Failed("请先登录后再扫码确认电脑端登录", needLogin = true)) }
+            return
+        }
+        if (session.demo) {
+            _ui.update { it.copy(qrLogin = QrLoginState.Failed("演示模式不支持扫码登录")) }
+            return
+        }
+        _ui.update { it.copy(qrLogin = QrLoginState.Confirming(scanned)) }
+        viewModelScope.launch {
+            if (repo.demoMode()) {
+                _ui.update { it.copy(qrLogin = QrLoginState.Failed("演示模式不支持扫码登录")) }
+                return@launch
+            }
+            runCatching { repo.qrConfirm(state.config.baseUrl, session.token, scanned.ticket, approve) }
+                .onSuccess { dto ->
+                    val portal = dto.portal?.takeIf { it.isNotBlank() } ?: scanned.portal
+                    if (approve) {
+                        _ui.update { it.copy(qrLogin = QrLoginState.Confirmed(portal)) }
+                    } else {
+                        _ui.update { it.copy(qrLogin = QrLoginState.Idle, message = "已取消本次电脑端登录") }
+                    }
+                }
+                .onFailure { err ->
+                    if (err is CancellationException) return@onFailure
+                    _ui.update {
+                        it.copy(qrLogin = QrLoginState.Failed(err.message?.takeIf { m -> m.isNotBlank() } ?: "确认登录失败，请稍后重试"))
+                    }
+                }
+        }
+    }
+
+    /** 重置扫码登录状态（关闭弹窗、离开扫码页或重新扫描）。 */
+    fun resetQrLoginState() = _ui.update { it.copy(qrLogin = QrLoginState.Idle) }
 
     fun resetData() {
         viewModelScope.launch {

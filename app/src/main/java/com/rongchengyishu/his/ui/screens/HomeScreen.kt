@@ -252,6 +252,14 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     WorkEntry("⚙️", "连接设置", "后端地址 / 演示开关", Modifier.weight(1f)) { onNavigate("settings") }
                 }
             }
+            item {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    WorkEntry("📷", "扫一扫", "扫描电脑端二维码，确认登录网页端", Modifier.weight(1f)) { onNavigate("qr-scan") }
+                }
+            }
         }
 
         item {

@@ -67,6 +67,7 @@ import com.rongchengyishu.his.ui.screens.NotificationsScreen
 import com.rongchengyishu.his.ui.screens.MedicationScreen
 import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
+import com.rongchengyishu.his.ui.screens.QrScanScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
@@ -363,6 +364,22 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                     ProfileScreen(ui, vm) { nav.navigate(it) }
                 }
             }
+            // 扫一扫确认登录电脑网页端：全屏相机页，不带外层顶部栏
+            composable("qr-scan") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    QrScanScreen(
+                        ui = ui,
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onNeedLogin = {
+                            nav.navigate("login") {
+                                popUpTo(rootRoute) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
+            }
             composable("triage") {
                 Frame("智能分诊", onBack = { nav.popBackStack() }) {
                     TriageScreen(ui, vm) {
@@ -491,7 +508,8 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             visible = ui.session?.user?.roleCode.equals("PATIENT", true) &&
                 !route.orEmpty().startsWith("register") &&
                 !route.orEmpty().startsWith("queue") &&
-                !route.orEmpty().startsWith("appointments"),
+                !route.orEmpty().startsWith("appointments") &&
+                !route.orEmpty().startsWith("qr-scan"),
             currentRoute = route,
             ctx = xrCtx,
             onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },

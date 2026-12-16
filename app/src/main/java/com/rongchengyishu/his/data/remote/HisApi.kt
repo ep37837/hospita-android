@@ -16,6 +16,9 @@ import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueDetailDto
+import com.rongchengyishu.his.data.model.QrConfirmRequestDto
+import com.rongchengyishu.his.data.model.QrScanRequestDto
+import com.rongchengyishu.his.data.model.QrStatusDto
 import com.rongchengyishu.his.data.model.RegistrationCreateDto
 import com.rongchengyishu.his.data.model.RegistrationCreatedDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
@@ -57,6 +60,22 @@ interface HisApi {
 
     @GET("/api/v1/auth/me")
     suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>
+
+    // ---- 扫码确认登录电脑网页端：App 只用已登录令牌调 scan / confirm，轮询与兑换由网页端完成 ----
+
+    /** App 扫码：上报已扫描，后端记录 SCANNED；账号角色须匹配二维码入口。 */
+    @POST("/api/v1/auth/qr/scan")
+    suspend fun qrScan(
+        @Header("Authorization") bearer: String,
+        @Body body: QrScanRequestDto,
+    ): ApiEnvelope<QrStatusDto>
+
+    /** App 确认 / 取消：approve=true 确认电脑端登录，false 取消；须与扫码为同一账号。 */
+    @POST("/api/v1/auth/qr/confirm")
+    suspend fun qrConfirm(
+        @Header("Authorization") bearer: String,
+        @Body body: QrConfirmRequestDto,
+    ): ApiEnvelope<QrStatusDto>
 
     /** 某医生某天的号源日历：固定 16 个 30 分钟格，available 决定能否点选。 */
     @GET("/api/v1/schedules/slots")

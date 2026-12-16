@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -115,6 +116,17 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                         if (unread > 0) "医生回复与配药提醒 · $unread 条未读" else "医生回复与配药提醒 / 历史咨询记录",
                     ) { onNavigate("notifications") }
                 }
+            }
+        }
+
+        // 扫一扫：已登录用户均可扫描电脑端登录二维码确认登录网页端（演示模式下会提示不支持）。
+        item {
+            HisCard {
+                MenuRow(
+                    Icons.Filled.QrCodeScanner,
+                    "扫一扫",
+                    "扫描电脑端二维码，确认登录网页端",
+                ) { onNavigate("qr-scan") }
             }
         }
 

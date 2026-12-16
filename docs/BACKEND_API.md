@@ -69,6 +69,35 @@
 | GET | `/api/v1/auth/me` |
 | POST | `/api/v1/auth/logout` |
 
+## v1/V1QrAuthController.java（扫码确认登录电脑网页端）
+
+电脑网页端先调用 `/api/v1/auth/qr/start` 生成二维码并自行轮询 `/poll`、兑换 `/exchange`；安卓 App 只调用下面两个接口，均需携带 App 当前登录令牌 `Authorization: Bearer <token>`。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/auth/qr/scan` | App 扫码上报。Body：`{ "ticket": "二维码原文 rcqr://login?t=...", "device": "设备名（可选）" }`；成功 `data`：`{ "status": "SCANNED", "portal": "patient 或 staff", "expiresInSeconds": 120 }` |
+| POST | `/api/v1/auth/qr/confirm` | App 确认 / 取消。Body：`{ "ticket": "同一二维码原文", "approve": true }`（取消传 `false`）；成功 `data`：`{ "status": "CONFIRMED 或 CANCELLED", "portal": "patient 或 staff", "expiresInSeconds": 120 }` |
+
+说明：
+
+- 二维码原文对 App 不透明，只检查前缀 `rcqr://login?t=`，整串原样放入 `ticket`，不拆分不校验内部字段；App 不记录 ticket 与令牌日志，也不用 URL 查询参数传令牌。
+- 确认成功后 App 自身保持原登录账号，不使用返回状态覆盖本地会话（后端 confirm 不返回新令牌）。
+- 演示模式或未登录状态禁止扫码确认。
+
+错误码（统一信封 `{ code, message, data, timestamp }`，HTTP 非 2xx 时 Retrofit 抛 HttpException，App 解析 `code` 映射中文提示）：
+
+| 错误码 | HTTP | 含义 | App 提示 |
+|---|---|---|---|
+| AUTH-417 | 403 | 当前账号不属于该二维码登录入口 | 当前账号不属于该登录入口，请切换电脑端入口或使用对应角色账号 |
+| AUTH-418 | 410 | 二维码已过期 | 二维码无效或已过期，请在电脑端刷新二维码 |
+| AUTH-419 | 409 | 二维码已使用或已取消 | 二维码已被使用或已取消，请在电脑端刷新后重试 |
+| AUTH-420 | 409 | 二维码已被其他账号扫描 | 该二维码已被其他账号扫描，请刷新电脑端二维码 |
+| AUTH-421 | 404 | 二维码无效 | 二维码无效或已过期，请在电脑端刷新二维码 |
+| BUS-105 | 400 | 尚未扫码就确认 | 使用后端 message |
+| AUTH-401 / AUTH-404 / AUTH-410 | — | App 会话失效 | 沿用 `ApiFactory.onUnauthorized` 现有处理 |
+
+网络异常统一提示：网络异常，请检查服务端地址与网络后重试。
+
 ## v1/V1CaptchaController.java
 
 | 方法 | 路径 |

@@ -27,6 +27,9 @@ import com.rongchengyishu.his.data.model.toAppointment
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueNode
+import com.rongchengyishu.his.data.model.QrConfirmRequestDto
+import com.rongchengyishu.his.data.model.QrScanRequestDto
+import com.rongchengyishu.his.data.model.QrStatusDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.SlotCell
@@ -826,9 +829,99 @@ class HisRepository(
             }
         }
 
+    /* ---------------- 扫码确认登录电脑网页端 ---------------- */
+
+    /** 是否处于本地演示模式：演示模式禁止扫码确认电脑端登录。 */
+    suspend fun demoMode(): Boolean = store.demoFlag()
+
+    /**
+     * App 扫码上报：POST /api/v1/auth/qr/scan，使用 App 当前登录令牌。
+     * ticket 为二维码原文，原样发送；失败抛带中文提示的 IllegalStateException。不打印 ticket / 令牌。
+     */
+    suspend fun qrScan(baseUrl: String, token: String, ticket: String, device: String?): QrStatusDto =
+        withContext(Dispatchers.IO) {
+            try {
+                val env = ApiFactory.api(baseUrl).qrScan(
+                    bearer(token),
+                    QrScanRequestDto(
+                        ticket = ticket,
+                        device = device?.trim()?.takeIf { it.isNotEmpty() },
+                    ),
+                )
+                if (!env.isSuccess) {
+                    throw IllegalStateException(qrErrorMessage(env.code, env.message ?: "扫码确认失败，请稍后重试"))
+                }
+                env.data ?: throw IllegalStateException("扫码结果为空，请重试")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(qrHttpMessage(e, "扫码确认失败，请稍后重试"), e)
+            } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: Exception) {
+                throw IllegalStateException(QR_NETWORK_ERROR, e)
+            }
+        }
+
+    /**
+     * App 确认 / 取消电脑端登录：POST /api/v1/auth/qr/confirm，使用 App 当前登录令牌。
+     * approve=true 确认登录，false 取消；失败抛带中文提示的 IllegalStateException。
+     */
+    suspend fun qrConfirm(baseUrl: String, token: String, ticket: String, approve: Boolean): QrStatusDto =
+        withContext(Dispatchers.IO) {
+            try {
+                val env = ApiFactory.api(baseUrl).qrConfirm(
+                    bearer(token),
+                    QrConfirmRequestDto(ticket = ticket, approve = approve),
+                )
+                if (!env.isSuccess) {
+                    throw IllegalStateException(qrErrorMessage(env.code, env.message ?: "确认登录失败，请稍后重试"))
+                }
+                env.data ?: throw IllegalStateException("确认结果为空，请重试")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(qrHttpMessage(e, "确认登录失败，请稍后重试"), e)
+            } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: Exception) {
+                throw IllegalStateException(QR_NETWORK_ERROR, e)
+            }
+        }
+
+    /** HTTP 非 2xx：解析后端信封，先按错误码映射中文文案，其次用后端 message，最后用兜底文案。 */
+    private fun qrHttpMessage(e: HttpException, fallback: String): String {
+        val payload = runCatching {
+            e.response()?.errorBody()?.string()?.let { Gson().fromJson(it, ApiEnvelope::class.java) }
+        }.getOrNull()
+        val mapped = qrErrorMessage(payload?.code, null)
+        if (mapped != null) return mapped
+        return payload?.message?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
     companion object {
         /** 后端用药计划在端内的 id 前缀，用来区分本地演示计划（RX- 开头）。 */
         const val HIS_PLAN_PREFIX = "HIS-"
+
+        /** 电脑端登录二维码原文前缀：只校验前缀，内部字段不拆分不校验，整串作为 ticket 发送。 */
+        const val QR_LOGIN_PREFIX = "rcqr://login?t="
+
+        /** 扫码相关网络异常统一提示。 */
+        const val QR_NETWORK_ERROR = "网络异常，请检查服务端地址与网络后重试"
+
+        /**
+         * 扫码确认登录的错误码 → 中文提示映射。
+         * AUTH-418 二维码已过期 / AUTH-421 二维码无效 / AUTH-419 已使用或已取消 /
+         * AUTH-420 已被其他账号扫描 / AUTH-417 账号不属于该登录入口。
+         * 未命中的错误码返回 fallback（可空），由调用方决定使用后端 message 或兜底文案。
+         */
+        fun qrErrorMessage(code: String?, fallback: String?): String? = when (code?.trim()?.uppercase()) {
+            "AUTH-418", "AUTH-421" -> "二维码无效或已过期，请在电脑端刷新二维码"
+            "AUTH-419" -> "二维码已被使用或已取消，请在电脑端刷新后重试"
+            "AUTH-420" -> "该二维码已被其他账号扫描，请刷新电脑端二维码"
+            "AUTH-417" -> "当前账号不属于该登录入口，请切换电脑端入口或使用对应角色账号"
+            else -> fallback
+        }
     }
 
     /**

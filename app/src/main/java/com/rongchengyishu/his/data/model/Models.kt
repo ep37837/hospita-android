@@ -14,6 +14,27 @@ data class ApiEnvelope<T>(
     val isSuccess: Boolean get() = code == "0000"
 }
 
+/* ---------------- 扫码确认登录网页端 ---------------- */
+
+/** POST /api/v1/auth/qr/scan 请求体：ticket 为二维码原文（rcqr://login?t=...），App 不拆分不校验内部字段。 */
+data class QrScanRequestDto(
+    @SerializedName("ticket") val ticket: String,
+    @SerializedName("device") val device: String? = null,
+)
+
+/** POST /api/v1/auth/qr/confirm 请求体：approve=true 确认登录，false 取消。 */
+data class QrConfirmRequestDto(
+    @SerializedName("ticket") val ticket: String,
+    @SerializedName("approve") val approve: Boolean,
+)
+
+/** 扫码 / 确认接口返回的票据状态：status（SCANNED / CONFIRMED / CANCELLED）、portal（patient / staff）、剩余有效期。 */
+data class QrStatusDto(
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("portal") val portal: String? = null,
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Int? = null,
+)
+
 /* ---------------- 登录 ---------------- */
 
 data class LoginRequestDto(
