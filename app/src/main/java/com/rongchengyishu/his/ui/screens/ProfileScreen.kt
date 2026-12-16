@@ -113,36 +113,28 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
             }
 
             item {
-                SectionHeader(
-                    title = "就医档案",
-                    subtitle = "就诊记录、处方报告与家人档案",
-                    eyebrow = "RECORDS",
-                )
+                SectionHeader(title = "就医档案", eyebrow = "RECORDS")
             }
             item {
                 HisCard {
                     MenuRow(
                         Icons.Filled.History,
                         "就诊记录",
-                        "历次门诊诊断与接诊医生",
                     ) { vm.comingSoon("就诊记录") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.Description,
                         "我的处方",
-                        "医生开具的处方与用药信息",
                     ) { vm.comingSoon("我的处方") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.Assessment,
                         "检查检验报告",
-                        "化验单、影像检查结果",
                     ) { vm.comingSoon("检查检验报告") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.ReceiptLong,
                         "费用与发票",
-                        "挂号费、药费明细与电子发票",
                     ) { vm.comingSoon("费用与发票") }
                 }
             }
@@ -151,18 +143,13 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     MenuRow(
                         Icons.Filled.People,
                         "就诊人管理",
-                        "为家人建档，挂号时选择就诊人",
                     ) { vm.comingSoon("就诊人管理") }
                 }
             }
         }
 
         item {
-            SectionHeader(
-                title = "服务与设置",
-                subtitle = "消息、扫码与通用设置",
-                eyebrow = "SERVICES",
-            )
+            SectionHeader(title = "服务与设置", eyebrow = "SERVICES")
         }
         item {
             HisCard {
@@ -171,55 +158,46 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     MenuRow(
                         Icons.Filled.Notifications,
                         "消息中心",
-                        if (unread > 0) "医生回复与配药提醒 · $unread 条未读" else "医生回复与配药提醒 / 历史咨询记录",
+                        if (unread > 0) "$unread 条未读" else null,
                     ) { onNavigate("notifications") }
                     DividerLine()
                 }
                 MenuRow(
                     Icons.Filled.QrCodeScanner,
                     "扫一扫",
-                    "扫描电脑端二维码，确认登录网页端",
                 ) { onNavigate("qr-scan") }
                 DividerLine()
                 MenuRow(
                     Icons.Filled.Settings,
                     "连接与通用设置",
-                    "服务端地址、演示模式与通知",
                 ) { onNavigate("settings") }
                 DividerLine()
                 MenuRow(
                     Icons.Filled.HelpOutline,
                     "帮助与反馈",
-                    "常见问题、使用说明与意见反馈",
                 ) { vm.comingSoon("帮助与反馈") }
                 DividerLine()
                 MenuRow(
                     Icons.Filled.Info,
                     "关于蓉城医家",
-                    "版本 v${BuildConfig.VERSION_NAME} · 教学演示项目",
+                    "v${BuildConfig.VERSION_NAME}",
                 ) { showAboutDialog = true }
             }
         }
 
         item {
-            SectionHeader(
-                title = "账号与安全",
-                subtitle = "密码与账号安全设置",
-                eyebrow = "ACCOUNT",
-            )
+            SectionHeader(title = "账号与安全", eyebrow = "ACCOUNT")
         }
         item {
             HisCard {
                 MenuRow(
                     Icons.Filled.Lock,
                     "修改密码",
-                    "修改当前账号的登录密码",
                 ) { showPasswordDialog = true }
                 DividerLine()
                 MenuRow(
                     Icons.Filled.VerifiedUser,
                     "实名与账号安全",
-                    "手机号、邮箱与实名认证状态",
                 ) { vm.comingSoon("实名与账号安全") }
             }
         }
@@ -444,7 +422,7 @@ private fun StatItem(label: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -456,7 +434,9 @@ private fun MenuRow(icon: ImageVector, title: String, subtitle: String, onClick:
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
     }
