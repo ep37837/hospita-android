@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -213,16 +212,6 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
                                 )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.verticalGradient(listOf(Pine, PineDeep))),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("💊", style = MaterialTheme.typography.headlineSmall)
                             }
                         }
                     }
