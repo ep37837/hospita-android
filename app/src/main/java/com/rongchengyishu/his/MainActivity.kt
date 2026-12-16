@@ -423,19 +423,18 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("consult") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
+                    // 在线咨询页自带绿色页头，不需要外层返回箭头模块
+                    RemoteConsultScreen(ui, vm)
                 }
             }
             composable("consult/{threadId}") { entry ->
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) {
-                        RemoteConsultScreen(
-                            ui = ui,
-                            vm = vm,
-                            initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
-                            onCloseThread = { nav.popBackStack() },
-                        )
-                    }
+                    RemoteConsultScreen(
+                        ui = ui,
+                        vm = vm,
+                        initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
+                        onCloseThread = { nav.popBackStack() },
+                    )
                 }
             }
             composable("notifications") {
