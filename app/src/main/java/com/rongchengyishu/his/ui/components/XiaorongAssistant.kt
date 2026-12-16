@@ -124,6 +124,11 @@ fun XiaorongAssistant(
 
     val page = pageLabel(currentRoute)
     var open by remember { mutableStateOf(false) }
+    // 首页分诊气泡被叉掉后本次停留首页不再显示；离开首页后重置，下次进入首页重新弹出。
+    var triageHintClosed by remember { mutableStateOf(false) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != "home") triageHintClosed = false
+    }
     var messages by remember {
         mutableStateOf(listOf(ChatMessage(0, false, XiaorongBrain.opening(ctx, page))))
     }
@@ -242,7 +247,7 @@ fun XiaorongAssistant(
         }
 
         // 首页智能分诊气泡提示：每次进入首页、聊天面板未打开时在小蓉旁弹出，点击直达智能分诊页
-        val showTriageHint = !open && currentRoute == "home"
+        val showTriageHint = !open && currentRoute == "home" && !triageHintClosed
         AnimatedVisibility(
             visible = showTriageHint,
             enter = fadeIn(),
@@ -274,12 +279,27 @@ fun XiaorongAssistant(
                     .clickable { onNavigate("triage") }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
-                Text(
-                    "小蓉提示 · 智能分诊",
-                    fontSize = 10.sp,
-                    color = Pine,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "小蓉提示 · 智能分诊",
+                        fontSize = 10.sp,
+                        color = Pine,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "关闭提示",
+                        tint = Muted,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .clickable { triageHintClosed = true },
+                    )
+                }
                 Spacer(Modifier.height(3.dp))
                 Text(
                     "哪里不舒服？点这里，我帮你推荐科室",
