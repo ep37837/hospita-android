@@ -86,6 +86,7 @@ import com.rongchengyishu.his.data.chat.RealtimeChat
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.demo.XiaorongBrain
 import com.rongchengyishu.his.ui.components.XiaorongAssistant
+import com.rongchengyishu.his.ui.components.XiaorongPrefs
 import com.rongchengyishu.his.ui.screens.SettingsScreen
 import com.rongchengyishu.his.ui.screens.SignupScreen
 import com.rongchengyishu.his.ui.screens.StaffAccountsScreen
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
         pendingTarget = intent?.getStringExtra("target")
+        XiaorongPrefs.init(applicationContext)
         setContent {
             HisTheme {
                 val vm: AppViewModel = viewModel(factory = AppViewModel.Factory(repository))
@@ -575,6 +577,7 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             // 悬浮球都会压住内容；「我的」页是密集的功能列表，悬浮球会挡住右侧箭头与退出按钮，这里也隐藏。
             // 注意 register 路由带可选参数，只能按前缀判断。
             visible = ui.session?.user?.roleCode.equals("PATIENT", true) &&
+                !XiaorongPrefs.hidden &&
                 !route.orEmpty().startsWith("register") &&
                 !route.orEmpty().startsWith("queue") &&
                 !route.orEmpty().startsWith("appointments") &&
