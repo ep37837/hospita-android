@@ -115,9 +115,10 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             .background(Brush.verticalGradient(listOf(PineDeep, Pine))),
                     )
                 }
-                Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 26.dp)) {
+                Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 0.dp, bottom = 26.dp)) {
+                    // 品牌名与铃铛整行再上移 12dp，更贴近状态栏下方
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().offset(y = (-12).dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
