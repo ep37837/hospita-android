@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,11 +22,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +93,14 @@ fun NotificationsScreen(
     val localNotes = NotificationStore.forPatient(user.realName).filter { !it.read }
     // 页头只报这里真正列出来的条数，避免和下方列表对不上
     val unread = unreadSessions.size + localNotes.size
+
+    // 历史咨询按「对方」归档：同一个医生/患者的多次会话只占一张卡片，像微信一样点进去翻
+    var historyPerson by remember { mutableStateOf<String?>(null) }
+    var historyQuery by remember { mutableStateOf("") }
+    val historyGroups = remote
+        .groupBy { counterpartOf(it, isPatient) }
+        .map { (name, sessions) -> name to sessions.sortedByDescending { it.repliedAt ?: it.createdAt } }
+        .sortedByDescending { it.second.first().repliedAt ?: it.second.first().createdAt }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Cream),
@@ -266,7 +282,7 @@ fun NotificationsScreen(
             }
         }
 
-        item { SectionHeader("历史咨询", subtitle = "与医生的往期对话", eyebrow = "CONSULT HISTORY") }
+        item { SectionHeader("历史咨询", subtitle = "按对方归档，点⋯可查找往期会话", eyebrow = "CONSULT HISTORY") }
         if (remote.isEmpty()) {
             item {
                 HisCard {
@@ -279,21 +295,22 @@ fun NotificationsScreen(
                 }
             }
         }
-        items(remote, key = { "thread-" + it.id }) { s ->
+        items(historyGroups, key = { "thread-" + it.first }) { group ->
+            val latest = group.second.first()
             HisCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            RealtimeChat.markRead(s.id)
-                            onOpenConsult(s.id.toString())
+                            RealtimeChat.markRead(latest.id)
+                            onOpenConsult(latest.id.toString())
                         }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DoctorAvatar(
-                        doctorId = doctorCodeByName(s.doctorName),
-                        name = s.doctorName.ifBlank { "医生" },
+                        doctorId = if (isPatient) doctorCodeByName(group.first) else null,
+                        name = group.first,
                         size = 40.dp,
                         fontSize = 16.sp,
                     )
@@ -301,26 +318,37 @@ fun NotificationsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (isPatient) s.doctorName.ifBlank { "医生" }
-                                else s.patientName.ifBlank { "患者" },
+                                group.first,
                                 color = Ink,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.width(8.dp))
-                            Pill(statusLabel(s), containerColor = MintSoft, contentColor = Pine)
-                            Spacer(Modifier.weight(1f))
-                            Text(prettyTime(s.repliedAt ?: s.createdAt), color = Muted, fontSize = 11.sp)
+                            Pill(statusLabel(latest), containerColor = MintSoft, contentColor = Pine)
+                            if (group.second.size > 1) {
+                                Spacer(Modifier.width(6.dp))
+                                Pill("${group.second.size} 次", containerColor = Paper, contentColor = Muted)
+                            }
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(previewOf(s, isPatient), color = Muted, fontSize = 12.sp, maxLines = 1)
+                        Text(previewOf(latest, isPatient), color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Muted,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(prettyTime(latest.repliedAt ?: latest.createdAt), color = Muted, fontSize = 11.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    historyQuery = ""
+                                    historyPerson = group.first
+                                }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text("⋯", color = Muted, fontSize = 20.sp)
+                        }
+                    }
                 }
             }
         }
@@ -341,6 +369,75 @@ fun NotificationsScreen(
                 Text("消息来自院方服务器，与网页端同步", color = Muted, fontSize = 11.sp)
             }
         }
+    }
+
+    val person = historyPerson
+    if (person != null) {
+        val dialogSessions = remote
+            .filter { counterpartOf(it, isPatient) == person }
+            .sortedByDescending { it.repliedAt ?: it.createdAt }
+            .filter { s ->
+                historyQuery.isBlank() ||
+                    previewOf(s, isPatient).contains(historyQuery, ignoreCase = true) ||
+                    s.symptomSummary.contains(historyQuery, ignoreCase = true) ||
+                    s.patientMessage.contains(historyQuery, ignoreCase = true)
+            }
+        AlertDialog(
+            onDismissRequest = { historyPerson = null },
+            title = { Text("与 $person 的历史咨询", fontSize = 16.sp) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        placeholder = { Text("搜索症状或对话内容", fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (dialogSessions.isEmpty()) {
+                        Text("没有匹配的历史会话", color = Muted, fontSize = 12.sp)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(dialogSessions, key = { "hist-" + it.id }) { s ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            historyPerson = null
+                                            RealtimeChat.markRead(s.id)
+                                            onOpenConsult(s.id.toString())
+                                        }
+                                        .padding(vertical = 8.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                prettyTime(s.repliedAt ?: s.createdAt),
+                                                color = Ink,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Pill(statusLabel(s), containerColor = MintSoft, contentColor = Pine)
+                                        }
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(previewOf(s, isPatient), color = Muted, fontSize = 12.sp, maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { historyPerson = null }) { Text("关闭") }
+            },
+        )
     }
 }
 
@@ -389,6 +486,10 @@ private fun statusLabel(s: ConsultSessionDto): String = when {
     replyOf(s).isNullOrBlank() -> "待回复"
     else -> "已回复"
 }
+
+/** 历史咨询归档用的「对方」名字：患者侧是医生，医生侧是患者。 */
+private fun counterpartOf(s: ConsultSessionDto, isPatient: Boolean): String =
+    if (isPatient) s.doctorName.ifBlank { "医生" } else s.patientName.ifBlank { "患者" }
 
 /** 后端时间形如 2026-12-11T20:15:03，列表里只显示月-日 时:分。 */
 private fun prettyTime(raw: String): String {
