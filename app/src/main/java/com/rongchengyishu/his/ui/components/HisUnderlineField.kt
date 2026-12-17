@@ -1,5 +1,6 @@
 package com.rongchengyishu.his.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,8 +26,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -145,6 +151,139 @@ fun HisUnderlineField(
                     Box(modifier = Modifier.padding(start = 8.dp, bottom = 10.dp)) { it() }
                 }
             }
+        }
+        if (supportingText != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isError) errorColor else Muted,
+            )
+        }
+    }
+}
+
+/**
+ * 多行版下划线输入框。视觉参数与 [HisUnderlineField] 完全一致：
+ * 标签同样是 16sp → 12sp、上移 16dp，正文起始高度也对齐到单行框的第一行，
+ * 所以症状描述框和姓名 / 年龄看起来是同一条基线上的同一族控件。
+ */
+@Composable
+fun HisUnderlineTextArea(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    minLines: Int = 1,
+    maxLines: Int = 5,
+    isError: Boolean = false,
+    supportingText: String? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val floated = focused || value.isNotEmpty()
+    val progress by animateFloatAsState(
+        targetValue = if (floated) 1f else 0f,
+        animationSpec = tween(durationMillis = 170),
+        label = "floatArea",
+    )
+    // 行高跟随实际内容：文字写了几行就占几行，底线始终贴着最后一行，
+    // 不会因为预留多行空白而在文字和线之间留一大段空隙。
+    var measuredLines by remember { mutableIntStateOf(1) }
+    val focusRequester = remember { FocusRequester() }
+
+    val errorColor = MaterialTheme.colorScheme.error
+    val lineColor = when {
+        isError -> errorColor
+        focused -> Pine
+        else -> LineColor
+    }
+    val labelColor = when {
+        isError -> errorColor
+        focused -> Pine
+        else -> Muted
+    }
+    val lineWidth = if (focused || isError) 2.dp else 1.dp
+
+    // 与单行框对齐的三个常量：正文从 22dp 开始（单行框 54dp - 底 8dp - 行高 24dp）
+    val textTop = 22.dp
+    val lineHeight = 24.dp
+    val bottomGap = 8.dp
+    val shownLines = measuredLines.coerceIn(minLines, maxLines)
+    val targetHeight = textTop + lineHeight * shownLines + bottomGap
+    val fieldHeight by animateDpAsState(
+        targetValue = targetHeight,
+        animationSpec = tween(durationMillis = 160),
+        label = "areaHeight",
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = fieldHeight)
+                .drawBehind {
+                    val stroke = lineWidth.toPx()
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(0f, size.height - stroke / 2),
+                        end = Offset(size.width, size.height - stroke / 2),
+                        strokeWidth = stroke,
+                    )
+                }
+                .padding(bottom = bottomGap)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { focusRequester.requestFocus() },
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                singleLine = false,
+                minLines = 1,
+                maxLines = maxLines,
+                onTextLayout = { result ->
+                    val lines = result.lineCount.coerceAtLeast(1)
+                    if (lines != measuredLines) measuredLines = lines
+                },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+                cursorBrush = SolidColor(if (isError) errorColor else Pine),
+                interactionSource = interaction,
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = fieldHeight - bottomGap),
+                    ) {
+                        Text(
+                            text = label,
+                            color = labelColor,
+                            fontSize = (16f - 4f * progress).sp,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(y = (16f * (1f - progress)).dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = textTop),
+                        ) {
+                            // 标签上浮后才显示示例，避免两层文字叠在一起
+                            if (value.isEmpty() && floated && placeholder != null) {
+                                Text(
+                                    text = placeholder,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Muted.copy(alpha = 0.7f),
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                },
+            )
         }
         if (supportingText != null) {
             Spacer(Modifier.height(6.dp))

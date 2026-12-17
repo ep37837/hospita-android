@@ -6,8 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -71,8 +73,10 @@ fun HisTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
     TopAppBar(
+        windowInsets = windowInsets,
         title = {
             Text(
                 text = title,
@@ -139,6 +143,7 @@ fun HisCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     border: BorderStroke? = BorderStroke(1.dp, LineSoft),
+    contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     Card(
@@ -148,7 +153,7 @@ fun HisCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = border,
     ) {
-        Column(modifier = Modifier.padding(18.dp)) { content() }
+        Column(modifier = Modifier.padding(contentPadding)) { content() }
     }
 }
 

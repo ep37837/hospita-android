@@ -14,17 +14,42 @@ data class ApiEnvelope<T>(
     val isSuccess: Boolean get() = code == "0000"
 }
 
+/* ---------------- 扫码确认登录网页端 ---------------- */
+
+/** POST /api/v1/auth/qr/scan 请求体：ticket 为二维码原文（rcqr://login?t=...），App 不拆分不校验内部字段。 */
+data class QrScanRequestDto(
+    @SerializedName("ticket") val ticket: String,
+    @SerializedName("device") val device: String? = null,
+)
+
+/** POST /api/v1/auth/qr/confirm 请求体：approve=true 确认登录，false 取消。 */
+data class QrConfirmRequestDto(
+    @SerializedName("ticket") val ticket: String,
+    @SerializedName("approve") val approve: Boolean,
+)
+
+/** 扫码 / 确认接口返回的票据状态：status（SCANNED / CONFIRMED / CANCELLED）、portal（patient / staff）、剩余有效期。 */
+data class QrStatusDto(
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("portal") val portal: String? = null,
+    @SerializedName("expiresInSeconds") val expiresInSeconds: Int? = null,
+)
+
 /* ---------------- 登录 ---------------- */
 
 data class LoginRequestDto(
     @SerializedName("loginId") val loginId: String,
-    @SerializedName("password") val password: String,
+    @SerializedName("password") val password: String = "",
     /** 登录入口：staff 员工（医生/药房/管理员），patient 患者（手机号）。 */
     @SerializedName("portal") val portal: String? = null,
     @SerializedName("method") val method: String = "PASSWORD",
     @SerializedName("deviceId") val deviceId: String? = null,
     @SerializedName("captchaId") val captchaId: String? = null,
     @SerializedName("captchaCode") val captchaCode: String? = null,
+    /** 手机短信验证码登录（method = SMS_CODE 时必填）。 */
+    @SerializedName("smsCode") val smsCode: String? = null,
+    /** 邮箱验证码登录（method = EMAIL_CODE 时必填）。 */
+    @SerializedName("emailCode") val emailCode: String? = null,
 )
 
 /**
@@ -223,13 +248,31 @@ data class Doctor(
     val fee: Int = 20,
 )
 
-data class ScheduleSlot(
-    val id: String,
-    val doctorId: String,
-    val date: String,
-    val period: String,
+/**
+ * 单个 30 分钟号源格，与后端 SlotWindows 规则对齐：
+ * 08:00–11:30 为上午、13:30–17:00 为下午，共 16 格，12:00–13:30 午休不开放。
+ */
+data class SlotCell(
+    val scheduleId: Int?,
+    /** 号源格起始时刻，HH:mm */
+    val time: String,
+    /** 展示区间，如 08:00-08:30 */
+    val label: String,
     val remaining: Int,
-)
+    val available: Boolean,
+) {
+    val period: String get() = if (time < "12:00") "上午" else "下午"
+}
+
+/** 某医生某天的完整号源日历，包含暂未开放的置灰格。 */
+data class DaySlots(
+    /** 就诊日期，yyyy-MM-dd */
+    val date: String,
+    val slots: List<SlotCell>,
+) {
+    val morning: List<SlotCell> get() = slots.filter { it.time < "12:00" }
+    val afternoon: List<SlotCell> get() = slots.filter { it.time >= "12:00" }
+}
 
 data class Appointment(
     val id: String,
@@ -238,9 +281,108 @@ data class Appointment(
     val departmentName: String,
     val date: String,
     val period: String,
-    val status: String = "已预约",
+    /** 待就诊 / 已完成 / 已取消 / 已过期；本地旧数据可能仍是「已预约」。 */
+    val status: String = "待就诊",
     val fee: Int = 20,
     val queueNumber: String = "--",
+    // ---- 以下字段来自后端「我的预约」接口；本地演示/离线数据保持默认 ----
+    /** 诊室，如「门诊二层 A 区 1 号诊室」。 */
+    val room: String = "",
+    val patientName: String = "",
+    val self: Boolean = true,
+    /** 就诊时刻 HH:mm（排班 30 分钟格的起点），旧数据为空。 */
+    val slotTime: String = "",
+    /** 取消费用退回金额（已取消时有效）。 */
+    val refund: Int = 0,
+    /** 取消时间 MM-dd HH:mm（已取消时有效）。 */
+    val cancelTime: String = "",
+    val reportCount: Int = 0,
+    val prescriptionCount: Int = 0,
+)
+
+/** 是否为待就诊（兼容旧本地数据里的「已预约」文案）。 */
+val Appointment.isWaiting: Boolean get() = status == "待就诊" || status == "已预约"
+
+/** GET /api/v1/registrations/mine/appointments 的单条返回。 */
+data class MyAppointmentDto(
+    @SerializedName("registId") val registId: Int? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("doctorId") val doctorId: String? = null,
+    @SerializedName("registDate") val registDate: String? = null,
+    @SerializedName("periodLabel") val periodLabel: String? = null,
+    @SerializedName("slotTime") val slotTime: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+    @SerializedName("room") val room: String? = null,
+    @SerializedName("patientName") val patientName: String? = null,
+    @SerializedName("self") val self: Boolean? = null,
+    @SerializedName("fee") val fee: Double? = null,
+    @SerializedName("cancelTime") val cancelTime: String? = null,
+    @SerializedName("refundAmount") val refundAmount: Double? = null,
+    @SerializedName("reportCount") val reportCount: Int? = null,
+    @SerializedName("prescriptionCount") val prescriptionCount: Int? = null,
+)
+
+fun MyAppointmentDto.toAppointment(): Appointment = Appointment(
+    id = (registId ?: 0).toString(),
+    doctorName = doctorName.orEmpty(),
+    doctorTitle = doctorTitle.orEmpty(),
+    departmentName = deptName.orEmpty(),
+    date = registDate.orEmpty(),
+    period = listOf(periodLabel.orEmpty(), slotTime.orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString(" "),
+    status = statusLabel?.takeIf { it.isNotBlank() } ?: "待就诊",
+    fee = (fee ?: 0.0).toInt(),
+    queueNumber = queueLabel?.takeIf { it.isNotBlank() } ?: "--",
+    room = room.orEmpty(),
+    patientName = patientName.orEmpty(),
+    self = self ?: true,
+    slotTime = slotTime.orEmpty(),
+    refund = (refundAmount ?: 0.0).toInt(),
+    cancelTime = cancelTime.orEmpty(),
+    reportCount = reportCount ?: 0,
+    prescriptionCount = prescriptionCount ?: 0,
+)
+
+/** POST /api/v1/registrations 请求体（在线挂号）。 */
+data class RegistrationCreateDto(
+    @SerializedName("realname") val realname: String,
+    @SerializedName("gender") val gender: String,
+    @SerializedName("birthdate") val birthdate: String,
+    @SerializedName("age") val age: Int,
+    @SerializedName("cardNumber") val cardNumber: String,
+    @SerializedName("homeAddress") val homeAddress: String,
+    @SerializedName("deptName") val deptName: String,
+    @SerializedName("doctorId") val doctorId: String,
+    @SerializedName("registLevel") val registLevel: String,
+    @SerializedName("isBook") val isBook: String,
+    @SerializedName("registDate") val registDate: String,
+    @SerializedName("scheduleId") val scheduleId: Int?,
+)
+
+/** POST /api/v1/registrations 返回的挂号摘要（只取移动端需要的字段）。 */
+data class RegistrationCreatedDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("registDate") val registDate: String? = null,
+    @SerializedName("registfee") val registfee: Double? = null,
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+)
+
+/** 候诊叫号「排队进度」节点：已过号 / 叫号中 / 我的号码。 */
+data class QueueNode(
+    val label: String,
+    /** 后端 QueueStatus 原始状态码：PASSED / CALLED / WAITING / SERVED。 */
+    val status: String,
+    /** 节点下方短说明：已过号 / 叫号中 / 还有 5 位。 */
+    val caption: String,
+    val mine: Boolean = false,
 )
 
 data class QueueTicket(
@@ -250,6 +392,49 @@ data class QueueTicket(
     val ahead: Int,
     val estimateMinutes: Int,
     val status: String,
+    /** 当前叫号（如 A-0186），无人叫号时为空。 */
+    val currentCalled: String? = null,
+    /** 预计进入诊室时刻 HH:mm。 */
+    val estimatedAt: String = "--:--",
+    val doctorTitle: String = "",
+    val room: String = "",
+    /** 就诊时段，如 09:30-10:00。 */
+    val period: String = "",
+    val patientName: String = "",
+    val cardNumber: String = "",
+    /** 排队进度节点：最近已过号 → 叫号中 → 我的号码。 */
+    val nodes: List<QueueNode> = emptyList(),
+)
+
+/** GET /api/v1/visits/mine/detail 的排队节点。 */
+data class QueueNodeDto(
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+    @SerializedName("queueNo") val queueNo: Int? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("mine") val mine: Boolean? = null,
+    @SerializedName("caption") val caption: String? = null,
+)
+
+/** GET /api/v1/visits/mine/detail 的响应体（候诊叫号详情）。 */
+data class QueueDetailDto(
+    @SerializedName("registId") val registId: Int? = null,
+    @SerializedName("doctorId") val doctorId: String? = null,
+    @SerializedName("doctorName") val doctorName: String? = null,
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("myNumber") val myNumber: String? = null,
+    @SerializedName("myStatus") val myStatus: String? = null,
+    @SerializedName("myStatusLabel") val myStatusLabel: String? = null,
+    @SerializedName("aheadCount") val aheadCount: Int? = null,
+    @SerializedName("estimatedAt") val estimatedAt: String? = null,
+    @SerializedName("estimatedMinutes") val estimatedMinutes: Int? = null,
+    @SerializedName("currentCalledLabel") val currentCalledLabel: String? = null,
+    @SerializedName("room") val room: String? = null,
+    @SerializedName("periodLabel") val periodLabel: String? = null,
+    @SerializedName("patientName") val patientName: String? = null,
+    @SerializedName("cardNumber") val cardNumber: String? = null,
+    @SerializedName("nodes") val nodes: List<QueueNodeDto>? = null,
 )
 
 data class MedicationPlan(
@@ -266,6 +451,57 @@ data class CheckInRecord(
     val slot: Int,
     /** 打卡时刻 HH:mm；旧数据可能为空。 */
     val at: String? = null,
+)
+
+/** GET /api/v1/medication-plans/mine 的用药计划摘要。 */
+data class MedicationPlanDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("medicationName") val medicationName: String? = null,
+    @SerializedName("dosage") val dosage: String? = null,
+    @SerializedName("quantity") val quantity: Int? = null,
+    @SerializedName("frequencyCode") val frequencyCode: String? = null,
+    @SerializedName("frequencyLabel") val frequencyLabel: String? = null,
+    @SerializedName("frequencyPerDay") val frequencyPerDay: Int? = null,
+    @SerializedName("unit") val unit: String? = null,
+    @SerializedName("instructions") val instructions: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("statusLabel") val statusLabel: String? = null,
+    @SerializedName("createdAt") val createdAt: String? = null,
+    @SerializedName("nextReminderAt") val nextReminderAt: String? = null,
+    @SerializedName("lastCheckedInAt") val lastCheckedInAt: String? = null,
+)
+
+/** 今日某一剂次的状态：TAKEN 已服 / MISSED 漏服 / PENDING 待服。 */
+data class MedicationDoseDto(
+    @SerializedName("planId") val planId: Int? = null,
+    @SerializedName("medicationName") val medicationName: String? = null,
+    @SerializedName("dosage") val dosage: String? = null,
+    @SerializedName("instructions") val instructions: String? = null,
+    @SerializedName("time") val time: String? = null,
+    @SerializedName("status") val status: String? = null,
+)
+
+data class MedicationTodayDto(
+    @SerializedName("date") val date: String? = null,
+    @SerializedName("expected") val expected: Int? = null,
+    @SerializedName("taken") val taken: Int? = null,
+    @SerializedName("nextTime") val nextTime: String? = null,
+    @SerializedName("nextPlanId") val nextPlanId: Int? = null,
+    @SerializedName("nextMedicationName") val nextMedicationName: String? = null,
+    @SerializedName("nextDosage") val nextDosage: String? = null,
+)
+
+/** GET /api/v1/medication-plans/mine/adherence 的返回（这里只取今日剂量格）。 */
+data class MedicationAdherenceDto(
+    @SerializedName("today") val today: MedicationTodayDto? = null,
+    @SerializedName("doses") val doses: List<MedicationDoseDto>? = null,
+)
+
+/** PUT /api/v1/medication-plans/{id}/check-in 返回的打卡流水。 */
+data class MedicationCheckInDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("planId") val planId: Int? = null,
+    @SerializedName("status") val status: String? = null,
 )
 
 data class ConsultMessage(
@@ -295,4 +531,29 @@ data class TriageResult(
 data class AppConfig(
     val baseUrl: String,
     val demoMode: Boolean,
+)
+
+/** 号源格（后端 SlotSummary）。字段全部可空，便于后端演进时前端不崩。 */
+data class SlotCellDto(
+    val scheduleId: Int? = null,
+    val slotTime: String? = null,
+    val slotLabel: String? = null,
+    val capacity: Int? = null,
+    val bookedCount: Int? = null,
+    val remaining: Int? = null,
+    val enabled: Boolean? = null,
+    val available: Boolean? = null,
+)
+
+/** 某医生某天号源日历（后端 DaySlotsResponse）。 */
+data class DaySlotsDto(
+    val doctorId: String? = null,
+    val doctorName: String? = null,
+    val deptName: String? = null,
+    val workDate: String? = null,
+    val slotCount: Int? = null,
+    val totalCapacity: Int? = null,
+    val totalBooked: Int? = null,
+    val totalRemaining: Int? = null,
+    val slots: List<SlotCellDto>? = null,
 )

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +20,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,55 +50,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.BuildConfig
 import com.rongchengyishu.his.data.demo.NotificationStore
+import com.rongchengyishu.his.data.model.User
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Badge
-import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.DividerLine
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.HisCard
+import com.rongchengyishu.his.ui.components.SectionHeader
+import com.rongchengyishu.his.ui.theme.Ink
+import com.rongchengyishu.his.ui.theme.MintSoft
+import com.rongchengyishu.his.ui.theme.Muted
+import com.rongchengyishu.his.ui.theme.Paper
+import com.rongchengyishu.his.ui.theme.Pine
 
 @Composable
 fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
     val user = ui.session?.user
+    val isPatient = user?.roleCode.equals("PATIENT", true)
     var showPasswordDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    val account = user?.loginCode?.takeIf { it.isNotBlank() }
+        ?: user?.email?.takeIf { it.isNotBlank() }
+        ?: user?.phoneNumber?.takeIf { it.isNotBlank() }
+        ?: user?.username?.takeIf { it.isNotBlank() }
+        ?: "-"
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // 仅医生使用照片头像；患者、药房、管理员都不显示头像。
-                if (user != null && user.roleCode.equals("DOCTOR", true)) {
-                    DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
-                    Spacer(Modifier.width(14.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(user?.realName ?: "未登录", style = MaterialTheme.typography.titleLarge)
-                    val account = user?.loginCode?.takeIf { it.isNotBlank() }
-                        ?: user?.email?.takeIf { it.isNotBlank() }
-                        ?: user?.phoneNumber?.takeIf { it.isNotBlank() }
-                        ?: user?.username?.takeIf { it.isNotBlank() }
-                        ?: "-"
-                    Text(
-                        "${user?.roleLabel ?: "患者"} · 账号 $account",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Badge(text = if (ui.session?.demo == true) "演示会话" else "已登录", positive = ui.session?.demo != true)
-            }
+            ProfileHero(
+                user = user,
+                account = account,
+                demo = ui.session?.demo == true,
+                onEdit = { vm.comingSoon("编辑资料") },
+            )
         }
 
         // 预约/打卡/问诊是患者专属数据，医生与药房不展示。
-        if (user?.roleCode.equals("PATIENT", true)) {
+        if (isPatient) {
             item {
                 HisCard {
                     Row(
@@ -102,25 +111,94 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     }
                 }
             }
-        }
 
-
-        if (user?.roleCode.equals("PATIENT", true)) {
-            val unread = NotificationStore.unreadCount(user?.realName ?: "")
             item {
-                HisCard {
+                SectionHeader(title = "就医档案", eyebrow = "RECORDS")
+            }
+            item {
+                HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                     MenuRow(
-                        Icons.Filled.Notifications,
-                        "消息中心",
-                        if (unread > 0) "医生回复与配药提醒 · $unread 条未读" else "医生回复与配药提醒 / 历史咨询记录",
-                    ) { onNavigate("notifications") }
+                        Icons.Filled.History,
+                        "就诊记录",
+                    ) { vm.comingSoon("就诊记录") }
+                    DividerLine()
+                    MenuRow(
+                        Icons.Filled.Description,
+                        "我的处方",
+                    ) { vm.comingSoon("我的处方") }
+                    DividerLine()
+                    MenuRow(
+                        Icons.Filled.Assessment,
+                        "检查检验报告",
+                    ) { vm.comingSoon("检查检验报告") }
+                    DividerLine()
+                    MenuRow(
+                        Icons.Filled.ReceiptLong,
+                        "费用与发票",
+                    ) { vm.comingSoon("费用与发票") }
+                }
+            }
+            item {
+                HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+                    MenuRow(
+                        Icons.Filled.People,
+                        "就诊人管理",
+                    ) { vm.comingSoon("就诊人管理") }
                 }
             }
         }
 
         item {
-            HisCard {
-                MenuRow(Icons.Filled.Lock, "修改密码", "修改当前账号的登录密码") { showPasswordDialog = true }
+            SectionHeader(title = "服务与设置", eyebrow = "SERVICES")
+        }
+        item {
+            HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+                if (isPatient) {
+                    val unread = NotificationStore.unreadCount(user?.realName ?: "")
+                    MenuRow(
+                        Icons.Filled.Notifications,
+                        "消息中心",
+                        if (unread > 0) "$unread 条未读" else null,
+                    ) { onNavigate("notifications") }
+                    DividerLine()
+                }
+                MenuRow(
+                    Icons.Filled.QrCodeScanner,
+                    "扫一扫",
+                ) { onNavigate("qr-scan") }
+                DividerLine()
+                MenuRow(
+                    Icons.Filled.Settings,
+                    "连接与通用设置",
+                ) { onNavigate("settings") }
+                DividerLine()
+                MenuRow(
+                    Icons.Filled.HelpOutline,
+                    "帮助与反馈",
+                ) { vm.comingSoon("帮助与反馈") }
+                DividerLine()
+                MenuRow(
+                    Icons.Filled.Info,
+                    "关于蓉城医家",
+                    "v${BuildConfig.VERSION_NAME}",
+                ) { showAboutDialog = true }
+            }
+        }
+
+        item {
+            SectionHeader(title = "账号与安全", eyebrow = "ACCOUNT")
+        }
+        item {
+            HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+                MenuRow(
+                    Icons.Filled.Lock,
+                    "修改密码",
+                ) { showPasswordDialog = true }
+                DividerLine()
+                MenuRow(
+                    Icons.Filled.VerifiedUser,
+                    "实名与账号安全",
+                ) { vm.comingSoon("实名与账号安全") }
             }
         }
 
@@ -136,11 +214,132 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 Text("退出登录")
             }
         }
+
+        item {
+            Text(
+                "蓉城医家 · 教学演示项目 v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
     }
 
     if (showPasswordDialog) {
         ChangePasswordDialog(vm) { showPasswordDialog = false }
     }
+    if (showAboutDialog) {
+        AboutDialog { showAboutDialog = false }
+    }
+}
+
+@Composable
+private fun ProfileHero(
+    user: User?,
+    account: String,
+    demo: Boolean,
+    onEdit: () -> Unit,
+) {
+    HisCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // 仅医生使用照片头像；患者、药房、管理员统一用默认人像图标。
+            if (user != null && user.roleCode.equals("DOCTOR", true)) {
+                DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(MintSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = null,
+                        tint = Pine,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        user?.realName?.takeIf { it.isNotBlank() } ?: "未登录",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Ink,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Badge(text = if (demo) "演示会话" else "已登录", positive = !demo)
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "${user?.roleLabel ?: "患者"} · 账号 $account",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MintSoft)
+                        .clickable(onClick = onEdit)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = null,
+                        tint = Pine,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "编辑资料",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Pine,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Paper,
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("关于蓉城医家", style = MaterialTheme.typography.titleLarge, color = Ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "蓉城医家 · 教学演示项目",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink,
+                )
+                Text(
+                    "版本 v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                Text(
+                    "面向患者的智慧就医 App：挂号预约、候诊查询、用药打卡、在线咨询与智能分诊。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("知道了", color = Pine, fontWeight = FontWeight.SemiBold)
+            }
+        },
+    )
 }
 
 @Composable
@@ -223,19 +422,21 @@ private fun StatItem(label: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
     }

@@ -5,11 +5,22 @@ import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
+import com.rongchengyishu.his.data.model.DaySlotsDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
+import com.rongchengyishu.his.data.model.MedicationAdherenceDto
+import com.rongchengyishu.his.data.model.MedicationCheckInDto
+import com.rongchengyishu.his.data.model.MedicationPlanDto
+import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.QueueDetailDto
+import com.rongchengyishu.his.data.model.QrConfirmRequestDto
+import com.rongchengyishu.his.data.model.QrScanRequestDto
+import com.rongchengyishu.his.data.model.QrStatusDto
+import com.rongchengyishu.his.data.model.RegistrationCreateDto
+import com.rongchengyishu.his.data.model.RegistrationCreatedDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -18,13 +29,16 @@ import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Query
 import java.net.URI
 import java.util.concurrent.TimeUnit
@@ -46,6 +60,74 @@ interface HisApi {
 
     @GET("/api/v1/auth/me")
     suspend fun me(@Header("Authorization") bearer: String): ApiEnvelope<UserSummaryDto>
+
+    // ---- 扫码确认登录电脑网页端：App 只用已登录令牌调 scan / confirm，轮询与兑换由网页端完成 ----
+
+    /** App 扫码：上报已扫描，后端记录 SCANNED；账号角色须匹配二维码入口。 */
+    @POST("/api/v1/auth/qr/scan")
+    suspend fun qrScan(
+        @Header("Authorization") bearer: String,
+        @Body body: QrScanRequestDto,
+    ): ApiEnvelope<QrStatusDto>
+
+    /** App 确认 / 取消：approve=true 确认电脑端登录，false 取消；须与扫码为同一账号。 */
+    @POST("/api/v1/auth/qr/confirm")
+    suspend fun qrConfirm(
+        @Header("Authorization") bearer: String,
+        @Body body: QrConfirmRequestDto,
+    ): ApiEnvelope<QrStatusDto>
+
+    /** 某医生某天的号源日历：固定 16 个 30 分钟格，available 决定能否点选。 */
+    @GET("/api/v1/schedules/slots")
+    suspend fun daySlots(
+        @Header("Authorization") bearer: String,
+        @Query("doctorId") doctorId: String,
+        @Query("date") date: String,
+    ): ApiEnvelope<DaySlotsDto>
+
+    /** 患者当天候诊叫号详情：当前叫号、我的号码、预计时间、诊室时段与排队进度节点。 */
+    @GET("/api/v1/visits/mine/detail")
+    suspend fun queueDetail(@Header("Authorization") bearer: String): ApiEnvelope<QueueDetailDto>
+
+    /** 我的预约：近 12 个月本人预约（含已取消），带诊室、取号码、退款与报告/处方数量。 */
+    @GET("/api/v1/registrations/mine/appointments")
+    suspend fun myAppointments(@Header("Authorization") bearer: String): ApiEnvelope<List<MyAppointmentDto>>
+
+    /** 在线挂号：成功返回 201 + 挂号摘要；同患者同医生同日重复或号源已满返回 409。 */
+    @POST("/api/v1/registrations")
+    suspend fun createRegistration(
+        @Header("Authorization") bearer: String,
+        @Body body: RegistrationCreateDto,
+    ): ApiEnvelope<RegistrationCreatedDto>
+
+    /** 退号：仅待就诊可退，成功返回 204 No Content（后端按全退档位计算退款）。 */
+    @DELETE("/api/v1/registrations/{id}")
+    suspend fun cancelRegistration(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): Response<Unit>
+
+    /** 我的用药计划：分页返回当前登录患者本人的用药计划。 */
+    @GET("/api/v1/medication-plans/mine")
+    suspend fun myMedicationPlans(
+        @Header("Authorization") bearer: String,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 50,
+    ): ApiEnvelope<PageResultDto<MedicationPlanDto>>
+
+    /** 我的用药依从性：这里取 today 与今日各剂次（time + status）。 */
+    @GET("/api/v1/medication-plans/mine/adherence")
+    suspend fun medicationAdherence(
+        @Header("Authorization") bearer: String,
+        @Query("days") days: Int = 30,
+    ): ApiEnvelope<MedicationAdherenceDto>
+
+    /** 服药打卡：成功返回本次打卡流水；未到时间 / 重复打卡返回 400 / 409。 */
+    @PUT("/api/v1/medication-plans/{id}/check-in")
+    suspend fun medicationCheckIn(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<MedicationCheckInDto>
 
     @POST("/api/ai/patient-advice")
     suspend fun patientAdvice(

@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,7 +31,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +46,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.HisAgreementRow
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
 import com.rongchengyishu.his.ui.components.SvgCaptcha
 import com.rongchengyishu.his.ui.theme.Cream
@@ -69,8 +75,8 @@ import com.rongchengyishu.his.ui.theme.PineDeep
 import com.rongchengyishu.his.ui.theme.PineSoft
 
 /**
- * 登录页：按 design/登录页设计稿-单屏版-v8 落地。
- * 深松绿品牌头 + 护士吉祥物 + 米色纸片卡 + 患者/员工页签 + 胶囊输入 + 深绿胶囊 CTA。
+ * 登录页：账号统一入口（账号决定进入患者端还是员工端）。
+ * 深松绿品牌头 + 米色纸片卡 + 标签在输入框上方 + 深绿胶囊 CTA。
  */
 @Composable
 fun LoginScreen(
@@ -82,6 +88,25 @@ fun LoginScreen(
     var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
     var password by rememberSaveable { mutableStateOf("123456") }
     var captchaInput by rememberSaveable { mutableStateOf("") }
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    var agreeError by rememberSaveable { mutableStateOf(false) }
+    var legalDoc by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // 登录方式：PASSWORD 账号口令 / EMAIL_CODE 邮箱验证码
+    var loginMode by rememberSaveable { mutableStateOf("PASSWORD") }
+    var email by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
+    var emailCode by rememberSaveable { mutableStateOf("") }
+    var codeCountdown by rememberSaveable { mutableIntStateOf(0) }
+    var formError by rememberSaveable { mutableStateOf<String?>(null) }
+    var codeHint by rememberSaveable { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+
+    // 验证码 60 秒倒计时
+    LaunchedEffect(codeCountdown) {
+        if (codeCountdown > 0) {
+            kotlinx.coroutines.delay(1000)
+            codeCountdown -= 1
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -158,19 +183,6 @@ fun LoginScreen(
                     )
                 }
             }
-            TextButton(
-                onClick = onGuest,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, end = 10.dp),
-            ) {
-                Text(
-                    "游客浏览",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = CreamOnPine,
-                )
-            }
         }
 
         // 纸片登录卡
@@ -183,10 +195,10 @@ fun LoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(34.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(Paper)
-                    .border(1.dp, LineColor, RoundedCornerShape(34.dp))
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                    .border(1.dp, LineColor, RoundedCornerShape(28.dp))
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
                 // 标题：不区分身份，统一入口，由账号决定进入哪个端
                 Text(
@@ -194,39 +206,142 @@ fun LoginScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = Ink,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
 
-                FloatingLabelField(
-                    value = loginId,
-                    onValueChange = { loginId = it },
-                    label = "账号",
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next,
-                )
-                Spacer(Modifier.height(16.dp))
-                FloatingLabelField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = "密码",
-                    isPassword = true,
-                    imeAction = ImeAction.Done,
-                )
+                // 登录方式切换：两段式，选中项深绿加粗 + 2dp 下划线
+                Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                    listOf("PASSWORD" to "密码登录", "EMAIL_CODE" to "验证码登录").forEach { (mode, label) ->
+                        val active = loginMode == mode
+                        Column(
+                            modifier = Modifier
+                                .width(IntrinsicSize.Max)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    loginMode = mode
+                                    formError = null
+                                    agreeError = false
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (active) Pine else Muted,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(if (active) Pine else Color.Transparent),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = { onNavigate("forgot") }) {
+                if (loginMode == "PASSWORD") {
+                    FloatingLabelField(
+                        value = loginId,
+                        onValueChange = { loginId = it },
+                        label = "账号",
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Next,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    FloatingLabelField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "密码",
+                        isPassword = true,
+                        imeAction = ImeAction.Done,
+                    )
+
+                    // 注册与忘记密码并排一行：左注册、右忘记密码，和输入框左右缘对齐
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "注册患者账号",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Pine,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    onNavigate("signup")
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
                         Text(
                             "忘记密码？",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Pine,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PineSoft,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    onNavigate("forgot")
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    }
+                } else {
+                    FloatingLabelField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = "邮箱",
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    // 验证码框与邮箱框同宽，「获取验证码」作为框内右侧后缀，右缘对齐
+                    val counting = codeCountdown > 0
+                    FloatingLabelField(
+                        value = emailCode,
+                        onValueChange = { emailCode = it },
+                        label = "邮箱验证码",
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                        trailing = {
+                            Text(
+                                if (counting) "${codeCountdown}s" else "获取验证码",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (counting) Muted else Pine,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .padding(end = 14.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !counting) {
+                                        focusManager.clearFocus()
+                                        formError = null
+                                        vm.sendLoginEmailCode(email) { ok, msg ->
+                                            codeHint = if (ok) "验证码已发送 · 演示环境固定为 000000" else msg
+                                            if (ok) codeCountdown = 60 else formError = msg
+                                        }
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                            )
+                        },
+                    )
+                    codeHint?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (it.startsWith("验证码已发送")) PineSoft else MaterialTheme.colorScheme.error,
                         )
                     }
                 }
 
-                if (ui.captchaRequired) {
+                if (loginMode == "PASSWORD" && ui.captchaRequired) {
                     Spacer(Modifier.height(14.dp))
                     Text(
                         "请输入图形验证码",
@@ -279,7 +394,20 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
+                HisAgreementRow(
+                    checked = agreed,
+                    onCheckedChange = {
+                        agreed = it
+                        if (it) agreeError = false
+                    },
+                    onOpenTerms = { legalDoc = TERMS to TERMS_BODY },
+                    onOpenPrivacy = { legalDoc = PRIVACY to PRIVACY_BODY },
+                    modifier = Modifier.fillMaxWidth(),
+                    // 协议链接单独占一行，实名说明另起一行，避免窄屏把「实名信息仅」拆成两半
+                    suffix = "\n实名信息仅用于院内建档。",
+                )
+                Spacer(Modifier.height(16.dp))
                 if (ui.busy) {
                     Box(
                         modifier = Modifier
@@ -298,36 +426,61 @@ fun LoginScreen(
                 } else {
                     HisPrimaryButton(
                         text = "登 录",
-                        onClick = { vm.login(loginId, password, false, captchaInput.ifBlank { null }) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            formError = null
+                            when {
+                                !agreed -> {
+                                    agreeError = true
+                                }
+
+                                loginMode == "EMAIL_CODE" -> {
+                                    if (email.isBlank()) {
+                                        formError = "请输入邮箱"
+                                    } else if (emailCode.isBlank()) {
+                                        formError = "请输入邮箱验证码"
+                                    } else {
+                                        agreeError = false
+                                        vm.login(
+                                            loginId = email,
+                                            password = "",
+                                            demoMode = false,
+                                            method = "EMAIL_CODE",
+                                            emailCode = emailCode,
+                                            // v1 接口缺省按员工入口，邮箱账号这里显式走患者端
+                                            portal = "patient",
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    agreeError = false
+                                    vm.login(loginId, password, false, captchaInput.ifBlank { null })
+                                }
+                            }
+                        },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("还没有账号？", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    Text(
-                        "注册患者账号",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Pine,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .clickable { onNavigate("signup") },
-                    )
+
+                // 错误提示统一放在按钮下方居中，避免占位跳动影响按钮位置
+                val errorText = when {
+                    agreeError -> "请先阅读并勾选同意《服务协议》与《隐私政策》"
+                    !formError.isNullOrBlank() -> formError
+                    !ui.message.isNullOrBlank() -> ui.message
+                    else -> null
                 }
-                Spacer(Modifier.height(10.dp))
-                if (ui.message != null) {
+                if (errorText != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        ui.message ?: "",
+                        errorText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
+
+                }
         }
 
         Column(modifier = Modifier.padding(horizontal = 22.dp).offset(y = (-14).dp)) {
@@ -342,7 +495,52 @@ fun LoginScreen(
             Spacer(Modifier.height(20.dp))
         }
     }
+
+    legalDoc?.let { (title, body) ->
+        AlertDialog(
+            onDismissRequest = { legalDoc = null },
+            containerColor = Paper,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(24.dp),
+            titleContentColor = Pine,
+            textContentColor = Ink,
+            title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = Ink)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { legalDoc = null }) {
+                    Text("我知道了", color = Pine, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
 }
+
+private const val TERMS = "服务协议"
+private const val PRIVACY = "隐私政策"
+
+private const val TERMS_BODY =
+    "一、项目性质\n" +
+        "蓉城医家（蓉城医枢 HIS）为教学演示项目，仅用于展示医院信息系统的挂号、建档与智能分诊流程，不提供真实医疗服务，也不能替代医生面诊。\n\n" +
+        "二、使用规则\n" +
+        "1. 请按真实情况填写就诊人信息，信息不实可能影响分诊结果。\n" +
+        "2. 请妥善保管账号与密码，不要与他人共用。\n" +
+        "3. 症状描述中请只填写与就诊相关的内容，不要填写身份证号、银行卡号等无关敏感信息。\n\n" +
+        "三、免责说明\n" +
+        "分诊结果为系统依据本地模型与规则给出的参考建议。出现胸痛、呼吸困难、意识障碍、大出血等急危重症，请立即拨打 120 或前往急诊。"
+
+private const val PRIVACY_BODY =
+    "一、我们收集什么\n" +
+        "建档与分诊所必需的信息：姓名、性别、出生日期、年龄、就诊卡号、居住地址、邮箱与手机号，以及您主动填写的症状描述。\n\n" +
+        "二、信息怎么用\n" +
+        "实名信息仅用于院内建档、就诊记录关联与分诊，不对外提供、不用于商业广告或其他用途。\n\n" +
+        "三、您的权利\n" +
+        "您可以随时查看并更正本人信息；如需删除账号或更正实名信息，请联系院内管理员处理。\n\n" +
+        "四、数据安全\n" +
+        "账号数据由管理员统一维护，密码以加密方式存储，演示环境的就诊数据仅用于功能验证。"
 
 @Composable
 private fun FloatingLabelField(
@@ -352,30 +550,40 @@ private fun FloatingLabelField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
-        singleLine = true,
-        shape = RoundedCornerShape(18.dp),
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        modifier = Modifier.fillMaxWidth(),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            focusedBorderColor = Pine,
-            unfocusedBorderColor = LineColor,
-            disabledBorderColor = LineColor,
-            focusedTextColor = Ink,
-            unfocusedTextColor = Ink,
-            focusedLabelColor = Pine,
-            unfocusedLabelColor = Muted,
-            cursorColor = Pine,
-        ),
-    )
+    // 网上通用登录表单的写法：小号标签在上，输入框在下，标签不会随输入内容消失
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted,
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            modifier = Modifier.fillMaxWidth(),
+            trailingIcon = trailing,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Paper,
+                unfocusedContainerColor = CreamDeep.copy(alpha = 0.45f),
+                disabledContainerColor = CreamDeep.copy(alpha = 0.45f),
+                focusedBorderColor = Pine,
+                unfocusedBorderColor = LineColor,
+                disabledBorderColor = LineColor,
+                focusedTextColor = Ink,
+                unfocusedTextColor = Ink,
+                cursorColor = Pine,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -407,4 +615,5 @@ private fun PillField(
         ),
     )
 }
+
 

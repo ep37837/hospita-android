@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -66,6 +67,7 @@ import com.rongchengyishu.his.ui.screens.NotificationsScreen
 import com.rongchengyishu.his.ui.screens.MedicationScreen
 import com.rongchengyishu.his.ui.screens.PharmacyScreen
 import com.rongchengyishu.his.ui.screens.ProfileScreen
+import com.rongchengyishu.his.ui.screens.QrScanScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
@@ -362,6 +364,22 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                     ProfileScreen(ui, vm) { nav.navigate(it) }
                 }
             }
+            // 扫一扫确认登录电脑网页端：全屏相机页，不带外层顶部栏
+            composable("qr-scan") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    QrScanScreen(
+                        ui = ui,
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onNeedLogin = {
+                            nav.navigate("login") {
+                                popUpTo(rootRoute) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
+            }
             composable("triage") {
                 Frame("智能分诊", onBack = { nav.popBackStack() }) {
                     TriageScreen(ui, vm) {
@@ -422,35 +440,33 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("consult") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) { RemoteConsultScreen(ui, vm) }
+                    // 在线咨询页自带绿色页头，不需要外层返回箭头模块
+                    RemoteConsultScreen(ui, vm)
                 }
             }
             composable("consult/{threadId}") { entry ->
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) {
-                        RemoteConsultScreen(
-                            ui = ui,
-                            vm = vm,
-                            initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
-                            onCloseThread = { nav.popBackStack() },
-                        )
-                    }
+                    RemoteConsultScreen(
+                        ui = ui,
+                        vm = vm,
+                        initialThreadId = entry.arguments?.getString("threadId")?.toIntOrNull(),
+                        onCloseThread = { nav.popBackStack() },
+                    )
                 }
             }
             composable("notifications") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) {
-                        NotificationsScreen(
-                            ui,
-                            onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
-                            onOpenMedication = {
-                                nav.navigate("medication") {
-                                    popUpTo(rootRoute) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
-                        )
-                    }
+                    // 消息中心不需要顶部返回箭头模块，整页直接由内容区铺满
+                    NotificationsScreen(
+                        ui,
+                        onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
+                        onOpenMedication = {
+                            nav.navigate("medication") {
+                                popUpTo(rootRoute) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
                 }
             }
             // 角色工作台是各自的一级页面，没有返回箭头
@@ -487,7 +503,15 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
         }
     }
         XiaorongAssistant(
-            visible = ui.session?.user?.roleCode.equals("PATIENT", true),
+            // 挂号选时段页底部是摘要卡与确认按钮，候诊叫号页是整页信息卡，我的预约页是列表卡片，
+            // 悬浮球都会压住内容；「我的」页是密集的功能列表，悬浮球会挡住右侧箭头与退出按钮，这里也隐藏。
+            // 注意 register 路由带可选参数，只能按前缀判断。
+            visible = ui.session?.user?.roleCode.equals("PATIENT", true) &&
+                !route.orEmpty().startsWith("register") &&
+                !route.orEmpty().startsWith("queue") &&
+                !route.orEmpty().startsWith("appointments") &&
+                !route.orEmpty().startsWith("qr-scan") &&
+                route.orEmpty() != "profile",
             currentRoute = route,
             ctx = xrCtx,
             onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },
@@ -501,9 +525,18 @@ private fun Frame(
     onBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    // 外层 Scaffold 已经把状态栏 / 导航栏的 insets 算进 padding，
+    // 这里再让内层 Scaffold 和 TopAppBar 各消费一次就会顶出一大块空白。
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { HisTopBar(title = title, onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            HisTopBar(
+                title = title,
+                onBack = onBack,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
+        },
     ) { inner ->
         Box(modifier = Modifier.fillMaxSize().padding(inner)) { content() }
     }

@@ -14,16 +14,25 @@ import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.RegistrationCreateDto
+import com.rongchengyishu.his.data.model.isWaiting
+import com.rongchengyishu.his.data.model.toAppointment
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.QueueNode
+import com.rongchengyishu.his.data.model.QrConfirmRequestDto
+import com.rongchengyishu.his.data.model.QrScanRequestDto
+import com.rongchengyishu.his.data.model.QrStatusDto
 import com.rongchengyishu.his.data.model.QueueTicket
-import com.rongchengyishu.his.data.model.ScheduleSlot
 import com.rongchengyishu.his.data.model.Session
+import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -49,6 +58,13 @@ import java.time.format.DateTimeFormatter
  * 服务端要求图形验证码（连续失败达阈值）：UI 需展示验证码并带上 captchaId / captchaCode 重试。
  */
 class CaptchaRequiredException(message: String) : Exception(message)
+
+/** 用药页一次刷新拿到的数据：fromServer=true 为后端真实用药计划，false 为本地演示数据。 */
+data class MedicationOverview(
+    val plans: List<MedicationPlan>,
+    val checkIns: List<CheckInRecord>,
+    val fromServer: Boolean,
+)
 
 /**
  * 数据仓储：
@@ -124,6 +140,10 @@ class HisRepository(
         captchaId: String? = null,
         captchaCode: String? = null,
         portal: String? = null,
+        /** PASSWORD / SMS_CODE / EMAIL_CODE，默认账号口令登录。 */
+        method: String = "PASSWORD",
+        emailCode: String? = null,
+        smsCode: String? = null,
     ): Pair<Session, Boolean> = withContext(Dispatchers.IO) {
         if (demoMode) {
             // 演示登录必须由用户显式开启演示模式，且真实校验演示口令。
@@ -136,8 +156,11 @@ class HisRepository(
                     password = password,
                     // 入口按账号形态推断；推不出来的交给后端匹配。
                     portal = portal ?: inferPortal(loginId.trim()),
+                    method = method,
                     captchaId = captchaId?.takeIf { it.isNotBlank() },
                     captchaCode = captchaCode?.takeIf { it.isNotBlank() },
+                    emailCode = emailCode?.takeIf { it.isNotBlank() },
+                    smsCode = smsCode?.takeIf { it.isNotBlank() },
                 ),
             )
         } catch (e: CancellationException) {
@@ -382,7 +405,37 @@ class HisRepository(
     fun departmentByCode(code: String): Department =
         DemoData.departments.firstOrNull { it.code == code } ?: DemoData.departments.last()
 
-    fun slots(doctorId: String): List<ScheduleSlot> = DemoData.slotsFor(doctorId)
+    /**
+     * 某医生某天的 30 分钟号源：在线时读后端真实排班（含余量、停用、已过时间），
+     * 离线或请求失败时用本地生成的 16 格兜底，保证演示链路不空。
+     */
+    suspend fun daySlots(
+        baseUrl: String,
+        online: Boolean,
+        doctorId: String,
+        date: String,
+    ): DaySlots = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val data = ApiFactory.api(baseUrl).daySlots(bearer, doctorId, date).data ?: error("无数据")
+                val cells = data.slots.orEmpty().mapNotNull { cell ->
+                    val time = cell.slotTime ?: return@mapNotNull null
+                    SlotCell(
+                        scheduleId = cell.scheduleId,
+                        time = time,
+                        label = cell.slotLabel ?: time,
+                        remaining = cell.remaining ?: 0,
+                        available = cell.available == true,
+                    )
+                }
+                if (cells.isEmpty()) error("号源为空")
+                DaySlots(date = data.workDate ?: date, slots = cells)
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        DemoData.daySlots(doctorId, date)
+    }
 
     /* ---------------- 智能分诊 ---------------- */
 
@@ -468,7 +521,7 @@ class HisRepository(
                         departmentName = "内科",
                         date = LocalDate.now().plusDays(1).toString(),
                         period = "上午 08:00-12:00",
-                        status = "已预约",
+                        status = "待就诊",
                         fee = 30,
                         queueNumber = "A012",
                     ),
@@ -477,9 +530,114 @@ class HisRepository(
         }
     }
 
-    suspend fun appointments(): List<Appointment> = store.appointments()
+    /**
+     * 我的预约：在线时读后端 /api/v1/registrations/mine/appointments（近 12 个月，含已取消：
+     * 诊室、取号码、退款与报告/处方数）；后端失败或离线时回落本地存储。
+     *
+     * <p>本地刚挂、尚未落到后端的预约（id 以 RG 开头）合并到列表最前，避免在线数据把新挂号吞掉。
+     */
+    suspend fun appointments(baseUrl: String, online: Boolean): List<Appointment> = withContext(Dispatchers.IO) {
+        val local = store.appointments()
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                ApiFactory.api(baseUrl).myAppointments(bearer).data.orEmpty().map { it.toAppointment() }
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        local.map { it.sanitized() }
+    }
 
-    suspend fun book(slot: ScheduleSlot, doctor: Doctor, department: Department): Appointment {
+    /**
+     * 旧版本地预约 JSON 缺少后加字段时，Gson 会绕过 Kotlin 默认值填入 null，
+     * 读取时统一归一成空串/默认值，避免页面空指针。
+     */
+    private fun Appointment.sanitized(): Appointment = copy(
+        doctorName = doctorName.orEmpty(),
+        doctorTitle = doctorTitle.orEmpty(),
+        departmentName = departmentName.orEmpty(),
+        date = date.orEmpty(),
+        period = period.orEmpty(),
+        status = listOfNotNull(status).firstOrNull { it.isNotBlank() } ?: "待就诊",
+        room = room.orEmpty(),
+        patientName = patientName.orEmpty(),
+        slotTime = slotTime.orEmpty(),
+        cancelTime = cancelTime.orEmpty(),
+    )
+
+    /**
+     * 挂号：在线且拿到真实排班号格（scheduleId）时走 POST /api/v1/registrations 真实占号；
+     * 业务拒绝（重复挂号 / 号源已满 / 时段不可用）把后端文案作为失败原因返回；
+     * 离线或网络异常回落本地演示预约，保证演示流程不断。
+     */
+    suspend fun book(
+        baseUrl: String,
+        online: Boolean,
+        date: String,
+        slot: SlotCell,
+        doctor: Doctor,
+        department: Department,
+    ): Result<Appointment> = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        val scheduleId = slot.scheduleId
+        if (online && bearer != null && scheduleId != null) {
+            val user = currentSession()?.user
+            val body = RegistrationCreateDto(
+                realname = user?.realName?.takeIf { it.isNotBlank() } ?: "患者",
+                gender = "男",
+                birthdate = "1990-01-01",
+                age = 30,
+                cardNumber = "000000000000000000",
+                homeAddress = "院内建档",
+                deptName = department.name,
+                doctorId = doctor.id,
+                registLevel = if (doctor.title.contains("主任")) "专家号" else "普通号",
+                isBook = "是",
+                registDate = date,
+                scheduleId = scheduleId,
+            )
+            try {
+                val res = ApiFactory.api(baseUrl).createRegistration(bearer, body)
+                if (!res.isSuccess) {
+                    return@withContext Result.failure(IllegalStateException(res.message ?: "挂号失败，请稍后重试"))
+                }
+                val created = res.data
+                return@withContext Result.success(
+                    Appointment(
+                        id = (created?.id ?: 0).toString(),
+                        doctorName = created?.doctorName ?: doctor.name,
+                        doctorTitle = created?.doctorTitle ?: doctor.title,
+                        departmentName = created?.deptName ?: department.name,
+                        date = created?.registDate ?: date,
+                        period = "${slot.period} ${slot.time}",
+                        status = "待就诊",
+                        fee = (created?.registfee ?: doctor.fee.toDouble()).toInt(),
+                        queueNumber = created?.queueLabel?.takeIf { it.isNotBlank() } ?: "--",
+                        patientName = user?.realName.orEmpty(),
+                        self = true,
+                        slotTime = slot.time,
+                    ),
+                )
+            } catch (e: retrofit2.HttpException) {
+                val msg = runCatching {
+                    val raw = e.response()?.errorBody()?.string()
+                    com.google.gson.JsonParser.parseString(raw).asJsonObject.get("message")?.asString
+                }.getOrNull()
+                return@withContext Result.failure(IllegalStateException(msg ?: "挂号失败，请稍后重试"))
+            } catch (_: Throwable) {
+                // 网络异常：回落本地演示预约
+            }
+        }
+        Result.success(bookLocal(date, slot, doctor, department))
+    }
+
+    /** 离线兜底：写本地存储并同步演示流转队列。 */
+    private suspend fun bookLocal(
+        date: String,
+        slot: SlotCell,
+        doctor: Doctor,
+        department: Department,
+    ): Appointment {
         val current = store.appointments().toMutableList()
         val queueNo = (current.size + 1).let { String.format("A%03d", it) }
         val appointment = Appointment(
@@ -487,11 +645,12 @@ class HisRepository(
             doctorName = doctor.name,
             doctorTitle = doctor.title,
             departmentName = department.name,
-            date = slot.date,
-            period = slot.period,
-            status = "已预约",
+            date = date,
+            period = "${slot.period} ${slot.time}",
+            status = "待就诊",
             fee = doctor.fee,
             queueNumber = queueNo,
+            slotTime = slot.time,
         )
         current.add(0, appointment)
         store.saveAppointments(current)
@@ -508,30 +667,262 @@ class HisRepository(
         return appointment
     }
 
-    suspend fun cancel(appointmentId: String) {
+    /**
+     * 取消预约：后端预约（纯数字 id）在线时调 DELETE /api/v1/registrations/{id} 真实退号并退款；
+     * 本地预约（RG 开头）只更新本地存储。返回是否成功。
+     */
+    suspend fun cancel(baseUrl: String, online: Boolean, appointmentId: String): Boolean {
+        if (appointmentId.all { it.isDigit() }) {
+            val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+            if (!online || bearer == null) return false
+            val response = runCatching {
+                ApiFactory.api(baseUrl).cancelRegistration(bearer, appointmentId.toInt())
+            }.getOrNull()
+            return response?.isSuccessful == true
+        }
         val updated = store.appointments().map {
             if (it.id == appointmentId) it.copy(status = "已取消") else it
         }
         store.saveAppointments(updated)
-        if (updated.none { it.status == "已预约" }) {
+        if (updated.none { it.isWaiting }) {
             currentSession()?.user?.let { DemoRxStore.cancelBooking(it.id) }
         }
+        return true
     }
 
-    suspend fun queue(): QueueTicket {
-        val active = store.appointments().firstOrNull { it.status == "已预约" }
-        val ahead = ((active?.queueNumber?.drop(1)?.toIntOrNull() ?: 1) - 1).coerceAtLeast(0)
+    /**
+     * 候诊叫号：在线时读后端 /api/v1/visits/mine/detail（真实叫号、预计时间、诊室与排队节点），
+     * 当天没有候诊号或离线时回落到本地演示数据，保证页面不空白。
+     */
+    suspend fun queue(baseUrl: String, online: Boolean): QueueTicket = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val data = ApiFactory.api(baseUrl).queueDetail(bearer).data ?: error("当天没有候诊号")
+                val myNumber = data.myNumber?.takeIf { it.isNotBlank() } ?: error("缺少我的号码")
+                QueueTicket(
+                    number = myNumber,
+                    departmentName = data.deptName ?: "—",
+                    doctorName = data.doctorName ?: "—",
+                    ahead = data.aheadCount ?: 0,
+                    estimateMinutes = data.estimatedMinutes ?: 0,
+                    status = data.myStatusLabel ?: "候诊",
+                    currentCalled = data.currentCalledLabel,
+                    estimatedAt = data.estimatedAt ?: "--:--",
+                    doctorTitle = data.doctorTitle.orEmpty(),
+                    room = data.room.orEmpty(),
+                    period = data.periodLabel.orEmpty(),
+                    patientName = data.patientName.orEmpty(),
+                    cardNumber = data.cardNumber.orEmpty(),
+                    nodes = data.nodes.orEmpty().mapNotNull { node ->
+                        val label = node.queueLabel ?: return@mapNotNull null
+                        QueueNode(
+                            label = label,
+                            status = node.status ?: "WAITING",
+                            caption = node.caption ?: node.statusLabel.orEmpty(),
+                            mine = node.mine == true,
+                        )
+                    },
+                )
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        localQueue()
+    }
+
+    /** 离线 / 未挂号时的候诊演示数据（取值对齐设计稿 08-候诊叫号）。 */
+    private suspend fun localQueue(): QueueTicket {
+        val active = store.appointments().firstOrNull { it.isWaiting }
+        val user = currentSession()?.user
         return QueueTicket(
-            number = active?.queueNumber ?: "A012",
-            departmentName = active?.departmentName ?: "内科",
-            doctorName = active?.doctorName ?: "张三",
-            ahead = ahead,
-            estimateMinutes = ahead * 6 + 4,
-            status = if (active == null) "未候诊" else "候诊中",
+            number = "A-0231",
+            departmentName = active?.departmentName ?: "心血管内科",
+            doctorName = active?.doctorName ?: "李明远",
+            ahead = 5,
+            estimateMinutes = 18,
+            status = "候诊",
+            currentCalled = "A-0186",
+            estimatedAt = "09:52",
+            doctorTitle = "主任医师",
+            room = "门诊二层 A 区 3 号诊室",
+            period = "09:30-10:00",
+            patientName = user?.realName ?: "张伟",
+            cardNumber = "2024 1106 26",
+            nodes = listOf(
+                QueueNode("A-0181", "PASSED", "已过号"),
+                QueueNode("A-0183", "PASSED", "已过号"),
+                QueueNode("A-0186", "CALLED", "叫号中"),
+                QueueNode("A-0231", "WAITING", "还有 5 位", mine = true),
+            ),
         )
     }
 
     /* ---------------- 用药 ---------------- */
+
+    /**
+     * 用药页数据：在线且后端有进行中的用药计划时，读真实计划 + 今日各剂次打卡状态
+     * （GET /medication-plans/mine 与 /mine/adherence）；否则回落本地演示流程（药房已配药才出计划）。
+     */
+    suspend fun medicationOverview(baseUrl: String, online: Boolean): MedicationOverview = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            val remote = runCatching {
+                val api = ApiFactory.api(baseUrl)
+                val plans = api.myMedicationPlans(bearer).data?.list.orEmpty()
+                    .filter { (it.status ?: "ACTIVE").equals("ACTIVE", ignoreCase = true) }
+                    .sortedBy { it.id ?: Int.MAX_VALUE }
+                if (plans.isEmpty()) return@runCatching null
+                val adh = api.medicationAdherence(bearer).data
+                val today = adh?.today?.date?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString()
+                val mapped = plans.map { p ->
+                    val per = (p.frequencyPerDay ?: 1).coerceIn(1, 4)
+                    val extras = listOfNotNull(
+                        p.dosage?.takeIf { it.isNotBlank() },
+                        p.frequencyLabel?.takeIf { it.isNotBlank() } ?: "每日 $per 次",
+                        p.unit?.takeIf { it.isNotBlank() }?.let { u -> "共 ${p.quantity ?: 1} $u" },
+                    )
+                    MedicationPlan(
+                        id = HIS_PLAN_PREFIX + (p.id ?: 0),
+                        name = p.medicationName.orEmpty(),
+                        dosage = extras.joinToString(" · "),
+                        timesPerDay = per,
+                        remark = p.instructions?.takeIf { it.isNotBlank() } ?: "按医嘱服用",
+                    )
+                }
+                // 后端保证按剂次顺序打卡：今日已服 N 剂即占第 1..N 格
+                val checks = adh?.doses.orEmpty()
+                    .filter { (it.status ?: "").equals("TAKEN", ignoreCase = true) }
+                    .groupBy { it.planId }
+                    .flatMap { (pid, list) ->
+                        list.sortedBy { it.time ?: "" }.mapIndexed { idx, d ->
+                            CheckInRecord(HIS_PLAN_PREFIX + pid, today, idx, d.time)
+                        }
+                    }
+                MedicationOverview(mapped, checks, fromServer = true)
+            }.getOrNull()
+            if (remote != null) return@withContext remote
+        }
+        MedicationOverview(medicationPlans(), checkIns(), fromServer = false)
+    }
+
+    /** 后端用药计划服药打卡：PUT /api/v1/medication-plans/{id}/check-in，失败时返回后端文案。 */
+    suspend fun checkInMedication(baseUrl: String, online: Boolean, planId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val id = planId.removePrefix(HIS_PLAN_PREFIX).toIntOrNull()
+                ?: return@withContext Result.failure(IllegalStateException("用药计划编号无效"))
+            val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+            if (!online || bearer == null) {
+                return@withContext Result.failure(IllegalStateException("当前离线，暂不能提交打卡，请连接院内服务后重试"))
+            }
+            try {
+                val res = ApiFactory.api(baseUrl).medicationCheckIn(bearer, id)
+                if (res.isSuccess) Result.success(Unit)
+                else Result.failure(IllegalStateException(res.message ?: "打卡失败，请稍后重试"))
+            } catch (e: HttpException) {
+                val msg = runCatching {
+                    val raw = e.response()?.errorBody()?.string()
+                    com.google.gson.JsonParser.parseString(raw).asJsonObject.get("message")?.asString
+                }.getOrNull()
+                Result.failure(IllegalStateException(msg ?: "打卡失败，请稍后重试"))
+            } catch (_: Throwable) {
+                Result.failure(IllegalStateException("网络异常，打卡失败，请稍后重试"))
+            }
+        }
+
+    /* ---------------- 扫码确认登录电脑网页端 ---------------- */
+
+    /** 是否处于本地演示模式：演示模式禁止扫码确认电脑端登录。 */
+    suspend fun demoMode(): Boolean = store.demoFlag()
+
+    /**
+     * App 扫码上报：POST /api/v1/auth/qr/scan，使用 App 当前登录令牌。
+     * ticket 为二维码原文，原样发送；失败抛带中文提示的 IllegalStateException。不打印 ticket / 令牌。
+     */
+    suspend fun qrScan(baseUrl: String, token: String, ticket: String, device: String?): QrStatusDto =
+        withContext(Dispatchers.IO) {
+            try {
+                val env = ApiFactory.api(baseUrl).qrScan(
+                    bearer(token),
+                    QrScanRequestDto(
+                        ticket = ticket,
+                        device = device?.trim()?.takeIf { it.isNotEmpty() },
+                    ),
+                )
+                if (!env.isSuccess) {
+                    throw IllegalStateException(qrErrorMessage(env.code, env.message ?: "扫码确认失败，请稍后重试"))
+                }
+                env.data ?: throw IllegalStateException("扫码结果为空，请重试")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(qrHttpMessage(e, "扫码确认失败，请稍后重试"), e)
+            } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: Exception) {
+                throw IllegalStateException(QR_NETWORK_ERROR, e)
+            }
+        }
+
+    /**
+     * App 确认 / 取消电脑端登录：POST /api/v1/auth/qr/confirm，使用 App 当前登录令牌。
+     * approve=true 确认登录，false 取消；失败抛带中文提示的 IllegalStateException。
+     */
+    suspend fun qrConfirm(baseUrl: String, token: String, ticket: String, approve: Boolean): QrStatusDto =
+        withContext(Dispatchers.IO) {
+            try {
+                val env = ApiFactory.api(baseUrl).qrConfirm(
+                    bearer(token),
+                    QrConfirmRequestDto(ticket = ticket, approve = approve),
+                )
+                if (!env.isSuccess) {
+                    throw IllegalStateException(qrErrorMessage(env.code, env.message ?: "确认登录失败，请稍后重试"))
+                }
+                env.data ?: throw IllegalStateException("确认结果为空，请重试")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(qrHttpMessage(e, "确认登录失败，请稍后重试"), e)
+            } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: Exception) {
+                throw IllegalStateException(QR_NETWORK_ERROR, e)
+            }
+        }
+
+    /** HTTP 非 2xx：解析后端信封，先按错误码映射中文文案，其次用后端 message，最后用兜底文案。 */
+    private fun qrHttpMessage(e: HttpException, fallback: String): String {
+        val payload = runCatching {
+            e.response()?.errorBody()?.string()?.let { Gson().fromJson(it, ApiEnvelope::class.java) }
+        }.getOrNull()
+        val mapped = qrErrorMessage(payload?.code, null)
+        if (mapped != null) return mapped
+        return payload?.message?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
+    companion object {
+        /** 后端用药计划在端内的 id 前缀，用来区分本地演示计划（RX- 开头）。 */
+        const val HIS_PLAN_PREFIX = "HIS-"
+
+        /** 电脑端登录二维码原文前缀：只校验前缀，内部字段不拆分不校验，整串作为 ticket 发送。 */
+        const val QR_LOGIN_PREFIX = "rcqr://login?t="
+
+        /** 扫码相关网络异常统一提示。 */
+        const val QR_NETWORK_ERROR = "网络异常，请检查服务端地址与网络后重试"
+
+        /**
+         * 扫码确认登录的错误码 → 中文提示映射。
+         * AUTH-418 二维码已过期 / AUTH-421 二维码无效 / AUTH-419 已使用或已取消 /
+         * AUTH-420 已被其他账号扫描 / AUTH-417 账号不属于该登录入口。
+         * 未命中的错误码返回 fallback（可空），由调用方决定使用后端 message 或兜底文案。
+         */
+        fun qrErrorMessage(code: String?, fallback: String?): String? = when (code?.trim()?.uppercase()) {
+            "AUTH-418", "AUTH-421" -> "二维码无效或已过期，请在电脑端刷新二维码"
+            "AUTH-419" -> "二维码已被使用或已取消，请在电脑端刷新后重试"
+            "AUTH-420" -> "该二维码已被其他账号扫描，请刷新电脑端二维码"
+            "AUTH-417" -> "当前账号不属于该登录入口，请切换电脑端入口或使用对应角色账号"
+            else -> fallback
+        }
+    }
 
     /**
      * 用药计划只来自「药房已配药」的就诊记录：

@@ -4,10 +4,11 @@ import com.rongchengyishu.his.data.model.ConsultMessage
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.MedicationPlan
-import com.rongchengyishu.his.data.model.ScheduleSlot
+import com.rongchengyishu.his.data.model.DaySlots
+import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.StatsOverview
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.LocalTime
 import kotlin.math.abs
 
 /**
@@ -75,23 +76,40 @@ object DemoData {
         Triple("H001", "patient_liu", "PATIENT") to "刘洋",
     )
 
-    private val periodNames = listOf("上午 08:00-12:00", "下午 14:00-17:30")
-
-    /** 为医生生成未来 3 天排班（演示用，稳定可复现）。 */
-    fun slotsFor(doctorId: String): List<ScheduleSlot> {
-        val formatter = DateTimeFormatter.ofPattern("MM-dd")
-        return (0..2).flatMap { offset ->
-            val date = LocalDate.now().plusDays(offset.toLong())
-            periodNames.mapIndexed { index, period ->
-                val seed = abs((doctorId.hashCode() * 31 + offset * 7 + index * 3)) % 18
-                ScheduleSlot(
-                    id = "$doctorId-$offset-$index",
-                    doctorId = doctorId,
-                    date = date.format(formatter) + if (offset == 0) "（今天）" else "",
-                    period = period,
-                    remaining = seed,
-                )
+    /**
+     * 号源格规则与后端 SlotWindows 一致：08:00–17:30 每 30 分钟一格，跳过 12:00–13:30 午休，
+     * 共 16 格（上午 8 格、下午 8 格）。
+     */
+    private val slotTimes: List<String> = run {
+        val times = mutableListOf<String>()
+        var minutes = 8 * 60
+        while (minutes < 17 * 60 + 30) {
+            if (minutes < 12 * 60 || minutes >= 13 * 60 + 30) {
+                times += String.format("%02d:%02d", minutes / 60, minutes % 60)
             }
+            minutes += 30
         }
+        times.toList()
+    }
+
+    /** 离线兜底：为医生某天生成 16 个 30 分钟号源格（稳定可复现）。 */
+    fun daySlots(doctorId: String, date: String): DaySlots {
+        val day = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now())
+        val today = LocalDate.now()
+        val now = LocalTime.now()
+        val slots = slotTimes.mapIndexed { index, time ->
+            val seed = abs(doctorId.hashCode() * 31 + day.dayOfYear * 7 + index * 13) % 5
+            val remaining = if (seed >= 3) 2 else seed
+            val past = day.isBefore(today) ||
+                (day == today && !LocalTime.parse(time).isAfter(now))
+            SlotCell(
+                scheduleId = 10_000 + day.dayOfYear * 100 + index,
+                time = time,
+                label = "$time-" + LocalTime.parse(time).plusMinutes(30),
+                remaining = remaining,
+                available = remaining > 0 && !past,
+            )
+        }
+        return DaySlots(date = day.toString(), slots = slots)
     }
 }
