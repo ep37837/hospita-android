@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -45,6 +43,8 @@ import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisGhostButton
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
+import com.rongchengyishu.his.ui.components.HisSegmentedTabs
+import com.rongchengyishu.his.ui.components.HisSoftChip
 import com.rongchengyishu.his.ui.components.LoadingBox
 import com.rongchengyishu.his.ui.components.Pill
 import com.rongchengyishu.his.ui.components.StatTile
@@ -114,20 +114,11 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("配药", "库存", "用药冲突").forEachIndexed { index, label ->
-                        FilterChip(
-                            selected = tab == index,
-                            onClick = { tab = index },
-                            label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Pine,
-                                selectedLabelColor = Mint,
-                                labelColor = Muted,
-                            ),
-                        )
-                    }
-                }
+                HisSegmentedTabs(
+                    options = listOf("配药", "库存", "用药冲突"),
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                )
             }
 
             when (tab) {
@@ -135,15 +126,10 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf<Pair<Int?, String>>(2 to "待发药", 3 to "已发药", null to "全部").forEach { (status, label) ->
-                                FilterChip(
+                                HisSoftChip(
+                                    label = label,
                                     selected = staff.regStatus == status,
                                     onClick = { vm.loadStaffRegistrations(status, keyword) },
-                                    label = { Text(label) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Pine,
-                                        selectedLabelColor = Mint,
-                                        labelColor = Muted,
-                                    ),
                                 )
                             }
                         }
@@ -195,25 +181,15 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                 1 -> {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            HisSoftChip(
+                                label = "全部 ${staff.inventoryTotal}",
                                 selected = !staff.inventoryLowOnly,
                                 onClick = { vm.loadInventory(false) },
-                                label = { Text("全部 ${staff.inventoryTotal}") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Pine,
-                                    selectedLabelColor = Mint,
-                                    labelColor = Muted,
-                                ),
                             )
-                            FilterChip(
+                            HisSoftChip(
+                                label = "只看低库存",
                                 selected = staff.inventoryLowOnly,
                                 onClick = { vm.loadInventory(true) },
-                                label = { Text("只看低库存") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Pine,
-                                    selectedLabelColor = Mint,
-                                    labelColor = Muted,
-                                ),
                             )
                         }
                     }
@@ -514,15 +490,10 @@ private fun AdjustInventoryOverlay(vm: AppViewModel, inv: InventoryItemDto, onCl
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("INBOUND" to "入库", "ADJUST" to "盘点", "RETURN" to "退库").forEach { (code, label) ->
-                        FilterChip(
+                        HisSoftChip(
+                            label = label,
                             selected = adjustType == code,
                             onClick = { adjustType = code },
-                            label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Pine,
-                                selectedLabelColor = Mint,
-                                labelColor = Muted,
-                            ),
                         )
                     }
                 }

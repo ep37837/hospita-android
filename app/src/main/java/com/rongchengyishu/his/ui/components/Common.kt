@@ -3,6 +3,7 @@ package com.rongchengyishu.his.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,8 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.ui.theme.CreamDeep
+import com.rongchengyishu.his.ui.theme.CreamOnPine
+import com.rongchengyishu.his.ui.theme.Ink
 import com.rongchengyishu.his.ui.theme.LineColor
 import com.rongchengyishu.his.ui.theme.LineSoft
+import com.rongchengyishu.his.ui.theme.Mint
 import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
@@ -342,4 +347,68 @@ fun PaperSurface(
             .background(Paper)
             .border(1.dp, LineSoft, RoundedCornerShape(26.dp)),
     ) { content() }
+}
+
+/** 主切换分段控件：浅米色胶囊轨道 + 深松绿选中块。 */
+@Composable
+fun HisSegmentedTabs(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(CreamDeep.copy(alpha = 0.75f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) Pine else Color.Transparent)
+                    .clickable { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) CreamOnPine else Muted,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+/** 次级筛选胶囊：未选中浅纸底细描边，选中薄荷底深松绿字。 */
+@Composable
+fun HisSoftChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(if (selected) Mint.copy(alpha = 0.55f) else Paper)
+            .border(1.dp, if (selected) Pine.copy(alpha = 0.35f) else LineColor, RoundedCornerShape(15.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) Pine else Muted,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
 }
