@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,7 +81,14 @@ fun StaffAccountsScreen(ui: AppUiState, vm: AppViewModel, onBack: (() -> Unit)? 
 
     Scaffold(
         containerColor = Cream,
-        topBar = { HisTopBar(title = "用户与角色", onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            HisTopBar(
+                title = "用户与角色",
+                onBack = onBack,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
+        },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(

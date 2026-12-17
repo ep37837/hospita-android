@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,7 +81,14 @@ fun ScheduleScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = Cream,
-        topBar = { HisTopBar(title = "排班与号源", onBack = onBack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            HisTopBar(
+                title = "排班与号源",
+                onBack = onBack,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
