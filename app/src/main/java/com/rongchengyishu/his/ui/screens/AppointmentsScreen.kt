@@ -131,7 +131,7 @@ fun AppointmentsScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
                 onOpenQueue = { onNavigate("queue") },
                 onCancel = { vm.cancelAppointment(item.id) },
                 onRebook = { onNavigate("register") },
-                onCheckIn = if (canCheckIn) ({ vm.checkInAppointment(item.id) }) else null,
+                onCheckIn = if (canCheckIn && !item.checkedIn) ({ vm.checkInAppointment(item.id) }) else null,
             )
         }
 
@@ -227,6 +227,7 @@ private fun AppointmentCard(
     }
 
     val (tagText, tagBg, tagColor) = when {
+        waiting && item.checkedIn -> Triple("已签到", Mint.copy(alpha = 0.26f), Pine)
         waiting -> Triple("待就诊", Mint.copy(alpha = 0.26f), Pine)
         cancelled -> Triple("已取消", RedSoft, BrandRed)
         expired -> Triple("已过期", Pine.copy(alpha = 0.06f), Muted)

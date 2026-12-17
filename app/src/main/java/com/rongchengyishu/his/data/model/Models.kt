@@ -299,6 +299,8 @@ data class Appointment(
     val cancelTime: String = "",
     val reportCount: Int = 0,
     val prescriptionCount: Int = 0,
+    /** 当天是否已自助签到（后端 check_in_at 非空）。 */
+    val checkedIn: Boolean = false,
 )
 
 /** 是否为待就诊（兼容旧本地数据里的「已预约」文案）。 */
@@ -325,6 +327,7 @@ data class MyAppointmentDto(
     @SerializedName("refundAmount") val refundAmount: Double? = null,
     @SerializedName("reportCount") val reportCount: Int? = null,
     @SerializedName("prescriptionCount") val prescriptionCount: Int? = null,
+    @SerializedName("checkedIn") val checkedIn: Boolean? = null,
 )
 
 fun MyAppointmentDto.toAppointment(): Appointment = Appointment(
@@ -347,6 +350,7 @@ fun MyAppointmentDto.toAppointment(): Appointment = Appointment(
     cancelTime = cancelTime.orEmpty(),
     reportCount = reportCount ?: 0,
     prescriptionCount = prescriptionCount ?: 0,
+    checkedIn = checkedIn ?: false,
 )
 
 /** POST /api/v1/registrations 请求体（在线挂号）。 */
