@@ -102,7 +102,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
         user?.let { userPrefs.avatarPath(it.id) }
     }
     val pickAvatar = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
     ) { uri ->
         val target = user
         if (uri != null && target != null) {
@@ -135,9 +135,8 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 avatarPath = avatarPath,
                 canPickAvatar = isPatient,
                 onPickAvatar = {
-                    pickAvatar.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
+                    // 走系统文件/相册选择器，可直接浏览相册里的任意图片
+                    pickAvatar.launch("image/*")
                 },
                 onEdit = { onNavigate("profile-edit") },
             )
