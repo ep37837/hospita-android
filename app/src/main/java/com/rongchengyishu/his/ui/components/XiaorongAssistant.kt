@@ -209,8 +209,8 @@ fun XiaorongAssistant(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
-        val elementW = with(density) { 92.dp.toPx() }
-        val elementH = with(density) { 140.dp.toPx() }
+        val elementW = with(density) { 46.dp.toPx() }
+        val elementH = with(density) { 70.dp.toPx() }
         val maxPull = with(density) { 96.dp.toPx() }
         val threshold = with(density) { 64.dp.toPx() }
         val containerW = constraints.maxWidth.toFloat()
@@ -235,7 +235,7 @@ fun XiaorongAssistant(
         ) {
             Box(
                 modifier = Modifier
-                    .size(92.dp, 140.dp)
+                    .size(46.dp, 70.dp)
                     .pointerInput(containerH, topBound, maxY, dockLeft, maxPull, threshold) {
                         detectDragGestures(
                             onDragStart = { expanded = false },
@@ -292,17 +292,17 @@ fun XiaorongAssistant(
                 // 拖出后才显示「小蓉」名牌
                 Text(
                     "小蓉",
-                    fontSize = 11.sp,
+                    fontSize = 8.sp,
                     color = Pine,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = 14.dp)
+                        .offset(y = 9.dp)
                         .graphicsLayer { alpha = progress }
-                        .shadow(4.dp, RoundedCornerShape(50))
+                        .shadow(2.dp, RoundedCornerShape(50))
                         .clip(RoundedCornerShape(50))
                         .background(Paper.copy(alpha = 0.96f))
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
                 )
                 // 长按菜单：切换左右侧、暂时收起、永久关闭
                 DropdownMenu(
