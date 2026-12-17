@@ -6,22 +6,44 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.rongchengyishu.his.data.CaptchaRequiredException
 import com.rongchengyishu.his.data.HisRepository
+import com.rongchengyishu.his.data.model.AccountStatsDto
+import com.rongchengyishu.his.data.model.AiResponseDto
+import com.rongchengyishu.his.data.model.AnalyticsRespDto
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
+import com.rongchengyishu.his.data.model.DiagnosisItemDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveRequestDto
+import com.rongchengyishu.his.data.model.MedicationConflictWarningDto
+import com.rongchengyishu.his.data.model.MedicationItemRequestDto
+import com.rongchengyishu.his.data.model.QueueBoardDto
+import com.rongchengyishu.his.data.model.DoctorMedicationAiRequestDto
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
 import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
+import com.rongchengyishu.his.data.model.DoctorDirItemDto
+import com.rongchengyishu.his.data.model.HourlyStatsDto
+import com.rongchengyishu.his.data.model.InventoryItemDto
+import com.rongchengyishu.his.data.model.MedicationConflictDto
 import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.PatientRegisterDto
+import com.rongchengyishu.his.data.model.PermissionDto
+import com.rongchengyishu.his.data.model.PharmacyStatsDto
+import com.rongchengyishu.his.data.model.PrescriptionDetailDto
 import com.rongchengyishu.his.data.model.QueueTicket
+import com.rongchengyishu.his.data.model.RegistrationRecordDto
+import com.rongchengyishu.his.data.model.RolePermissionsDto
+import com.rongchengyishu.his.data.model.ScheduleSummaryDto
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
+import com.rongchengyishu.his.data.model.StatsOverviewRespDto
 import com.rongchengyishu.his.data.model.TriageResult
 import com.rongchengyishu.his.data.model.User
+import com.rongchengyishu.his.data.model.UserSummaryDto
+import com.rongchengyishu.his.data.model.WorkbenchStatsDto
 import com.rongchengyishu.his.data.remote.ApiFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +83,59 @@ sealed interface QrLoginState {
     data class Failed(val message: String, val needLogin: Boolean = false) : QrLoginState
 }
 
+/** 员工端（药房 / 管理员）页面状态：全部来自后端真实接口。 */
+data class StaffUiState(
+    val loading: Boolean = false,
+    /* 医生 */
+    val queueBoard: QueueBoardDto? = null,
+    val queueLoading: Boolean = false,
+    val visitRecord: RegistrationRecordDto? = null,
+    val visitDiagnoses: List<DiagnosisItemDto> = emptyList(),
+    val visitPrescription: PrescriptionDetailDto? = null,
+    val visitLoading: Boolean = false,
+    val aiAdvice: AiResponseDto? = null,
+    val aiAdviceLoading: Boolean = false,
+    val actionBusy: Boolean = false,
+    /* 药房 */
+    val pharmacyStats: PharmacyStatsDto? = null,
+    val inventory: List<InventoryItemDto> = emptyList(),
+    val inventoryTotal: Long = 0,
+    val inventoryLowOnly: Boolean = false,
+    val conflicts: List<MedicationConflictDto> = emptyList(),
+    val conflictsTotal: Long = 0,
+    val regs: List<RegistrationRecordDto> = emptyList(),
+    val regsTotal: Long = 0,
+    val regStatus: Int? = 2,
+    val regKeyword: String = "",
+    val regPage: Int = 1,
+    val regsLoading: Boolean = false,
+    val prescription: PrescriptionDetailDto? = null,
+    val prescriptionRecord: RegistrationRecordDto? = null,
+    val prescriptionLoading: Boolean = false,
+    /* 管理员 */
+    val accountStats: AccountStatsDto? = null,
+    val users: List<UserSummaryDto> = emptyList(),
+    val usersTotal: Long = 0,
+    val usersRole: String? = null,
+    val usersPage: Int = 1,
+    val usersLoading: Boolean = false,
+    val permissions: List<PermissionDto> = emptyList(),
+    val roles: List<RolePermissionsDto> = emptyList(),
+    val permissionsLoading: Boolean = false,
+    val workbench: WorkbenchStatsDto? = null,
+    val overview: StatsOverviewRespDto? = null,
+    val analytics: AnalyticsRespDto? = null,
+    val hourly: HourlyStatsDto? = null,
+    val statsRange: String = "month",
+    val statsDays: Int = 14,
+    val statsLoading: Boolean = false,
+    val doctorsDir: List<DoctorDirItemDto> = emptyList(),
+    val schedules: List<ScheduleSummaryDto> = emptyList(),
+    val schedulesDoctorId: String? = null,
+    val schedulesDate: String? = null,
+    val schedulesLoading: Boolean = false,
+)
+
 data class AppUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
@@ -97,6 +172,8 @@ data class AppUiState(
     val staffAccounts: List<User> = emptyList(),
     /** 扫一扫确认登录电脑网页端的状态。 */
     val qrLogin: QrLoginState = QrLoginState.Idle,
+    /** 员工端（药房 / 管理员）页面状态。 */
+    val staff: StaffUiState = StaffUiState(),
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -388,23 +465,24 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
-    /** 管理员端：开通医生 / 药房账号。 */
+    /** 管理员端：开通医生 / 药房 / 管理员账号（后端要求手机号）。 */
     fun createStaffAccount(
         realName: String,
-        email: String,
+        phoneNumber: String,
         roleCode: String,
         deptName: String,
         registLevel: String,
         password: String,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
     ) {
-        val token = _ui.value.session?.token ?: return toast("请先登录管理员账号")
-        if (realName.isBlank()) return toast("请输入姓名")
-        if (!email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) return toast("请输入正确的邮箱")
+        val token = _ui.value.session?.token ?: run { onDone(false, "请先登录管理员账号"); return }
+        if (realName.isBlank()) return onDone(false, "请输入姓名")
+        if (!phoneNumber.trim().matches(Regex("^1\\d{10}$"))) return onDone(false, "请输入 11 位手机号")
         if (!password.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$"))) {
-            return toast("初始密码需 8~64 位且同时包含字母与数字")
+            return onDone(false, "初始密码需 8~64 位且同时包含字母与数字")
         }
         if (roleCode == "DOCTOR" && (deptName.isBlank() || registLevel.isBlank())) {
-            return toast("医生账号需填写科室与号别")
+            return onDone(false, "医生账号需填写科室与号别")
         }
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
@@ -414,7 +492,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     token = token,
                     body = StaffCreateDto(
                         realName = realName.trim(),
-                        email = email.trim().lowercase(),
+                        phoneNumber = phoneNumber.trim(),
                         password = password,
                         roleCode = roleCode,
                         deptName = deptName.trim().takeIf { it.isNotEmpty() },
@@ -422,11 +500,590 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     ),
                 )
             }.onSuccess { created ->
-                _ui.update { it.copy(busy = false, message = "已开通：${created.loginCode}（${created.roleLabel}）") }
-                loadStaffAccounts()
+                _ui.update { it.copy(busy = false) }
+                onDone(true, "")
+                toast("已开通：${created.loginCode}（${created.roleLabel}）")
+                loadUsersSummary()
+                loadAdminUsers(_ui.value.staff.usersRole)
             }.onFailure { error ->
-                _ui.update { it.copy(busy = false, message = "开通失败：${error.message}") }
+                _ui.update { it.copy(busy = false) }
+                onDone(false, error.message ?: "开通失败")
             }
+        }
+    }
+
+    /* ==================== 员工端（药房 / 管理员） ==================== */
+
+    private fun updateStaff(transform: (StaffUiState) -> StaffUiState) {
+        _ui.update { it.copy(staff = transform(it.staff)) }
+    }
+
+    /** 员工端接口统一前置校验：必须后端在线且非演示会话。 */
+    private fun staffSession(): Pair<String, String>? {
+        val state = _ui.value
+        val session = state.session
+        if (session == null) {
+            toast("请先登录员工账号")
+            return null
+        }
+        if (session.demo || state.config.demoMode) {
+            toast("演示模式仅支持患者端，请切换到后端服务器登录员工账号")
+            return null
+        }
+        return state.config.baseUrl to session.token
+    }
+
+    /* ---------- 医生：候诊叫号 / 接诊诊断处方 / AI 用药建议 ---------- */
+
+    fun loadDoctorHome(doctorId: String) {
+        loadQueue(doctorId)
+        loadStaffRegistrations(null, "")
+    }
+
+    fun loadQueue(doctorId: String, date: String? = null) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(queueLoading = true) }
+            runCatching { repo.queueBoard(base, token, doctorId, date) }
+                .onSuccess { board -> updateStaff { it.copy(queueBoard = board, queueLoading = false) } }
+                .onFailure { error ->
+                    updateStaff { it.copy(queueLoading = false) }
+                    toast("候诊队列加载失败：${error.message}")
+                }
+        }
+    }
+
+    private fun queueAction(verb: String, registId: Int, call: suspend (String, String, Int) -> QueueBoardDto) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(actionBusy = true) }
+            runCatching { call(base, token, registId) }
+                .onSuccess { board ->
+                    updateStaff { it.copy(queueBoard = board, actionBusy = false) }
+                    toast(verb)
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(actionBusy = false) }
+                    toast("${verb}失败：${error.message}")
+                }
+        }
+    }
+
+    fun queueCall(registId: Int) = queueAction("已叫号", registId) { b, t, id -> repo.queueCall(b, t, id) }
+
+    fun queuePass(registId: Int) = queueAction("已过号", registId) { b, t, id -> repo.queuePass(b, t, id) }
+
+    fun queueHold(registId: Int) = queueAction("已恢复候诊", registId) { b, t, id -> repo.queueHold(b, t, id) }
+
+    fun openVisit(record: RegistrationRecordDto) {
+        val (base, token) = staffSession() ?: return
+        updateStaff {
+            it.copy(
+                visitRecord = record,
+                visitDiagnoses = emptyList(),
+                visitPrescription = null,
+                visitLoading = true,
+                aiAdvice = null,
+            )
+        }
+        viewModelScope.launch {
+            val diag = runCatching { repo.diagnoses(base, token, record.id) }.getOrElse { emptyList() }
+            val rx = runCatching { repo.prescription(base, token, record.id) }.getOrNull()
+            updateStaff {
+                if (it.visitRecord?.id == record.id) {
+                    it.copy(visitDiagnoses = diag, visitPrescription = rx, visitLoading = false)
+                } else {
+                    it.copy(visitLoading = false)
+                }
+            }
+        }
+    }
+
+    fun closeVisit() = updateStaff {
+        it.copy(visitRecord = null, visitDiagnoses = emptyList(), visitPrescription = null, aiAdvice = null)
+    }
+
+    fun saveDiagnosis(
+        recordId: Int,
+        body: DiagnosisSaveRequestDto,
+        onDone: (Boolean, String, List<MedicationConflictWarningDto>) -> Unit = { _, _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端", emptyList())
+        viewModelScope.launch {
+            updateStaff { it.copy(actionBusy = true) }
+            runCatching { repo.saveDiagnosis(base, token, recordId, body) }
+                .onSuccess { result ->
+                    val updated = result.registration
+                    val warnings = result.warnings.orEmpty()
+                    updateStaff { s ->
+                        s.copy(
+                            actionBusy = false,
+                            visitRecord = updated ?: s.visitRecord,
+                            regs = if (updated == null) s.regs else s.regs.map { if (it.id == updated.id) updated else it },
+                        )
+                    }
+                    onDone(true, "", warnings)
+                    toast(
+                        if (warnings.isEmpty()) "接诊已保存，处方已进入药房待发药"
+                        else "接诊已保存，命中 ${warnings.size} 条用药冲突提示",
+                    )
+                    refreshCurrentRegs()
+                    updated?.doctorId?.takeIf { it.isNotBlank() }?.let { docId -> loadQueue(docId) }
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(actionBusy = false) }
+                    onDone(false, error.message ?: "接诊保存失败", emptyList())
+                }
+        }
+    }
+
+    fun savePrescription(recordId: Int, items: List<MedicationItemRequestDto>, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            updateStaff { it.copy(actionBusy = true) }
+            runCatching { repo.savePrescription(base, token, recordId, items) }
+                .onSuccess { detail ->
+                    updateStaff { it.copy(actionBusy = false, visitPrescription = detail) }
+                    onDone(true, "")
+                    toast("处方明细已保存")
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(actionBusy = false) }
+                    onDone(false, error.message ?: "处方保存失败")
+                }
+        }
+    }
+
+    fun requestDoctorAiAdvice(record: RegistrationRecordDto, diagnosis: String, symptomSummary: String) {
+        val (base, token) = staffSession() ?: return
+        if (symptomSummary.isBlank()) {
+            toast("请先填写主诉或症状摘要")
+            return
+        }
+        viewModelScope.launch {
+            updateStaff { it.copy(aiAdviceLoading = true, aiAdvice = null) }
+            runCatching {
+                repo.doctorMedicationAdvice(
+                    base, token,
+                    DoctorMedicationAiRequestDto(
+                        patientName = record.realname,
+                        gender = record.gender,
+                        age = record.age?.toString(),
+                        currentDiagnosis = diagnosis.takeIf { it.isNotBlank() },
+                        symptomSummary = symptomSummary.trim().take(500),
+                    ),
+                )
+            }.onSuccess { advice ->
+                updateStaff { it.copy(aiAdvice = advice, aiAdviceLoading = false) }
+            }.onFailure { error ->
+                updateStaff { it.copy(aiAdviceLoading = false) }
+                toast("AI 用药建议获取失败：${error.message}")
+            }
+        }
+    }
+
+    private fun refreshCurrentRegs() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch { refreshStaffRegs(base, token, 1) }
+    }
+
+    /* ---------- 药房：工作台 / 配药 ---------- */
+
+    fun loadPharmacyHome() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(loading = true) }
+            runCatching { repo.pharmacyStats(base, token) }
+                .onSuccess { stats -> updateStaff { it.copy(pharmacyStats = stats, loading = false) } }
+                .onFailure { error ->
+                    updateStaff { it.copy(loading = false) }
+                    toast("药房数据加载失败：${error.message}")
+                }
+            refreshStaffRegs(base, token, 1)
+        }
+    }
+
+    fun loadStaffRegistrations(status: Int?, keyword: String) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(regStatus = status, regKeyword = keyword, regPage = 1, regsLoading = true) }
+            refreshStaffRegs(base, token, 1)
+        }
+    }
+
+    /** 发药列表翻页（下一页追加）。 */
+    fun loadMoreStaffRegistrations() {
+        val (base, token) = staffSession() ?: return
+        val s = _ui.value.staff
+        if (s.regs.size.toLong() >= s.regsTotal) return
+        viewModelScope.launch { refreshStaffRegs(base, token, s.regPage + 1) }
+    }
+
+    private suspend fun refreshStaffRegs(base: String, token: String, page: Int) {
+        val s = _ui.value.staff
+        updateStaff { it.copy(regsLoading = true) }
+        runCatching { repo.staffRegistrations(base, token, s.regStatus, s.regKeyword, page, 50) }
+            .onSuccess { result ->
+                updateStaff {
+                    it.copy(
+                        regs = if (page <= 1) result.list.orEmpty() else it.regs + result.list.orEmpty(),
+                        regsTotal = result.total,
+                        regPage = page,
+                        regsLoading = false,
+                    )
+                }
+            }
+            .onFailure { error ->
+                updateStaff { it.copy(regsLoading = false) }
+                toast("处方列表加载失败：${error.message}")
+            }
+    }
+
+    fun openPrescription(record: RegistrationRecordDto) {
+        updateStaff { it.copy(prescriptionRecord = record, prescription = null, prescriptionLoading = true) }
+        val (base, token) = staffSession() ?: run {
+            updateStaff { it.copy(prescriptionLoading = false) }
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repo.prescription(base, token, record.id) }
+                .onSuccess { detail ->
+                    updateStaff { if (it.prescriptionRecord?.id == record.id) it.copy(prescription = detail, prescriptionLoading = false) else it.copy(prescriptionLoading = false) }
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(prescriptionLoading = false) }
+                    toast("处方明细加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun closePrescription() = updateStaff { it.copy(prescriptionRecord = null, prescription = null) }
+
+    fun dispenseRegistration(record: RegistrationRecordDto) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            runCatching { repo.dispenseRegistration(base, token, record.id) }
+                .onSuccess { updated ->
+                    _ui.update { it.copy(busy = false) }
+                    updateStaff { it.copy(prescriptionRecord = null, prescription = null) }
+                    toast("已发药：${updated.realname ?: "患者"}（${updated.prescriptionItemCount} 项处方）")
+                    runCatching { repo.pharmacyStats(base, token) }
+                        .onSuccess { stats -> updateStaff { it.copy(pharmacyStats = stats) } }
+                    loadInventory()
+                    refreshStaffRegs(base, token, 1)
+                }
+                .onFailure { error ->
+                    _ui.update { it.copy(busy = false) }
+                    toast("发药失败：${error.message}")
+                }
+        }
+    }
+
+    /* ---------- 药房：库存 / 冲突 ---------- */
+
+    fun loadInventory(lowOnly: Boolean = _ui.value.staff.inventoryLowOnly) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(inventoryLowOnly = lowOnly, loading = true) }
+            runCatching { repo.inventory(base, token, lowOnly.takeIf { it }, 1, 200) }
+                .onSuccess { result ->
+                    updateStaff { it.copy(inventory = result.list.orEmpty(), inventoryTotal = result.total, loading = false) }
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(loading = false) }
+                    toast("库存加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun loadConflicts() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching { repo.medicationConflicts(base, token, 1, 200) }
+                .onSuccess { result -> updateStaff { it.copy(conflicts = result.list.orEmpty(), conflictsTotal = result.total) } }
+                .onFailure { error -> toast("冲突字典加载失败：${error.message}") }
+        }
+    }
+
+    fun adjustInventory(
+        inventoryId: Int,
+        delta: Int,
+        adjustType: String,
+        reason: String,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        if (delta == 0) return onDone(false, "调整数量不能为 0")
+        viewModelScope.launch {
+            runCatching { repo.adjustInventory(base, token, inventoryId, delta, adjustType, reason) }
+                .onSuccess { res ->
+                    val name = res.inventory?.medicationName ?: "药品"
+                    toast("$name 库存已更新为 ${res.inventory?.stockQuantity ?: 0}")
+                    onDone(true, "")
+                    loadInventory()
+                    runCatching { repo.pharmacyStats(base, token) }
+                        .onSuccess { stats -> updateStaff { it.copy(pharmacyStats = stats) } }
+                }
+                .onFailure { error -> onDone(false, error.message ?: "库存调整失败") }
+        }
+    }
+
+    /* ---------- 管理员：工作台 / 用户与角色 ---------- */
+
+    fun loadAdminHome() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(loading = true) }
+            runCatching { repo.statsWorkbench(base, token, null) }
+                .onSuccess { wb -> updateStaff { it.copy(workbench = wb, loading = false) } }
+                .onFailure { error ->
+                    updateStaff { it.copy(loading = false) }
+                    toast("工作台加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun loadUsersSummary() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching { repo.userSummary(base, token) }
+                .onSuccess { stats -> updateStaff { it.copy(accountStats = stats) } }
+                .onFailure { error -> toast("账户统计加载失败：${error.message}") }
+        }
+    }
+
+    fun loadAdminUsers(roleCode: String? = _ui.value.staff.usersRole, more: Boolean = false) {
+        val (base, token) = staffSession() ?: return
+        val page = if (more) _ui.value.staff.usersPage + 1 else 1
+        viewModelScope.launch {
+            updateStaff {
+                it.copy(usersLoading = true, usersRole = if (more) it.usersRole else roleCode, usersPage = if (more) it.usersPage else 1)
+            }
+            runCatching { repo.usersPage(base, token, roleCode, page, 50) }
+                .onSuccess { result ->
+                    updateStaff {
+                        it.copy(
+                            users = if (more) it.users + result.list.orEmpty() else result.list.orEmpty(),
+                            usersTotal = result.total,
+                            usersPage = page,
+                            usersLoading = false,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(usersLoading = false) }
+                    toast("用户列表加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun updateUserRole(
+        id: Int,
+        roleCode: String,
+        enabled: Boolean,
+        deptName: String?,
+        registLevel: String?,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        if (roleCode == "DOCTOR" && (deptName.isNullOrBlank() || registLevel.isNullOrBlank())) {
+            return onDone(false, "医生角色需填写科室与号别")
+        }
+        viewModelScope.launch {
+            runCatching { repo.updateUser(base, token, id, roleCode, enabled, deptName, registLevel) }
+                .onSuccess {
+                    toast("已保存：${it.realName ?: "用户"}（${roleLabel(it.roleCode)}）")
+                    onDone(true, "")
+                    loadUsersSummary()
+                    loadAdminUsers(_ui.value.staff.usersRole)
+                }
+                .onFailure { error -> onDone(false, error.message ?: "保存失败") }
+        }
+    }
+
+    fun updateUserStatus(id: Int, status: String, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching { repo.updateUserStatus(base, token, id, status) }
+                .onSuccess {
+                    val label = when (status) { "ACTIVE" -> "已通过审核"; "REJECTED" -> "已驳回"; else -> "已置为待审核" }
+                    toast("${it.realName ?: "用户"}$label")
+                    onDone(true, "")
+                    loadUsersSummary()
+                    loadAdminUsers(_ui.value.staff.usersRole)
+                }
+                .onFailure { error -> onDone(false, error.message ?: "状态更新失败") }
+        }
+    }
+
+    fun roleLabel(code: String?): String = when (code?.uppercase()) {
+        "ADMIN" -> "管理员"
+        "DOCTOR" -> "医生"
+        "PHARMACIST" -> "药房"
+        "PATIENT" -> "患者"
+        else -> code.orEmpty()
+    }
+
+    /* ---------- 管理员：角色权限 ---------- */
+
+    fun loadRolesPermissions() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(permissionsLoading = true) }
+            val current = _ui.value.staff
+            val perms = runCatching { repo.permissions(base, token) }
+            val roles = runCatching { repo.roles(base, token) }
+            updateStaff {
+                it.copy(
+                    permissions = perms.getOrElse { current.permissions },
+                    roles = roles.getOrElse { current.roles },
+                    permissionsLoading = false,
+                )
+            }
+            if (perms.isFailure && roles.isFailure) {
+                toast("角色权限加载失败：${perms.exceptionOrNull()?.message ?: "请检查后端"}")
+            }
+        }
+    }
+
+    fun saveRolePermissions(code: String, perms: List<String>, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching { repo.updateRolePermissions(base, token, code, perms) }
+                .onSuccess { after ->
+                    updateStaff { s ->
+                        s.copy(roles = s.roles.map { if (it.roleCode == code) it.copy(permissions = after) else it })
+                    }
+                    onDone(true, "")
+                    toast("已保存「${roleLabel(code)}」权限，该角色用户需重新登录")
+                }
+                .onFailure { error -> onDone(false, error.message ?: "保存失败") }
+        }
+    }
+
+    /* ---------- 管理员：运营统计 ---------- */
+
+    fun loadAdminStats(range: String = _ui.value.staff.statsRange, days: Int = _ui.value.staff.statsDays) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(statsLoading = true, statsRange = range, statsDays = days) }
+            val overview = runCatching { repo.statsOverview(base, token, range) }
+            val analytics = runCatching { repo.statsAnalytics(base, token, days) }
+            val hourly = runCatching { repo.statsHourly(base, token, null) }
+            val pharmacy = runCatching { repo.pharmacyStats(base, token) }
+            updateStaff {
+                it.copy(
+                    overview = overview.getOrNull() ?: it.overview,
+                    analytics = analytics.getOrNull() ?: it.analytics,
+                    hourly = hourly.getOrNull() ?: it.hourly,
+                    pharmacyStats = pharmacy.getOrNull() ?: it.pharmacyStats,
+                    statsLoading = false,
+                )
+            }
+            if (overview.isFailure && analytics.isFailure) {
+                toast("统计数据加载失败：${overview.exceptionOrNull()?.message ?: "请检查后端"}")
+            }
+        }
+    }
+
+    /* ---------- 管理员：排班管理 ---------- */
+
+    fun loadDirectoryDoctors() {
+        if (_ui.value.staff.doctorsDir.isNotEmpty()) return
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching { repo.directoryDoctors(base, token) }
+                .onSuccess { list -> updateStaff { it.copy(doctorsDir = list) } }
+                .onFailure { error -> toast("医生目录加载失败：${error.message}") }
+        }
+    }
+
+    fun loadSchedules(doctorId: String?, date: String) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            updateStaff { it.copy(schedulesDoctorId = doctorId, schedulesDate = date, schedulesLoading = true) }
+            runCatching { repo.schedules(base, token, doctorId, date, date) }
+                .onSuccess { list ->
+                    updateStaff {
+                        if (it.schedulesDoctorId == doctorId && it.schedulesDate == date) {
+                            it.copy(schedules = list.sortedWith(compareBy({ s -> s.slotTime ?: "" })), schedulesLoading = false)
+                        } else it.copy(schedulesLoading = false)
+                    }
+                }
+                .onFailure { error ->
+                    updateStaff { it.copy(schedulesLoading = false) }
+                    toast("排班加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun generateSchedules(
+        doctorId: String,
+        workDate: String,
+        capacity: Int,
+        enabled: Boolean = true,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        if (doctorId.isBlank()) return onDone(false, "请先选择医生")
+        if (capacity !in 1..200) return onDone(false, "每格号源容量需在 1~200 之间")
+        viewModelScope.launch {
+            runCatching { repo.generateSchedules(base, token, doctorId, workDate, capacity, enabled) }
+                .onSuccess {
+                    onDone(true, "")
+                    toast("已生成 $workDate 的 16 个号源格（每格 $capacity 个）")
+                    loadSchedules(doctorId, workDate)
+                }
+                .onFailure { error ->
+                    onDone(false, error.message ?: "号源生成失败")
+                }
+        }
+    }
+
+    fun setScheduleEnabled(item: ScheduleSummaryDto, enabled: Boolean) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching {
+                repo.updateSchedule(
+                    base, token, item.id, item.doctorId.orEmpty(), item.workDate.orEmpty(),
+                    item.period, item.capacity, enabled, item.slotTime,
+                )
+            }.onSuccess {
+                toast("${item.slotLabel ?: item.slotTime.orEmpty()} 已${if (enabled) "启用" else "停用"}")
+                loadSchedules(_ui.value.staff.schedulesDoctorId, _ui.value.staff.schedulesDate ?: java.time.LocalDate.now().toString())
+            }.onFailure { toast("更新失败：${it.message}") }
+        }
+    }
+
+    fun deleteSchedule(item: ScheduleSummaryDto) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching { repo.deleteSchedule(base, token, item.id) }
+                .onSuccess {
+                    updateStaff { s -> s.copy(schedules = s.schedules.filterNot { it.id == item.id }) }
+                    toast("已删除 ${item.slotLabel ?: item.slotTime.orEmpty()} 号源格")
+                }
+                .onFailure { toast("删除失败：${it.message}") }
+        }
+    }
+
+    fun resetBackendDemo() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            runCatching { repo.resetBackendDemo(base, token) }
+                .onSuccess {
+                    _ui.update { it.copy(busy = false) }
+                    toast("后端演示数据已重置")
+                    loadAdminHome()
+                    loadUsersSummary()
+                    loadAdminUsers(_ui.value.staff.usersRole)
+                }
+                .onFailure {
+                    _ui.update { it.copy(busy = false) }
+                    toast("重置失败：${it.message}")
+                }
         }
     }
 

@@ -70,6 +70,8 @@ import com.rongchengyishu.his.ui.screens.ProfileScreen
 import com.rongchengyishu.his.ui.screens.QrScanScreen
 import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
+import com.rongchengyishu.his.ui.screens.RolePermissionsScreen
+import com.rongchengyishu.his.ui.screens.ScheduleScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.notify.MedicationReminder
 import com.rongchengyishu.his.data.chat.RealtimeChat
@@ -129,7 +131,7 @@ private fun roleHome(ui: AppUiState): String = when (ui.session?.user?.roleCode?
 /** 每个角色只看到自己的功能：看病相关入口仅出现在患者端。 */
 private fun tabsFor(ui: AppUiState): List<Tab> = when (ui.session?.user?.roleCode?.uppercase()) {
     "DOCTOR" -> listOf(
-        Tab("doctor", "处方", Icons.Filled.Medication),
+        Tab("doctor", "接诊", Icons.Filled.Medication),
         Tab("doctor-consult", "咨询", Icons.Filled.Forum),
         Tab("profile", "我的", Icons.Filled.Person),
     )
@@ -473,13 +475,13 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             // 角色工作台是各自的一级页面，没有返回箭头
             composable("doctor") {
-                GuestGuard(ui.guest, nav, rootRoute) { DoctorScreen(ui) { nav.navigate(it) } }
+                GuestGuard(ui.guest, nav, rootRoute) { DoctorScreen(ui, vm) { nav.navigate(it) } }
             }
             composable("doctor-consult") {
                 GuestGuard(ui.guest, nav, rootRoute) { RemoteDoctorConsultScreen(ui) }
             }
             composable("pharmacy") {
-                GuestGuard(ui.guest, nav, rootRoute) { PharmacyScreen(ui) }
+                GuestGuard(ui.guest, nav, rootRoute) { PharmacyScreen(ui, vm) }
             }
             composable("admin") {
                 GuestGuard(ui.guest, nav, rootRoute) { AdminScreen(ui, vm) { nav.navigate(it) } }
@@ -491,7 +493,17 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("stats") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("", onBack = { nav.popBackStack() }) { StatsScreen(ui) }
+                    Frame("", onBack = { nav.popBackStack() }) { StatsScreen(ui, vm) }
+                }
+            }
+            composable("schedule") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    ScheduleScreen(ui, vm, onBack = { nav.popBackStack() })
+                }
+            }
+            composable("permissions") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    RolePermissionsScreen(ui, vm, onBack = { nav.popBackStack() })
                 }
             }
             composable("settings") {

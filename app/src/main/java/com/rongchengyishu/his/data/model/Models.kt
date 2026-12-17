@@ -152,8 +152,7 @@ data class PatientRegisterResponseDto(
 
 data class StaffCreateDto(
     @SerializedName("realName") val realName: String,
-    @SerializedName("phoneNumber") val phoneNumber: String = "",
-    @SerializedName("email") val email: String,
+    @SerializedName("phoneNumber") val phoneNumber: String,
     @SerializedName("password") val password: String,
     @SerializedName("roleCode") val roleCode: String,
     @SerializedName("deptName") val deptName: String? = null,
@@ -199,6 +198,7 @@ data class User(
     val phoneNumber: String? = null,
     val email: String? = null,
     val doctorId: String? = null,
+    val enabled: Boolean = true,
 ) {
     val roleLabel: String
         get() = when (roleCode.uppercase()) {
@@ -209,7 +209,7 @@ data class User(
             else -> roleCode
         }
 
-    fun toDto() = UserSummaryDto(id, username, loginCode, realName, roleCode, true, phoneNumber, email, doctorId)
+    fun toDto() = UserSummaryDto(id, username, loginCode, realName, roleCode, enabled, phoneNumber, email, doctorId)
 
     companion object {
         fun from(dto: UserSummaryDto) = User(
@@ -221,6 +221,7 @@ data class User(
             phoneNumber = dto.phoneNumber,
             email = dto.email,
             doctorId = dto.doctorId,
+            enabled = dto.enabled ?: true,
         )
     }
 }

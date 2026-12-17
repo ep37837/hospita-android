@@ -26,6 +26,33 @@ import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
 import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
 import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
+import com.rongchengyishu.his.data.model.AccountStatsDto
+import com.rongchengyishu.his.data.model.AnalyticsRespDto
+import com.rongchengyishu.his.data.model.DaySlotBatchRequestDto
+import com.rongchengyishu.his.data.model.DiagnosisItemDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveRequestDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveResultDto
+import com.rongchengyishu.his.data.model.DoctorDirItemDto
+import com.rongchengyishu.his.data.model.DoctorMedicationAiRequestDto
+import com.rongchengyishu.his.data.model.PrescriptionSaveRequestDto
+import com.rongchengyishu.his.data.model.QueueBoardDto
+import com.rongchengyishu.his.data.model.HourlyStatsDto
+import com.rongchengyishu.his.data.model.InventoryAdjustRequestDto
+import com.rongchengyishu.his.data.model.InventoryAdjustResultDto
+import com.rongchengyishu.his.data.model.InventoryItemDto
+import com.rongchengyishu.his.data.model.MedicationConflictDto
+import com.rongchengyishu.his.data.model.PermissionDto
+import com.rongchengyishu.his.data.model.PharmacyStatsDto
+import com.rongchengyishu.his.data.model.PrescriptionDetailDto
+import com.rongchengyishu.his.data.model.RegistrationRecordDto
+import com.rongchengyishu.his.data.model.RolePermissionUpdateDto
+import com.rongchengyishu.his.data.model.RolePermissionsDto
+import com.rongchengyishu.his.data.model.ScheduleSummaryDto
+import com.rongchengyishu.his.data.model.ScheduleUpsertRequestDto
+import com.rongchengyishu.his.data.model.StatsOverviewRespDto
+import com.rongchengyishu.his.data.model.UserStatusRequestDto
+import com.rongchengyishu.his.data.model.UserUpdateRequestDto
+import com.rongchengyishu.his.data.model.WorkbenchStatsDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import okhttp3.OkHttpClient
@@ -142,6 +169,8 @@ interface HisApi {
     suspend fun users(
         @Header("Authorization") bearer: String,
         @Query("roleCode") roleCode: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 200,
     ): ApiEnvelope<PageResultDto<UserSummaryDto>>
 
     @POST("/api/v1/users")
@@ -149,6 +178,200 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: StaffCreateDto,
     ): ApiEnvelope<UserSummaryDto>
+
+    /* ---------------- 员工端：药房 / 管理员 ---------------- */
+
+    @GET("/api/v1/users/summary")
+    suspend fun userSummary(@Header("Authorization") bearer: String): ApiEnvelope<AccountStatsDto>
+
+    @PUT("/api/v1/users/{id}")
+    suspend fun updateUser(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: UserUpdateRequestDto,
+    ): ApiEnvelope<UserSummaryDto>
+
+    @PUT("/api/v1/users/{id}/status")
+    suspend fun updateUserStatus(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: UserStatusRequestDto,
+    ): ApiEnvelope<UserSummaryDto>
+
+    @GET("/api/v1/permissions")
+    suspend fun permissions(@Header("Authorization") bearer: String): ApiEnvelope<List<PermissionDto>>
+
+    @GET("/api/v1/roles")
+    suspend fun roles(@Header("Authorization") bearer: String): ApiEnvelope<List<RolePermissionsDto>>
+
+    @PUT("/api/v1/roles/{code}/permissions")
+    suspend fun updateRolePermissions(
+        @Header("Authorization") bearer: String,
+        @Path("code") code: String,
+        @Body body: RolePermissionUpdateDto,
+    ): ApiEnvelope<List<String>>
+
+    @GET("/api/v1/stats/pharmacy")
+    suspend fun pharmacyStats(@Header("Authorization") bearer: String): ApiEnvelope<PharmacyStatsDto>
+
+    @GET("/api/v1/stats/overview")
+    suspend fun statsOverview(
+        @Header("Authorization") bearer: String,
+        @Query("range") range: String = "month",
+    ): ApiEnvelope<StatsOverviewRespDto>
+
+    @GET("/api/v1/stats/analytics")
+    suspend fun statsAnalytics(
+        @Header("Authorization") bearer: String,
+        @Query("days") days: Int = 14,
+    ): ApiEnvelope<AnalyticsRespDto>
+
+    @GET("/api/v1/stats/workbench")
+    suspend fun statsWorkbench(
+        @Header("Authorization") bearer: String,
+        @Query("date") date: String? = null,
+    ): ApiEnvelope<WorkbenchStatsDto>
+
+    @GET("/api/v1/stats/hourly")
+    suspend fun statsHourly(
+        @Header("Authorization") bearer: String,
+        @Query("date") date: String? = null,
+    ): ApiEnvelope<HourlyStatsDto>
+
+    @GET("/api/v1/medications/inventory")
+    suspend fun inventory(
+        @Header("Authorization") bearer: String,
+        @Query("lowStock") lowStock: Boolean? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 200,
+    ): ApiEnvelope<PageResultDto<InventoryItemDto>>
+
+    @POST("/api/v1/medications/inventory/adjust")
+    suspend fun adjustInventory(
+        @Header("Authorization") bearer: String,
+        @Body body: InventoryAdjustRequestDto,
+    ): ApiEnvelope<InventoryAdjustResultDto>
+
+    @GET("/api/v1/medications/conflicts")
+    suspend fun medicationConflicts(
+        @Header("Authorization") bearer: String,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 200,
+    ): ApiEnvelope<PageResultDto<MedicationConflictDto>>
+
+    @GET("/api/v1/registrations")
+    suspend fun staffRegistrations(
+        @Header("Authorization") bearer: String,
+        @Query("status") status: Int? = null,
+        @Query("date") date: String? = null,
+        @Query("keyword") keyword: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 50,
+    ): ApiEnvelope<PageResultDto<RegistrationRecordDto>>
+
+    @GET("/api/v1/registrations/{id}/prescription")
+    suspend fun prescription(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<PrescriptionDetailDto>
+
+    @PUT("/api/v1/registrations/{id}/dispense")
+    suspend fun dispenseRegistration(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<RegistrationRecordDto>
+
+    /* ---------------- 员工端：医生候诊叫号 / 接诊诊断处方 ---------------- */
+
+    @GET("/api/v1/visits/queue")
+    suspend fun queueBoard(
+        @Header("Authorization") bearer: String,
+        @Query("doctorId") doctorId: String,
+        @Query("date") date: String? = null,
+    ): ApiEnvelope<QueueBoardDto>
+
+    @POST("/api/v1/visits/{registId}/call")
+    suspend fun queueCall(
+        @Header("Authorization") bearer: String,
+        @Path("registId") registId: Int,
+    ): ApiEnvelope<QueueBoardDto>
+
+    @POST("/api/v1/visits/{registId}/pass")
+    suspend fun queuePass(
+        @Header("Authorization") bearer: String,
+        @Path("registId") registId: Int,
+    ): ApiEnvelope<QueueBoardDto>
+
+    @POST("/api/v1/visits/{registId}/hold")
+    suspend fun queueHold(
+        @Header("Authorization") bearer: String,
+        @Path("registId") registId: Int,
+    ): ApiEnvelope<QueueBoardDto>
+
+    @PUT("/api/v1/registrations/{id}/diagnosis")
+    suspend fun saveDiagnosis(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: DiagnosisSaveRequestDto,
+    ): ApiEnvelope<DiagnosisSaveResultDto>
+
+    @GET("/api/v1/registrations/{id}/diagnoses")
+    suspend fun diagnoses(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<List<DiagnosisItemDto>>
+
+    @POST("/api/v1/registrations/{id}/prescription")
+    suspend fun savePrescription(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: PrescriptionSaveRequestDto,
+    ): ApiEnvelope<PrescriptionDetailDto>
+
+    @POST("/api/ai/doctor-medication-advice")
+    suspend fun doctorMedicationAdvice(
+        @Header("Authorization") bearer: String,
+        @Body body: DoctorMedicationAiRequestDto,
+    ): ApiEnvelope<AiResponseDto>
+
+    @GET("/api/v1/schedules")
+    suspend fun schedules(
+        @Header("Authorization") bearer: String,
+        @Query("doctorId") doctorId: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("enabled") enabled: Boolean? = null,
+    ): ApiEnvelope<List<ScheduleSummaryDto>>
+
+    @POST("/api/v1/schedules/batch")
+    suspend fun generateSchedules(
+        @Header("Authorization") bearer: String,
+        @Body body: DaySlotBatchRequestDto,
+    ): ApiEnvelope<Any>
+
+    @PUT("/api/v1/schedules/{id}")
+    suspend fun updateSchedule(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: ScheduleUpsertRequestDto,
+    ): ApiEnvelope<ScheduleSummaryDto>
+
+    @DELETE("/api/v1/schedules/{id}")
+    suspend fun deleteSchedule(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): Response<Unit>
+
+    @GET("/api/v1/doctors")
+    suspend fun directoryDoctors(
+        @Header("Authorization") bearer: String,
+        @Query("dept") dept: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 200,
+    ): ApiEnvelope<PageResultDto<DoctorDirItemDto>>
+
+    @POST("/api/v1/demo/reset")
+    suspend fun resetDemo(@Header("Authorization") bearer: String): ApiEnvelope<Any>
 
     @PUT("/api/v1/users/me/password")
     suspend fun changePassword(
