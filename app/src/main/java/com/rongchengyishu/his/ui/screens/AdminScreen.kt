@@ -16,6 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +29,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.Eyebrow
@@ -170,22 +177,22 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
 
         item { Text("管理功能", style = MaterialTheme.typography.titleMedium, color = Ink) }
         item {
-            AdminAction("👥", "用户与角色", "在册用户、角色调整、账号启停与开通职工账号") {
+            AdminAction(Icons.Rounded.Groups, "用户与角色", "在册用户、角色调整、账号启停与开通职工账号") {
                 onNavigate("staff")
             }
         }
         item {
-            AdminAction("📅", "排班与号源", "按医生与日期维护 16 个半小时号源格") {
+            AdminAction(Icons.Rounded.CalendarMonth, "排班与号源", "按医生与日期维护 16 个半小时号源格") {
                 onNavigate("schedule")
             }
         }
         item {
-            AdminAction("🔐", "角色权限", "配置四个内置角色的权限点（保存后该角色需重新登录）") {
+            AdminAction(Icons.Rounded.AdminPanelSettings, "角色权限", "配置四个内置角色的权限点（保存后该角色需重新登录）") {
                 onNavigate("permissions")
             }
         }
         item {
-            AdminAction("📊", "运营统计", "全院门诊量、接诊趋势、科室分布与药房统计") {
+            AdminAction(Icons.Rounded.QueryStats, "运营统计", "全院门诊量、接诊趋势、科室分布与药房统计") {
                 onNavigate("stats")
             }
         }
@@ -205,17 +212,22 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
 }
 
 @Composable
-private fun AdminAction(emoji: String, title: String, subtitle: String, onClick: () -> Unit) {
+private fun AdminAction(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     HisCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(Pine.copy(alpha = 0.1f)),
+                    .background(Pine),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(emoji, fontSize = 20.sp)
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(23.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
