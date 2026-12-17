@@ -171,10 +171,12 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                     }
                     if (staff.regs.size.toLong() < staff.regsTotal) {
                         item {
-                            HisGhostButton(
-                                text = if (staff.regsLoading) "加载中…" else "加载更多（共 ${staff.regsTotal} 条）",
-                                onClick = { if (!staff.regsLoading) vm.loadMoreStaffRegistrations() },
-                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                HisGhostButton(
+                                    text = if (staff.regsLoading) "加载中…" else "加载更多（共 ${staff.regsTotal} 条）",
+                                    onClick = { if (!staff.regsLoading) vm.loadMoreStaffRegistrations() },
+                                )
+                            }
                         }
                     }
                 }
