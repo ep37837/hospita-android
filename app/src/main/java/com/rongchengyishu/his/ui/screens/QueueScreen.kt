@@ -1,4 +1,4 @@
-﻿package com.rongchengyishu.his.ui.screens
+package com.rongchengyishu.his.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -115,7 +115,7 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                             .background(Brush.verticalGradient(listOf(PineDeep, Pine))),
                     )
                 }
-                Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 26.dp)) {
+                Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 0.dp, bottom = 26.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

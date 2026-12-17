@@ -622,3 +622,131 @@ data class NotificationSettings(
     val consult: Boolean = true,
     val system: Boolean = true,
 )
+/* ---------------- 医生工作台（真实接口） ---------------- */
+
+/** GET /api/v1/registrations 的挂号摘要（医生端列表）。 */
+data class DoctorRegDto(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("patientUserId") val patientUserId: Int? = null,
+    @SerializedName("realname") val realname: String = "",
+    @SerializedName("gender") val gender: String = "",
+    @SerializedName("age") val age: Int? = null,
+    @SerializedName("cardNumber") val cardNumber: String = "",
+    @SerializedName("deptName") val deptName: String = "",
+    @SerializedName("doctorName") val doctorName: String = "",
+    @SerializedName("doctorId") val doctorId: String = "",
+    @SerializedName("registDate") val registDate: String = "",
+    @SerializedName("slotTime") val slotTime: String? = null,
+    @SerializedName("visitState") val visitState: Int = 1,
+    @SerializedName("visitStateLabel") val visitStateLabel: String = "",
+    @SerializedName("diagnosis") val diagnosis: String? = null,
+    @SerializedName("registfee") val registfee: Double? = null,
+    @SerializedName("checkInAt") val checkInAt: String? = null,
+    @SerializedName("queueNo") val queueNo: Int? = null,
+    @SerializedName("queueLabel") val queueLabel: String? = null,
+)
+
+/** 药品库存（GET /api/v1/medications/inventory）。 */
+data class InventoryDrugDto(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("medicationName") val medicationName: String = "",
+    @SerializedName("specification") val specification: String = "",
+    @SerializedName("unit") val unit: String = "",
+    @SerializedName("unitPrice") val unitPrice: Double = 0.0,
+    @SerializedName("stockQuantity") val stockQuantity: Int = 0,
+    @SerializedName("lowStock") val lowStock: Boolean = false,
+    @SerializedName("usageNotes") val usageNotes: String = "",
+)
+
+/** 处方明细（写入 diagnosis / prescription）。 */
+data class MedicationItemDto(
+    @SerializedName("medicationInventoryId") val medicationInventoryId: Int? = null,
+    @SerializedName("medicationName") val medicationName: String,
+    @SerializedName("dosage") val dosage: String,
+    @SerializedName("quantity") val quantity: Int,
+    @SerializedName("frequencyCode") val frequencyCode: String,
+    @SerializedName("frequencyLabel") val frequencyLabel: String,
+    @SerializedName("frequencyPerDay") val frequencyPerDay: Int,
+    @SerializedName("instructions") val instructions: String? = null,
+    @SerializedName("unit") val unit: String? = null,
+    @SerializedName("unitPrice") val unitPrice: Double? = null,
+)
+
+data class DiagnosisSaveDto(
+    @SerializedName("diagnosis") val diagnosis: String,
+    @SerializedName("chiefComplaint") val chiefComplaint: String? = null,
+    @SerializedName("medicationItems") val medicationItems: List<MedicationItemDto> = emptyList(),
+    @SerializedName("drugPrice") val drugPrice: Double = 0.0,
+    @SerializedName("purchaseType") val purchaseType: Int = 0,
+)
+
+data class PrescriptionSaveDto(
+    @SerializedName("medicationItems") val medicationItems: List<MedicationItemDto>,
+)
+
+data class ConflictWarningDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("leftMedicationName") val leftMedicationName: String = "",
+    @SerializedName("rightMedicationName") val rightMedicationName: String = "",
+    @SerializedName("severity") val severity: String = "",
+    @SerializedName("guidance") val guidance: String = "",
+)
+
+data class DiagnosisSaveResultDto(
+    @SerializedName("warnings") val warnings: List<ConflictWarningDto>? = null,
+)
+
+/** 患者病历聚合（GET /api/v1/patients/{id}/medical-record）。 */
+data class MedicalRecordDto(
+    @SerializedName("patient") val patient: MedPatientBriefDto? = null,
+    @SerializedName("visits") val visits: List<MedVisitDto>? = null,
+)
+
+data class MedPatientBriefDto(
+    @SerializedName("userId") val userId: Int? = null,
+    @SerializedName("name") val name: String = "",
+    @SerializedName("gender") val gender: String = "",
+    @SerializedName("age") val age: Int? = null,
+    @SerializedName("allergyHistory") val allergyHistory: String = "",
+)
+
+data class MedVisitDto(
+    @SerializedName("registId") val registId: Int? = null,
+    @SerializedName("visitDate") val visitDate: String = "",
+    @SerializedName("deptName") val deptName: String = "",
+    @SerializedName("doctorName") val doctorName: String = "",
+    @SerializedName("visitStateLabel") val visitStateLabel: String = "",
+    @SerializedName("chiefComplaint") val chiefComplaint: String = "",
+    @SerializedName("diagnosis") val diagnosis: String = "",
+    @SerializedName("prescription") val prescription: String = "",
+)
+
+/** 医生排班（GET /api/v1/schedules）。 */
+data class ScheduleRowDto(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("doctorId") val doctorId: String = "",
+    @SerializedName("workDate") val workDate: String = "",
+    @SerializedName("periodLabel") val periodLabel: String = "",
+    @SerializedName("slotLabel") val slotLabel: String = "",
+    @SerializedName("capacity") val capacity: Int = 0,
+    @SerializedName("bookedCount") val bookedCount: Int = 0,
+    @SerializedName("remaining") val remaining: Int = 0,
+    @SerializedName("enabled") val enabled: Boolean = true,
+)
+
+/** AI 用药建议（POST /api/v1/ai/doctor-medication-advice）。 */
+data class DoctorAiRequestDto(
+    @SerializedName("patientName") val patientName: String,
+    @SerializedName("gender") val gender: String,
+    @SerializedName("age") val age: String,
+    @SerializedName("currentDiagnosis") val currentDiagnosis: String,
+    @SerializedName("symptomSummary") val symptomSummary: String,
+)
+
+data class DoctorAiResponseDto(
+    @SerializedName("primary") val primary: String? = null,
+    @SerializedName("secondary") val secondary: String? = null,
+    @SerializedName("tertiary") val tertiary: String? = null,
+    @SerializedName("rawContent") val rawContent: String? = null,
+    @SerializedName("source") val source: String? = null,
+)

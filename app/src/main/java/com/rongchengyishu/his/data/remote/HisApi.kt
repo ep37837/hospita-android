@@ -6,6 +6,15 @@ import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.DaySlotsDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveResultDto
+import com.rongchengyishu.his.data.model.DoctorAiRequestDto
+import com.rongchengyishu.his.data.model.DoctorAiResponseDto
+import com.rongchengyishu.his.data.model.DoctorRegDto
+import com.rongchengyishu.his.data.model.InventoryDrugDto
+import com.rongchengyishu.his.data.model.MedicalRecordDto
+import com.rongchengyishu.his.data.model.PrescriptionSaveDto
+import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.LoginResponseDto
 import com.rongchengyishu.his.data.model.MedicationAdherenceDto
@@ -171,6 +180,81 @@ interface HisApi {
     suspend fun resetPassword(
         @Body body: ResetPasswordRequestDto,
     ): ApiEnvelope<Unit>
+
+    /* ---------------- 医生工作台 ---------------- */
+
+    /** 医生接诊列表：status 1 待就诊 / 2 已看诊 / 3 已取药。 */
+    @GET("/api/v1/registrations")
+    suspend fun doctorRegistrations(
+        @Header("Authorization") bearer: String,
+        @Query("status") status: Int? = null,
+        @Query("date") date: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 30,
+    ): ApiEnvelope<PageResultDto<DoctorRegDto>>
+
+    /** 到诊签到：仅待就诊记录可签到，重复签到返回 BUS-105。 */
+    @POST("/api/v1/registrations/{id}/check-in")
+    suspend fun checkInRegistration(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<DoctorRegDto>
+
+    /** 保存接诊诊断与用药明细（返回结构化用药冲突提醒）。 */
+    @PUT("/api/v1/registrations/{id}/diagnosis")
+    suspend fun saveDiagnosis(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: DiagnosisSaveDto,
+    ): ApiEnvelope<DiagnosisSaveResultDto>
+
+    /** 保存处方明细。 */
+    @POST("/api/v1/registrations/{id}/prescription")
+    suspend fun savePrescription(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: PrescriptionSaveDto,
+    ): ApiEnvelope<Any>
+
+    /** 药品库存字典（按名称模糊搜索）。 */
+    @GET("/api/v1/medications/inventory")
+    suspend fun medicationInventory(
+        @Header("Authorization") bearer: String,
+        @Query("keyword") keyword: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 20,
+    ): ApiEnvelope<PageResultDto<InventoryDrugDto>>
+
+    /** 患者病历聚合：基本信息 + 历史就诊。 */
+    @GET("/api/v1/patients/{patientUserId}/medical-record")
+    suspend fun medicalRecord(
+        @Header("Authorization") bearer: String,
+        @Path("patientUserId") patientUserId: Int,
+    ): ApiEnvelope<MedicalRecordDto>
+
+    /** 我的排班：doctorId 传医生工号。 */
+    @GET("/api/v1/schedules")
+    suspend fun doctorSchedules(
+        @Header("Authorization") bearer: String,
+        @Query("doctorId") doctorId: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("enabled") enabled: Boolean? = true,
+    ): ApiEnvelope<List<ScheduleRowDto>>
+
+    /** AI 用药辅助建议（需登录，医生/药房/管理员）。 */
+    @POST("/api/ai/doctor-medication-advice")
+    suspend fun doctorMedicationAdvice(
+        @Header("Authorization") bearer: String,
+        @Body body: DoctorAiRequestDto,
+    ): ApiEnvelope<DoctorAiResponseDto>
+
+    /** 关闭咨询会话。 */
+    @PUT("/api/v1/consult-messages/{id}/close")
+    suspend fun closeConsultSession(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<Any>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

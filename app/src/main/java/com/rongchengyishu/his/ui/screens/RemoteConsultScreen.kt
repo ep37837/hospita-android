@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -201,7 +202,7 @@ fun RemoteConsultScreen(
 
 /** 医生端在线咨询（真实后端 + WebSocket 实时回复）。 */
 @Composable
-fun RemoteDoctorConsultScreen(ui: AppUiState) {
+fun RemoteDoctorConsultScreen(ui: AppUiState, vm: AppViewModel) {
     val session = ui.session ?: return
     val user = session.user
     var activeId by remember { mutableStateOf<Int?>(null) }
@@ -227,6 +228,16 @@ fun RemoteDoctorConsultScreen(ui: AppUiState) {
             otherLabel = active.patientName.ifBlank { "患者" },
             onBack = { activeId = null },
             onSend = { text -> RealtimeChat.sendMessage(active.id, text) },
+            quickReplies = listOf(
+                "请问这种症状持续多久了？",
+                "建议先到院做进一步检查。",
+                "请按处方用药，如有不适及时联系。",
+                "收到，我这边会持续关注你的情况。",
+            ),
+            onClose = {
+                vm.closeConsultSession(active.id)
+                activeId = null
+            },
         )
         return
     }
@@ -361,6 +372,8 @@ private fun ChatPane(
     otherLabel: String,
     onBack: () -> Unit,
     onSend: (String) -> Unit,
+    quickReplies: List<String> = emptyList(),
+    onClose: (() -> Unit)? = null,
 ) {
     var input by remember(sessionId) { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -387,9 +400,21 @@ private fun ChatPane(
                 modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 6.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = CreamOnPine, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, color = MintSoft, fontSize = 11.sp)
+            }
+            if (onClose != null) {
+                Text(
+                    "结束",
+                    color = CreamOnPine,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, CreamOnPine.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
         }
         LazyColumn(
@@ -405,6 +430,26 @@ private fun ChatPane(
                     otherLabel = otherLabel,
                     time = item.sentAt.take(16).replace('T', ' ').takeLast(5),
                 )
+            }
+        }
+        if (quickReplies.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().background(Paper),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(quickReplies) { q ->
+                    Text(
+                        q,
+                        color = Pine,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MintSoft)
+                            .clickable { onSend(q) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
         Row(

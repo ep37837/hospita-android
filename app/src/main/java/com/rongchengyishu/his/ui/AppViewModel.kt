@@ -10,12 +10,22 @@ import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
 import com.rongchengyishu.his.data.model.CheckInRecord
 import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.ConflictWarningDto
 import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
+import com.rongchengyishu.his.data.model.DiagnosisSaveDto
 import com.rongchengyishu.his.data.model.Doctor
+import com.rongchengyishu.his.data.model.DoctorAiRequestDto
+import com.rongchengyishu.his.data.model.DoctorAiResponseDto
+import com.rongchengyishu.his.data.model.DoctorRegDto
+import com.rongchengyishu.his.data.model.InventoryDrugDto
+import com.rongchengyishu.his.data.model.MedicalRecordDto
+import com.rongchengyishu.his.data.model.MedicationItemDto
 import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.PatientRegisterDto
+import com.rongchengyishu.his.data.model.PrescriptionSaveDto
 import com.rongchengyishu.his.data.model.QueueTicket
+import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.data.model.StaffCreateDto
@@ -29,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * 扫码确认登录电脑网页端的状态机：
@@ -97,6 +108,16 @@ data class AppUiState(
     val staffAccounts: List<User> = emptyList(),
     /** 扫一扫确认登录电脑网页端的状态。 */
     val qrLogin: QrLoginState = QrLoginState.Idle,
+    // ---- 医生工作台 ----
+    val doctorQueue: List<DoctorRegDto> = emptyList(),
+    val doctorQueueLoading: Boolean = false,
+    val doctorSchedules: List<ScheduleRowDto> = emptyList(),
+    val doctorRecord: MedicalRecordDto? = null,
+    val doctorRecordLoading: Boolean = false,
+    val doctorDrugs: List<InventoryDrugDto> = emptyList(),
+    val doctorAdvice: String? = null,
+    val doctorAdviceLoading: Boolean = false,
+    val doctorSaving: Boolean = false,
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -883,6 +904,148 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     }
 
     fun consumeMessage() = _ui.update { it.copy(message = null) }
+
+    /* ---------------- 医生工作台 ---------------- */
+
+    /** 加载今日接诊队列与未来 7 天排班；status 为空表示全部。 */
+    fun loadDoctorWorkbench(status: Int? = null) {
+        val state = _ui.value
+        val session = state.session ?: return
+        if (state.guest) return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            _ui.update { it.copy(doctorQueueLoading = true) }
+            val queue = runCatching {
+                repo.doctorRegistrations(baseUrl, session.token, status, null)
+            }.onFailure { toast(it.message ?: "加载接诊列表失败") }.getOrDefault(emptyList())
+            val today = LocalDate.now().toString()
+            val doctorId = session.user.doctorId?.takeIf { it.isNotBlank() } ?: session.user.loginCode
+            val schedules = runCatching {
+                repo.doctorSchedules(baseUrl, session.token, doctorId, today, LocalDate.now().plusDays(7).toString())
+            }.getOrDefault(emptyList())
+            _ui.update { it.copy(doctorQueue = queue, doctorSchedules = schedules, doctorQueueLoading = false) }
+        }
+    }
+
+    fun doctorCheckIn(id: Int, onChecked: () -> Unit = {}) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            runCatching { repo.checkInRegistration(baseUrl, session.token, id) }
+                .onSuccess {
+                    toast("${it.realname.ifBlank { "患者" }} 签到成功")
+                    onChecked()
+                }
+                .onFailure { toast(it.message ?: "签到失败") }
+            loadDoctorWorkbench()
+        }
+    }
+
+    fun loadDoctorRecord(patientUserId: Int) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            _ui.update { it.copy(doctorRecordLoading = true) }
+            val record = runCatching { repo.medicalRecord(baseUrl, session.token, patientUserId) }
+                .onFailure { toast(it.message ?: "加载病历失败") }
+                .getOrNull()
+            _ui.update { it.copy(doctorRecord = record, doctorRecordLoading = false) }
+        }
+    }
+
+    fun searchDoctorDrugs(keyword: String) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            val drugs = runCatching { repo.medicationInventory(baseUrl, session.token, keyword) }
+                .onFailure { toast(it.message ?: "加载药品失败") }
+                .getOrDefault(emptyList())
+            _ui.update { it.copy(doctorDrugs = drugs) }
+        }
+    }
+
+    fun requestDoctorAdvice(patientName: String, gender: String, age: String, diagnosis: String, symptom: String) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            _ui.update { it.copy(doctorAdviceLoading = true, doctorAdvice = null) }
+            val advice = runCatching {
+                repo.doctorMedicationAdvice(
+                    baseUrl,
+                    session.token,
+                    DoctorAiRequestDto(
+                        patientName = patientName,
+                        gender = gender,
+                        age = age,
+                        currentDiagnosis = diagnosis,
+                        symptomSummary = symptom,
+                    ),
+                )
+            }.onFailure { err ->
+                _ui.update { it.copy(doctorAdviceLoading = false) }
+                toast(err.message ?: "AI 建议生成失败")
+            }.getOrNull()
+            val text = advice?.primary?.takeIf { it.isNotBlank() }
+                ?: advice?.rawContent?.takeIf { it.isNotBlank() }
+                ?: advice?.secondary?.takeIf { it.isNotBlank() }
+            _ui.update { it.copy(doctorAdvice = text, doctorAdviceLoading = false) }
+        }
+    }
+
+    /** 保存诊断并发起真实处方；回调返回是否成功。 */
+    fun saveDoctorVisit(
+        regId: Int,
+        diagnosis: String,
+        items: List<MedicationItemDto>,
+        onDone: (Boolean) -> Unit,
+    ) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            var ok = true
+            var warnings = emptyList<ConflictWarningDto>()
+            runCatching {
+                warnings = repo.saveDiagnosis(baseUrl, session.token, regId, DiagnosisSaveDto(diagnosis, medicationItems = items, drugPrice = items.sumOf { (it.unitPrice ?: 0.0) * it.quantity }, purchaseType = 0))
+            }.onFailure {
+                ok = false
+                toast(it.message ?: "保存诊断失败")
+            }
+            if (ok && items.isNotEmpty()) {
+                runCatching {
+                    repo.savePrescription(baseUrl, session.token, regId, PrescriptionSaveDto(items))
+                }.onFailure {
+                    ok = false
+                    toast(it.message ?: "保存处方失败")
+                }
+            }
+            if (ok) {
+                val warning = warnings.firstOrNull()
+                toast(
+                    if (warning != null) "已保存，留意用药提醒：${warning.guidance}"
+                    else "接诊完成，处方已送药房"
+                )
+            }
+            _ui.update { it.copy(doctorSaving = false) }
+            if (ok) loadDoctorWorkbench()
+            onDone(ok)
+        }
+    }
+
+    fun closeConsultSession(id: Int) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val baseUrl = state.config.baseUrl
+        viewModelScope.launch {
+            runCatching { repo.closeConsultSession(baseUrl, session.token, id) }
+                .onSuccess { toast("会话已结束") }
+                .onFailure { toast(it.message ?: "关闭会话失败") }
+        }
+    }
 
     private fun toast(text: String) = _ui.update { it.copy(message = text) }
 

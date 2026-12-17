@@ -479,10 +479,10 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             // 角色工作台是各自的一级页面，没有返回箭头
             composable("doctor") {
-                GuestGuard(ui.guest, nav, rootRoute) { DoctorScreen(ui) { nav.navigate(it) } }
+                GuestGuard(ui.guest, nav, rootRoute) { DoctorScreen(ui, vm) { nav.navigate(it) } }
             }
             composable("doctor-consult") {
-                GuestGuard(ui.guest, nav, rootRoute) { RemoteDoctorConsultScreen(ui) }
+                GuestGuard(ui.guest, nav, rootRoute) { RemoteDoctorConsultScreen(ui, vm) }
             }
             composable("pharmacy") {
                 GuestGuard(ui.guest, nav, rootRoute) { PharmacyScreen(ui) }

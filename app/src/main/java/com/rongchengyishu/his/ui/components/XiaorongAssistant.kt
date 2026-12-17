@@ -126,8 +126,14 @@ fun XiaorongAssistant(
     var open by remember { mutableStateOf(false) }
     // 首页分诊气泡被叉掉后本次停留首页不再显示；离开首页后重置，下次进入首页重新弹出。
     var triageHintClosed by remember { mutableStateOf(false) }
-    LaunchedEffect(currentRoute) {
-        if (currentRoute != "home") triageHintClosed = false
+    LaunchedEffect(currentRoute, triageHintClosed) {
+        if (currentRoute != "home") {
+            triageHintClosed = false
+        } else if (!triageHintClosed) {
+            // 首页分诊气泡弹出 5 秒后自动消失
+            delay(5_000)
+            triageHintClosed = true
+        }
     }
     var messages by remember {
         mutableStateOf(listOf(ChatMessage(0, false, XiaorongBrain.opening(ctx, page))))

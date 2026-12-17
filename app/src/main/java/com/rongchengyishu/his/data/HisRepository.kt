@@ -14,7 +14,16 @@ import com.rongchengyishu.his.data.model.Appointment
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.CheckInRecord
+import com.rongchengyishu.his.data.model.ConflictWarningDto
 import com.rongchengyishu.his.data.model.ConsultMessage
+import com.rongchengyishu.his.data.model.DiagnosisSaveDto
+import com.rongchengyishu.his.data.model.DoctorAiRequestDto
+import com.rongchengyishu.his.data.model.DoctorAiResponseDto
+import com.rongchengyishu.his.data.model.DoctorRegDto
+import com.rongchengyishu.his.data.model.InventoryDrugDto
+import com.rongchengyishu.his.data.model.MedicalRecordDto
+import com.rongchengyishu.his.data.model.PrescriptionSaveDto
+import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
@@ -1037,4 +1046,81 @@ class HisRepository(
         DemoRxStore.reset()
         NotificationStore.reset()
     }
+
+    /* ---------------- 医生工作台（真实接口） ---------------- */
+
+    suspend fun doctorRegistrations(
+        baseUrl: String,
+        token: String,
+        status: Int?,
+        date: String?,
+    ): List<DoctorRegDto> = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).doctorRegistrations(bearer(token), status, date)
+        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载接诊列表失败"))
+        env.data?.list.orEmpty()
+    }
+
+    suspend fun checkInRegistration(baseUrl: String, token: String, id: Int): DoctorRegDto =
+        withContext(Dispatchers.IO) {
+            val env = ApiFactory.api(baseUrl).checkInRegistration(bearer(token), id)
+            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "签到失败"))
+            env.data ?: throw IllegalStateException("签到结果为空")
+        }
+
+    suspend fun saveDiagnosis(
+        baseUrl: String,
+        token: String,
+        id: Int,
+        body: DiagnosisSaveDto,
+    ): List<ConflictWarningDto> = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).saveDiagnosis(bearer(token), id, body)
+        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "保存诊断失败"))
+        env.data?.warnings.orEmpty()
+    }
+
+    suspend fun savePrescription(
+        baseUrl: String,
+        token: String,
+        id: Int,
+        body: PrescriptionSaveDto,
+    ) = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).savePrescription(bearer(token), id, body)
+        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "保存处方失败"))
+    }
+
+    suspend fun medicationInventory(baseUrl: String, token: String, keyword: String?): List<InventoryDrugDto> =
+        withContext(Dispatchers.IO) {
+            val env = ApiFactory.api(baseUrl).medicationInventory(bearer(token), keyword?.takeIf { it.isNotBlank() })
+            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载药品字典失败"))
+            env.data?.list.orEmpty()
+        }
+
+    suspend fun medicalRecord(baseUrl: String, token: String, patientUserId: Int): MedicalRecordDto =
+        withContext(Dispatchers.IO) {
+            val env = ApiFactory.api(baseUrl).medicalRecord(bearer(token), patientUserId)
+            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载患者病历失败"))
+            env.data ?: throw IllegalStateException("患者病历为空")
+        }
+
+    suspend fun doctorSchedules(baseUrl: String, token: String, doctorId: String?, from: String?, to: String?): List<ScheduleRowDto> =
+        withContext(Dispatchers.IO) {
+            val env = ApiFactory.api(baseUrl).doctorSchedules(bearer(token), doctorId, from, to)
+            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载排班失败"))
+            env.data.orEmpty()
+        }
+
+    suspend fun doctorMedicationAdvice(baseUrl: String, token: String, body: DoctorAiRequestDto): DoctorAiResponseDto =
+        withContext(Dispatchers.IO) {
+            val env = ApiFactory.api(baseUrl).doctorMedicationAdvice(bearer(token), body)
+            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "AI 建议生成失败"))
+            env.data ?: throw IllegalStateException("AI 建议为空")
+        }
+
+    suspend fun closeConsultSession(baseUrl: String, token: String, id: Int) = withContext(Dispatchers.IO) {
+        val env = ApiFactory.api(baseUrl).closeConsultSession(bearer(token), id)
+        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "关闭会话失败"))
+    }
+
+    private fun friendly(code: String?, message: String?, fallback: String): String =
+        message?.takeIf { it.isNotBlank() } ?: fallback
 }

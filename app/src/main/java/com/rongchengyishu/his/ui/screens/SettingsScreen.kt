@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.data.remote.ApiFactory
@@ -34,6 +35,7 @@ import com.rongchengyishu.his.ui.components.DividerLine
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.InfoRow
 import com.rongchengyishu.his.ui.components.Pill
+import com.rongchengyishu.his.ui.components.XiaorongPrefs
 
 @Composable
 fun SettingsScreen(ui: AppUiState, vm: AppViewModel) {
@@ -92,6 +94,26 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel) {
                     )
                 }
                 Switch(checked = demoMode, onCheckedChange = { demoMode = it })
+            }
+            Spacer(Modifier.height(12.dp))
+            val context = LocalContext.current
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("显示小蓉助手", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "攀附在屏幕侧边的小蓉，长按可切换左右侧或暂时收起",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = !XiaorongPrefs.hidden,
+                    onCheckedChange = { XiaorongPrefs.setHidden(context, !it) },
+                )
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
