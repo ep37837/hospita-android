@@ -6,6 +6,8 @@ import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
+import com.rongchengyishu.his.data.model.MedicalRecordDto
+import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.AdviceRequestDto
 import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
@@ -582,7 +584,7 @@ class HisRepository(
             val remote = runCatching {
                 ApiFactory.api(baseUrl).myAppointments(bearer).data.orEmpty().map { it.toAppointment() }
             }.getOrNull()
-            if (remote != null) return@withContext remote
+            if (remote != null) return@withContext (remote + local.map { it.sanitized() })
         }
         local.map { it.sanitized() }
     }
@@ -1278,4 +1280,26 @@ class HisRepository(
     suspend fun closeConsultSession(baseUrl: String, token: String, id: Int) {
         envelope("关闭会话失败") { ApiFactory.api(baseUrl).closeConsultSession(bearer(token), id) }
     }
+
+    /** 患者到诊签到（仅当天待就诊可签到）。 */
+    suspend fun patientCheckIn(baseUrl: String, token: String, id: Int) {
+        envelope("签到失败") { ApiFactory.api(baseUrl).checkInRegistration(bearer(token), id) }
+    }
+
+    /** 患者病历聚合：基本信息 + 历史就诊。 */
+    suspend fun patientMedicalRecord(baseUrl: String, token: String, patientUserId: Int): MedicalRecordDto =
+        envelope("病历加载失败") { ApiFactory.api(baseUrl).medicalRecord(bearer(token), patientUserId) }
+            ?: throw IllegalStateException("病历为空")
+
+    /** 医生我的排班。 */
+    suspend fun doctorScheduleRows(
+        baseUrl: String,
+        token: String,
+        doctorId: String,
+        from: String,
+        to: String,
+    ): List<ScheduleRowDto> =
+        envelope("排班加载失败") {
+            ApiFactory.api(baseUrl).doctorSchedules(bearer(token), doctorId, from, to)
+        }.orEmpty()
 }

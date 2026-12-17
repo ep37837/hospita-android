@@ -20,11 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.model.DiagnosisItemRequestDto
 import com.rongchengyishu.his.data.model.DiagnosisSaveRequestDto
 import com.rongchengyishu.his.data.model.InventoryItemDto
+import com.rongchengyishu.his.data.model.MedicationConflictWarningDto
 import com.rongchengyishu.his.data.model.MedicationItemRequestDto
 import com.rongchengyishu.his.data.model.QueueItemDto
 import com.rongchengyishu.his.data.model.RegistrationRecordDto
@@ -80,6 +83,7 @@ private data class RxDraft(
     val frequencyPerDay: Int = 3,
     val instructions: String = "饭后服用",
     val route: String = "口服",
+    val days: Int = 3,
 )
 
 /**
@@ -98,6 +102,7 @@ fun DoctorScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit)
     val staff = ui.staff
     var tab by remember { mutableStateOf(0) }
     var keyword by remember { mutableStateOf("") }
+    var showSchedules by remember { mutableStateOf(false) }
 
     LaunchedEffect(user?.id) {
         if (doctorId.isNotBlank()) vm.loadDoctorHome(doctorId)
@@ -112,7 +117,19 @@ fun DoctorScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit)
             item {
                 Column {
                     Eyebrow("DOCTOR WORKBENCH")
-                    Text("医生工作台", style = MaterialTheme.typography.headlineSmall, color = Pine)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("医生工作台", style = MaterialTheme.typography.headlineSmall, color = Pine, modifier = Modifier.weight(1f))
+                        Text(
+                            "我的排班",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MintSoft)
+                                .clickable { showSchedules = true; vm.loadMySchedules() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Pine,
+                        )
+                    }
                     val shownDept = staff.regs.firstOrNull { it.doctorId == doctorId && !it.deptName.isNullOrBlank() }?.deptName ?: deptName
                     Text(
                         "$doctorName · $shownDept · ${doctor?.title ?: "医师"}",
@@ -313,6 +330,36 @@ fun DoctorScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit)
         staff.visitRecord?.let { record ->
             VisitEditorOverlay(ui, vm, record)
         }
+
+        if (showSchedules) {
+            AlertDialog(
+                onDismissRequest = { showSchedules = false },
+                title = { Text("我的排班") },
+                text = {
+                    Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        if (ui.mySchedulesLoading) {
+                            Text("加载中…", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        } else if (ui.mySchedules.isEmpty()) {
+                            Text("近 3 周暂无排班", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        } else {
+                            ui.mySchedules
+                                .groupBy { it.workDate to it.periodLabel.ifBlank { it.slotLabel } }
+                                .forEach { (key, rows) ->
+                                    val remain = rows.sumOf { it.remaining }
+                                    val cap = rows.sumOf { it.capacity }
+                                    Text(
+                                        "${key.first} · ${key.second} · 余号 $remain/$cap",
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (remain > 0) Ink else Muted,
+                                    )
+                                }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSchedules = false }) { Text("关闭") } },
+            )
+        }
     }
 }
 
@@ -432,6 +479,7 @@ private fun VisitRecordCard(record: RegistrationRecordDto, onClick: () -> Unit) 
 private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: RegistrationRecordDto) {
     val staff = ui.staff
     val editable = record.visitState == 1
+    var warnings by remember(record.id) { mutableStateOf<List<MedicationConflictWarningDto>>(emptyList()) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -515,6 +563,13 @@ private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: Registr
                 val drafts = remember(record.id) { mutableStateListOf<RxDraft>() }
 
                 DoctorField("诊断（必填）", diagnosis) { diagnosis = it }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HisGhostButton(
+                        text = if (ui.doctorRecordLoading) "读取病历…" else "查看历史病历",
+                        onClick = { record.patientUserId?.let { vm.loadPatientRecord(it) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 DoctorField("主诉", chief) { chief = it }
                 DoctorField("现病史", present) { present = it }
                 DoctorField("既往史", past) { past = it }
@@ -641,6 +696,28 @@ private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: Registr
                                 }
                             }
                             Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text("疗程", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                listOf(3, 5, 7).forEach { d ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (item.days == d) Pine else Paper)
+                                            .clickable { drafts[index] = item.copy(days = d) }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            "${d}天",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (item.days == d) Mint else Muted,
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -733,7 +810,7 @@ private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: Registr
                                     frequencyCode = d.frequencyCode,
                                     frequencyLabel = d.frequencyLabel,
                                     frequencyPerDay = d.frequencyPerDay,
-                                    instructions = d.instructions.ifBlank { null },
+                                    instructions = listOf("共${d.days}天", d.instructions).filter { it.isNotBlank() }.joinToString("；").ifBlank { null },
                                     unit = d.unit,
                                     unitPrice = d.unitPrice,
                                     route = d.route,
@@ -757,8 +834,10 @@ private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: Registr
                                     allergyHistory = allergy.trim().takeIf { it.isNotBlank() },
                                     physicalExam = physical.trim().takeIf { it.isNotBlank() },
                                 ),
-                            ) { ok, err, _ ->
-                                if (ok) vm.closeVisit() else errorMsg = err
+                            ) { ok, err, ws ->
+                                if (ok) {
+                                    if (ws.isNotEmpty()) warnings = ws else vm.closeVisit()
+                                } else errorMsg = err
                             }
                         }
                     },
@@ -766,6 +845,74 @@ private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: Registr
                 Spacer(Modifier.height(8.dp))
                 HisGhostButton(text = "取消", onClick = { vm.closeVisit() }, modifier = Modifier.fillMaxWidth())
             }
+        }
+
+        val recordData = ui.doctorRecord
+        if (ui.doctorRecordLoading) {
+            LoadingBox("正在读取病历…")
+        }
+        if (recordData != null) {
+            AlertDialog(
+                onDismissRequest = { vm.clearPatientRecord() },
+                title = { Text("历史病历 · ${recordData.patient?.name.orEmpty()}") },
+                text = {
+                    Column(
+                        modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            listOfNotNull(
+                                recordData.patient?.gender?.takeIf { it.isNotBlank() },
+                                recordData.patient?.age?.let { "$it 岁" },
+                                recordData.patient?.allergyHistory?.takeIf { it.isNotBlank() }?.let { "过敏史：$it" },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted,
+                        )
+                        val visits = recordData.visits.orEmpty()
+                        if (visits.isEmpty()) {
+                            Text("暂无历史就诊记录", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                        visits.forEach { v ->
+                            Spacer(Modifier.height(8.dp))
+                            Text("${v.visitDate} · ${v.deptName} · ${v.doctorName}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                            if (v.chiefComplaint.isNotBlank()) Text("主诉：${v.chiefComplaint}", style = MaterialTheme.typography.bodySmall, color = Ink)
+                            if (v.diagnosis.isNotBlank()) Text("诊断：${v.diagnosis}", style = MaterialTheme.typography.bodySmall, color = Ink)
+                            if (v.prescription.isNotBlank()) Text("处方：${v.prescription}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { vm.clearPatientRecord() }) { Text("关闭") }
+                },
+            )
+        }
+
+        if (warnings.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { warnings = emptyList(); vm.closeVisit() },
+                title = { Text("用药冲突提示") },
+                text = {
+                    Column {
+                        warnings.forEach { w ->
+                            val level = when (w.severity?.uppercase()) {
+                                "HIGH", "SEVERE" -> "严重"
+                                "MEDIUM" -> "中度"
+                                else -> "提示"
+                            }
+                            Text(
+                                "· [$level] ${w.leftMedicationName.orEmpty()} × ${w.rightMedicationName.orEmpty()}：${w.guidance.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Ink,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("接诊已保存，请核对上述用药冲突后再发药。", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { warnings = emptyList(); vm.closeVisit() }) { Text("知道了") }
+                },
+            )
         }
     }
 }

@@ -125,11 +125,13 @@ fun AppointmentsScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) ->
         }
 
         items(filtered, key = { it.id }) { item ->
+            val canCheckIn = item.isWaiting && item.id.all { it.isDigit() } && isTodayDate(item.date)
             AppointmentCard(
                 item = item,
                 onOpenQueue = { onNavigate("queue") },
                 onCancel = { vm.cancelAppointment(item.id) },
                 onRebook = { onNavigate("register") },
+                onCheckIn = if (canCheckIn) ({ vm.checkInAppointment(item.id) }) else null,
             )
         }
 
@@ -211,6 +213,7 @@ private fun AppointmentCard(
     onOpenQueue: () -> Unit,
     onCancel: () -> Unit,
     onRebook: () -> Unit,
+    onCheckIn: (() -> Unit)? = null,
 ) {
     val waiting = item.isWaiting
     val cancelled = item.status == "已取消"
@@ -368,6 +371,9 @@ private fun AppointmentCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
+                            if (onCheckIn != null) {
+                                ActionButton("签到", primary = false, onClick = onCheckIn)
+                            }
                             ActionButton("查看凭证", primary = true, onClick = onOpenQueue)
                             LinkAction("取消预约", Muted2, onCancel)
                         }
@@ -468,4 +474,15 @@ private fun parseAppointmentDate(date: String): DateParts {
         parts.size == 2 -> DateParts(parts[1].take(2).padStart(2, '0'), parts[0].trimStart('0'), "")
         else -> DateParts("--", "--", "")
     }
+}
+
+/** 预约日期是否是今天（支持 ISO 与「M月d日」两种展示格式）。 */
+private fun isTodayDate(date: String?): Boolean {
+    if (date.isNullOrBlank()) return false
+    val today = java.time.LocalDate.now()
+    val text = date.trim()
+    if (text.length >= 10 && text[4] == '-') return text.take(10) == today.toString()
+    val month = Regex("(\\d{1,2})月").find(text)?.groupValues?.get(1)?.toIntOrNull()
+    val day = Regex("月(\\d{1,2})日").find(text)?.groupValues?.get(1)?.toIntOrNull()
+    return month == today.monthValue && day == today.dayOfMonth
 }

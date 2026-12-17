@@ -27,6 +27,8 @@ import com.rongchengyishu.his.data.model.HourlyStatsDto
 import com.rongchengyishu.his.data.model.InventoryItemDto
 import com.rongchengyishu.his.data.model.MedicationConflictDto
 import com.rongchengyishu.his.data.model.MedicationPlan
+import com.rongchengyishu.his.data.model.MedicalRecordDto
+import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PermissionDto
 import com.rongchengyishu.his.data.model.PharmacyStatsDto
@@ -174,6 +176,12 @@ data class AppUiState(
     val qrLogin: QrLoginState = QrLoginState.Idle,
     /** 员工端（药房 / 管理员）页面状态。 */
     val staff: StaffUiState = StaffUiState(),
+    /** 医生查看的患者病历（医生端接诊用）。 */
+    val doctorRecord: MedicalRecordDto? = null,
+    val doctorRecordLoading: Boolean = false,
+    /** 医生本人排班。 */
+    val mySchedules: List<ScheduleRowDto> = emptyList(),
+    val mySchedulesLoading: Boolean = false,
 )
 
 class AppViewModel(private val repo: HisRepository) : ViewModel() {
@@ -607,6 +615,72 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         val base = ui.value.config.baseUrl
         val token = ui.value.session?.token ?: return
         viewModelScope.launch { runCatching { repo.closeConsultSession(base, token, id) } }
+    }
+
+    /* ---------- 患者：到诊签到 ---------- */
+
+    fun checkInAppointment(id: String) {
+        val state = _ui.value
+        val session = state.session
+        if (!state.online || state.config.demoMode || session == null) {
+            toast("签到需要连接后端并登录患者账号")
+            return
+        }
+        if (id.any { !it.isDigit() }) {
+            toast("该预约是本地演示数据，无法签到")
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repo.patientCheckIn(state.config.baseUrl, session.token, id.toInt()) }
+                .onSuccess {
+                    toast("签到成功，请在候诊区等待叫号")
+                    refreshBusiness()
+                }
+                .onFailure { error -> toast("签到失败：${error.message}") }
+        }
+    }
+
+    /* ---------- 医生：查看病历 / 我的排班 ---------- */
+
+    fun loadPatientRecord(patientUserId: Int) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            _ui.update { it.copy(doctorRecordLoading = true) }
+            runCatching { repo.patientMedicalRecord(base, token, patientUserId) }
+                .onSuccess { record ->
+                    _ui.update { it.copy(doctorRecord = record, doctorRecordLoading = false) }
+                }
+                .onFailure { error ->
+                    _ui.update { it.copy(doctorRecordLoading = false) }
+                    toast("病历加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun clearPatientRecord() = _ui.update { it.copy(doctorRecord = null) }
+
+    fun loadMySchedules() {
+        val (base, token) = staffSession() ?: return
+        val user = _ui.value.session?.user
+        val doctorId = user?.doctorId ?: user?.loginCode.orEmpty()
+        if (doctorId.isBlank()) {
+            toast("当前账号没有医生工号")
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(mySchedulesLoading = true) }
+            val from = java.time.LocalDate.now().minusDays(7).toString()
+            val to = java.time.LocalDate.now().plusDays(14).toString()
+            runCatching { repo.doctorScheduleRows(base, token, doctorId, from, to) }
+                .onSuccess { rows ->
+                    _ui.update { it.copy(mySchedules = rows, mySchedulesLoading = false) }
+                    if (rows.isEmpty()) toast("近 3 周暂无排班")
+                }
+                .onFailure { error ->
+                    _ui.update { it.copy(mySchedulesLoading = false) }
+                    toast("排班加载失败：${error.message}")
+                }
+        }
     }
 
     fun saveDiagnosis(
