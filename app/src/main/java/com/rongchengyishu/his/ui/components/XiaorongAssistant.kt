@@ -1,14 +1,18 @@
 package com.rongchengyishu.his.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +60,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +69,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +92,8 @@ import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** 一条聊天消息。 */
@@ -112,7 +123,7 @@ private fun pageLabel(route: String?): String = when (route) {
  *
  * 只做界面与离线应答，不发起网络请求；面板里的页面卡片通过 onNavigate 跳到对应页面。
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun XiaorongAssistant(
     visible: Boolean,
@@ -173,87 +184,162 @@ fun XiaorongAssistant(
     }
 
     val density = LocalDensity.current
-    // 悬浮入口可在屏幕内拖动；NaN 表示还没被拖动过，用默认右下角位置
-    var hoverX by remember { mutableFloatStateOf(Float.NaN) }
+    // 攀附在屏幕侧边框（默认右侧，可切换左侧）；NaN 表示还没被拖动过，用默认下方位置
     var hoverY by remember { mutableFloatStateOf(Float.NaN) }
+    val pull = remember { Animatable(0f) }
+    var expanded by remember { mutableStateOf(false) }
+    var hiddenByLongPress by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // 打开聊天面板时收起抽屉，回到攀附态
+    LaunchedEffect(open) {
+        if (open) {
+            expanded = false
+            pull.snapTo(0f)
+        }
+    }
+    // 拖出完整形象后停留 30 秒自动缩回边框
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            delay(30_000)
+            pull.animateTo(0f, tween(320))
+            expanded = false
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
-        val itemW = with(density) { 64.dp.toPx() }
-        val itemH = with(density) { 88.dp.toPx() }
+        val elementW = with(density) { 92.dp.toPx() }
+        val elementH = with(density) { 140.dp.toPx() }
+        val maxPull = with(density) { 96.dp.toPx() }
+        val threshold = with(density) { 64.dp.toPx() }
         val containerW = constraints.maxWidth.toFloat()
         val containerH = constraints.maxHeight.toFloat()
         val topBound = WindowInsets.systemBars.getTop(density).toFloat()
-        val maxX = (containerW - itemW).coerceAtLeast(0f)
-        val maxY = (containerH - itemH).coerceAtLeast(topBound)
-        val homeX = (containerW - with(density) { 18.dp.toPx() } - itemW).coerceIn(0f, maxX)
-        val homeY = (containerH - with(density) { 96.dp.toPx() } - itemH).coerceIn(topBound, maxY)
-        val posX = if (hoverX.isNaN()) homeX else hoverX.coerceIn(0f, maxX)
+        val maxY = (containerH - elementH).coerceAtLeast(topBound)
+        val homeY = (containerH - with(density) { 116.dp.toPx() } - elementH).coerceIn(topBound, maxY)
+        val dockLeft = XiaorongPrefs.side == "left"
+        // 攀附态紧贴屏幕侧边，向左/右拖出的距离体现为 pull（0 = 完全攀附，maxPull = 完整拖出）
+        val posX = if (dockLeft) pull.value else containerW - elementW - pull.value
         val posY = if (hoverY.isNaN()) homeY else hoverY.coerceIn(topBound, maxY)
+        val progress = (pull.value / maxPull).coerceIn(0f, 1f)
 
-        // 数字人入口
+        // 小蓉入口：攀附探头 → 拖拽拉出完整形象
         AnimatedVisibility(
-            visible = !open,
+            visible = !open && !hiddenByLongPress,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .offset { IntOffset(posX.roundToInt(), posY.roundToInt()) },
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Box(
                 modifier = Modifier
-                    .pointerInput(containerW, containerH, topBound) {
-                        detectDragGestures { change, drag ->
-                            change.consume()
-                            val baseX = if (hoverX.isNaN()) homeX else hoverX
-                            val baseY = if (hoverY.isNaN()) homeY else hoverY
-                            hoverX = (baseX + drag.x).coerceIn(0f, maxX)
-                            hoverY = (baseY + drag.y).coerceIn(topBound, maxY)
-                        }
+                    .size(92.dp, 140.dp)
+                    .pointerInput(containerH, topBound, maxY, dockLeft, maxPull, threshold) {
+                        detectDragGestures(
+                            onDragStart = { expanded = false },
+                            onDrag = { change, drag ->
+                                change.consume()
+                                val baseY = if (hoverY.isNaN()) homeY else hoverY
+                                val inward = if (dockLeft) drag.x else -drag.x
+                                if (pull.value > 0f || abs(inward) > abs(drag.y)) {
+                                    // 横向拖动：像抽屉一样把完整小蓉拉出来 / 推回去
+                                    scope.launch { pull.snapTo((pull.value + inward).coerceIn(0f, maxPull)) }
+                                } else {
+                                    // 纵向拖动：沿着侧边框上下滑动
+                                    hoverY = (baseY + drag.y).coerceIn(topBound, maxY)
+                                }
+                            },
+                            onDragEnd = {
+                                val snapOut = pull.value >= threshold
+                                expanded = snapOut
+                                scope.launch { pull.animateTo(if (snapOut) maxPull else 0f, tween(240)) }
+                            },
+                            onDragCancel = {
+                                val snapOut = pull.value >= threshold
+                                expanded = snapOut
+                                scope.launch { pull.animateTo(if (snapOut) maxPull else 0f, tween(240)) }
+                            },
+                        )
                     }
-                    .clickable { open = true },
+                    .combinedClickable(
+                        onClick = { open = true },
+                        onLongClick = { menuOpen = true },
+                    ),
             ) {
-                Box(
+                // 攀附态：探头扒住边框的小蓉
+                Image(
+                    painter = painterResource(R.drawable.xiaorong_peek),
+                    contentDescription = "小蓉助手，可拖动",
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(64.dp)
-                        .shadow(14.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Paper)
-                        .border(2.dp, Mint, CircleShape),
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.nurse_mascot),
-                        contentDescription = "打开小蓉助手",
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape).background(MintSoft),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(3.dp)
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Pine)
-                            .border(2.dp, Paper, CircleShape),
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = 1f - progress
+                            if (dockLeft) scaleX = -1f
+                        },
+                )
+                // 拖出态：完整站立形象
+                Image(
+                    painter = painterResource(R.drawable.nurse_mascot),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = progress },
+                )
+                // 拖出后才显示「小蓉」名牌
                 Text(
                     "小蓉",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = Pine,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 14.dp)
+                        .graphicsLayer { alpha = progress }
+                        .shadow(4.dp, RoundedCornerShape(50))
                         .clip(RoundedCornerShape(50))
-                        .background(Paper.copy(alpha = 0.94f))
-                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                        .background(Paper.copy(alpha = 0.96f))
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
                 )
+                // 长按菜单：切换左右侧、暂时收起、永久关闭
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = Paper,
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (dockLeft) "换到右侧边框" else "换到左侧边框") },
+                        onClick = {
+                            menuOpen = false
+                            expanded = false
+                            scope.launch { pull.snapTo(0f) }
+                            XiaorongPrefs.toggleSide(context)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("暂时收起") },
+                        onClick = {
+                            menuOpen = false
+                            hiddenByLongPress = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("不再显示小蓉") },
+                        onClick = {
+                            menuOpen = false
+                            XiaorongPrefs.setHidden(context, true)
+                        },
+                    )
+                }
             }
         }
 
         // 首页智能分诊气泡提示：每次进入首页、聊天面板未打开时在小蓉旁弹出，点击直达智能分诊页
-        val showTriageHint = !open && currentRoute == "home" && !triageHintClosed
+        val showTriageHint = !open && !hiddenByLongPress && currentRoute == "home" && !triageHintClosed
         AnimatedVisibility(
             visible = showTriageHint,
             enter = fadeIn(),
@@ -267,7 +353,7 @@ fun XiaorongAssistant(
                     val x = if (preferLeft >= gap) {
                         preferLeft
                     } else {
-                        (posX + itemW + gap).coerceAtMost((containerW - bubbleW - gap).coerceAtLeast(gap))
+                        (posX + elementW + gap).coerceAtMost((containerW - bubbleW - gap).coerceAtLeast(gap))
                     }
                     val y = (posY - with(density) { 22.dp.toPx() })
                         .coerceAtLeast(topBound)
