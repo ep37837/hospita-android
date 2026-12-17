@@ -9,7 +9,10 @@ import com.rongchengyishu.his.data.local.AppStore
 import com.rongchengyishu.his.data.model.MedicalRecordDto
 import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.AdviceRequestDto
+import com.rongchengyishu.his.data.model.AnnouncementCreateDto
+import com.rongchengyishu.his.data.model.AnnouncementDto
 import com.rongchengyishu.his.data.model.AiResponseDto
+import com.rongchengyishu.his.data.model.DoctorUpdateRequestDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
@@ -1318,4 +1321,33 @@ class HisRepository(
         envelope("排班加载失败") {
             ApiFactory.api(baseUrl).doctorSchedules(bearer(token), doctorId, from, to)
         }.orEmpty()
+
+    /** 管理员重置员工密码（默认口令）。 */
+    suspend fun resetUserPassword(baseUrl: String, token: String, id: Int): String =
+        envelope("密码重置失败") { ApiFactory.api(baseUrl).resetUserPassword(bearer(token), id) }.orEmpty()
+
+    /** 管理员维护医生资料。 */
+    suspend fun updateDoctor(
+        baseUrl: String,
+        token: String,
+        doctorId: String,
+        body: DoctorUpdateRequestDto,
+    ): DoctorDirItemDto? = envelope("医生资料保存失败") {
+        ApiFactory.api(baseUrl).updateDoctor(bearer(token), doctorId, body)
+    }
+
+    /** 公告列表，targetRole 为空时后端按当前用户角色过滤。 */
+    suspend fun announcements(
+        baseUrl: String,
+        token: String,
+        targetRole: String? = null,
+        limit: Int = 20,
+    ): List<AnnouncementDto> = envelope("公告加载失败") {
+        ApiFactory.api(baseUrl).announcements(bearer(token), targetRole, limit)
+    }.orEmpty()
+
+    /** 管理员发布公告。 */
+    suspend fun publishAnnouncement(baseUrl: String, token: String, body: AnnouncementCreateDto) {
+        envelope("公告发布失败") { ApiFactory.api(baseUrl).createAnnouncement(bearer(token), body) }
+    }
 }

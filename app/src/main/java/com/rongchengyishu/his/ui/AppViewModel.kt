@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.rongchengyishu.his.data.CaptchaRequiredException
 import com.rongchengyishu.his.data.HisRepository
 import com.rongchengyishu.his.data.model.AccountStatsDto
+import com.rongchengyishu.his.data.model.AnnouncementCreateDto
+import com.rongchengyishu.his.data.model.AnnouncementDto
 import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.AnalyticsRespDto
 import com.rongchengyishu.his.data.model.AppConfig
@@ -23,6 +25,7 @@ import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.DoctorDirItemDto
+import com.rongchengyishu.his.data.model.DoctorUpdateRequestDto
 import com.rongchengyishu.his.data.model.HourlyStatsDto
 import com.rongchengyishu.his.data.model.InventoryItemDto
 import com.rongchengyishu.his.data.model.MedicationConflictDto
@@ -164,6 +167,8 @@ data class AppUiState(
     /** 用药页数据来自后端真实计划（true）还是本地演示流转（false）。 */
     val medicationFromServer: Boolean = false,
     val messages: List<ConsultMessage> = emptyList(),
+    /** 公告（患者 / 医生 / 药房在通知中心展示）。 */
+    val announcements: List<AnnouncementDto> = emptyList(),
     val stats: StatsOverview? = null,
     val triage: TriageResult? = null,
     val message: String? = null,
@@ -1050,6 +1055,88 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                     loadAdminUsers(_ui.value.staff.usersRole)
                 }
                 .onFailure { error -> onDone(false, error.message ?: "状态更新失败") }
+        }
+    }
+
+    /* ---------- 管理员：用户管理（重置密码 / 医生维护 / 公告） ---------- */
+
+    fun adminResetPassword(id: Int, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching { repo.resetUserPassword(base, token, id) }
+                .onSuccess {
+                    toast("密码已重置为默认口令 123456")
+                    onDone(true, "密码已重置为默认口令 123456")
+                }
+                .onFailure { error -> onDone(false, error.message ?: "重置失败") }
+        }
+    }
+
+    fun loadAdminDoctors() {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            runCatching { repo.directoryDoctors(base, token) }
+                .onSuccess { list -> updateStaff { it.copy(doctorsDir = list) } }
+                .onFailure { toast(it.message ?: "医生目录加载失败") }
+        }
+    }
+
+    fun updateDoctorProfile(
+        doctorId: String,
+        title: String,
+        deptName: String,
+        registLevel: String,
+        registFee: Double,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching {
+                repo.updateDoctor(
+                    base, token, doctorId,
+                    DoctorUpdateRequestDto(
+                        title = title.trim().ifBlank { null },
+                        deptName = deptName.trim().ifBlank { null },
+                        registLevel = registLevel.trim().ifBlank { null },
+                        registFee = registFee,
+                    ),
+                )
+            }.onSuccess {
+                loadAdminDoctors()
+                toast("已保存 $doctorId 的资料")
+                onDone(true, "")
+            }.onFailure { error -> onDone(false, error.message ?: "保存失败") }
+        }
+    }
+
+    fun loadAnnouncements(targetRole: String? = null) {
+        val state = _ui.value
+        val session = state.session ?: return
+        val base = state.config.baseUrl
+        viewModelScope.launch {
+            runCatching { repo.announcements(base, session.token, targetRole) }
+                .onSuccess { list -> _ui.update { it.copy(announcements = list) } }
+                .onFailure { /* 公告非关键路径，静默失败 */ }
+        }
+    }
+
+    fun publishAnnouncement(
+        title: String,
+        content: String,
+        targetRole: String,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        if (title.isBlank()) return onDone(false, "请填写公告标题")
+        if (content.isBlank()) return onDone(false, "请填写公告内容")
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching { repo.publishAnnouncement(base, token, AnnouncementCreateDto(title.trim(), content.trim(), targetRole)) }
+                .onSuccess {
+                    toast("公告已发布")
+                    loadAnnouncements()
+                    onDone(true, "公告已发布")
+                }
+                .onFailure { error -> onDone(false, error.message ?: "发布失败") }
         }
     }
 

@@ -46,6 +46,7 @@ import com.rongchengyishu.his.data.chat.RealtimeChat
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.model.ConsultSessionDto
 import com.rongchengyishu.his.ui.AppUiState
+import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.doctorCodeByName
@@ -69,6 +70,7 @@ import com.rongchengyishu.his.ui.theme.PineDeep
 @Composable
 fun NotificationsScreen(
     ui: AppUiState,
+    vm: AppViewModel,
     onOpenConsult: (String) -> Unit,
     onOpenMedication: () -> Unit,
 ) {
@@ -81,6 +83,7 @@ fun NotificationsScreen(
     LaunchedEffect(user.id, ui.config.baseUrl) {
         RealtimeChat.bind(ui.config.baseUrl, session.token, user, appContext)
         RealtimeChat.refresh()
+        vm.loadAnnouncements()
     }
 
     val remote = if (isPatient) {
@@ -145,6 +148,26 @@ fun NotificationsScreen(
         }
 
         item { SectionHeader("消息通知", subtitle = "来自院方服务器的未读消息", eyebrow = "NOTIFICATIONS") }
+        if (ui.announcements.isNotEmpty()) {
+            item { SectionHeader("院方公告", subtitle = "管理员发布的最新通知", eyebrow = "ANNOUNCEMENTS") }
+            items(ui.announcements, key = { "ann-" + it.id }) { ann ->
+                HisCard {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                ann.title.orEmpty(),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Ink,
+                            )
+                            Pill(text = if (ann.targetRole == "ALL") "全员" else "我的角色", containerColor = MintSoft, contentColor = Pine)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(ann.content.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
+        }
         if (unreadSessions.isEmpty() && localNotes.isEmpty()) {
             item {
                 HisCard {

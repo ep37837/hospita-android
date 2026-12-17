@@ -1,6 +1,9 @@
 package com.rongchengyishu.his.data.remote
 
 import com.rongchengyishu.his.data.model.AdviceRequestDto
+import com.rongchengyishu.his.data.model.AnnouncementCreateDto
+import com.rongchengyishu.his.data.model.AnnouncementDto
+import com.rongchengyishu.his.data.model.DoctorUpdateRequestDto
 import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.CaptchaDto
@@ -494,6 +497,36 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Path("id") id: Int,
     ): ApiEnvelope<Any>
+
+    /** 管理员重置员工密码为默认口令（123456），并撤销该用户全部会话。 */
+    @PUT("/api/v1/users/{id}/reset-password")
+    suspend fun resetUserPassword(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<String>
+
+    /** 管理员维护医生科室 / 职称 / 号别 / 挂号费。 */
+    @PUT("/api/v1/doctors/{id}")
+    suspend fun updateDoctor(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: String,
+        @Body body: DoctorUpdateRequestDto,
+    ): ApiEnvelope<DoctorDirItemDto>
+
+    /** 公告列表（按当前用户角色过滤，含 ALL）。 */
+    @GET("/api/v1/announcements")
+    suspend fun announcements(
+        @Header("Authorization") bearer: String,
+        @Query("targetRole") targetRole: String? = null,
+        @Query("limit") limit: Int = 20,
+    ): ApiEnvelope<List<AnnouncementDto>>
+
+    /** 管理员发布公告。 */
+    @POST("/api/v1/announcements")
+    suspend fun createAnnouncement(
+        @Header("Authorization") bearer: String,
+        @Body body: AnnouncementCreateDto,
+    ): ApiEnvelope<String>
 }
 
 /** 按用户配置的 baseUrl 动态构建 Retrofit 实例（切换服务器地址后立即生效）。 */

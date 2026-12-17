@@ -430,3 +430,29 @@ data class DoctorMedicationAiRequestDto(
     @SerializedName("currentDiagnosis") val currentDiagnosis: String? = null,
     @SerializedName("symptomSummary") val symptomSummary: String,
 )
+
+/* ---------------- 管理员端：医生维护 / 公告 ---------------- */
+
+/** 管理员维护医生资料：PUT /api/v1/doctors/{id}。 */
+data class DoctorUpdateRequestDto(
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("deptName") val deptName: String? = null,
+    @SerializedName("registLevel") val registLevel: String? = null,
+    @SerializedName("registFee") val registFee: Double? = null,
+)
+
+/** 公告：GET/POST /api/v1/announcements。 */
+data class AnnouncementDto(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("content") val content: String? = null,
+    @SerializedName("targetRole") val targetRole: String? = null,
+    @SerializedName("createdByName") val createdByName: String? = null,
+    @SerializedName("publishedAt") val publishedAt: Long? = null,
+)
+
+data class AnnouncementCreateDto(
+    @SerializedName("title") val title: String,
+    @SerializedName("content") val content: String,
+    @SerializedName("targetRole") val targetRole: String = "ALL",
+)

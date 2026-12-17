@@ -45,12 +45,12 @@ class TriageRulesTest {
     }
 
     @Test
-    fun `排班生成稳定且含未来三天`() {
-        val slots = DemoData.slotsFor("K001")
-        assertEquals(6, slots.size)
-        val formatter = DateTimeFormatter.ofPattern("MM-dd")
-        assertEquals(LocalDate.now().format(formatter) + "（今天）", slots.first().date)
-        assertEquals(slots, DemoData.slotsFor("K001"))
+    fun `号源格生成稳定且每天十六格`() {
+        val date = LocalDate.now().toString()
+        val day = DemoData.daySlots("K001", date)
+        assertEquals(16, day.slots.size)
+        assertEquals(date, day.date)
+        assertEquals(day.slots, DemoData.daySlots("K001", date).slots)
     }
 
     @Test

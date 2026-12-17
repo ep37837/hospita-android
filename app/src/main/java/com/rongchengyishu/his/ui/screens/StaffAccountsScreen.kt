@@ -305,6 +305,7 @@ private fun EditUserOverlay(ui: AppUiState, vm: AppViewModel, user: UserSummaryD
     var level by remember(user.id) { mutableStateOf(dir?.registLevel.orEmpty()) }
     var error by remember(user.id) { mutableStateOf("") }
     var busy by remember(user.id) { mutableStateOf(false) }
+    var resetConfirm by remember(user.id) { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -381,6 +382,31 @@ private fun EditUserOverlay(ui: AppUiState, vm: AppViewModel, user: UserSummaryD
                 )
                 Spacer(Modifier.height(8.dp))
                 HisGhostButton(text = "取消", onClick = onClose, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "重置密码（将密码恢复为默认口令 123456，并强制该用户重新登录）",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Muted,
+                )
+                Spacer(Modifier.height(4.dp))
+                HisGhostButton(
+                    text = if (resetConfirm) "确认重置为 123456" else "重置该账号密码",
+                    onClick = {
+                        if (!resetConfirm) {
+                            resetConfirm = true
+                        } else {
+                            resetConfirm = false
+                            vm.adminResetPassword(user.id ?: 0) { ok, err ->
+                                if (ok) {
+                                    onClose()
+                                } else {
+                                    error = err
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

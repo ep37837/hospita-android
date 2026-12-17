@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -189,6 +191,16 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
         item {
             AdminAction(Icons.Rounded.AdminPanelSettings, "角色权限", "配置四个内置角色的权限点（保存后该角色需重新登录）") {
                 onNavigate("permissions")
+            }
+        }
+        item {
+            AdminAction(Icons.Rounded.LocalHospital, "科室与医生", "维护医生所属科室、职称、号别与挂号费，支持停用账号") {
+                onNavigate("doctors_admin")
+            }
+        }
+        item {
+            AdminAction(Icons.Rounded.Campaign, "公告与通知", "向患者 / 医生 / 药房发布公告，出现在对方消息中心") {
+                onNavigate("announcements_admin")
             }
         }
         item {

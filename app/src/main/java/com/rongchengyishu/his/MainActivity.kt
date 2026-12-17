@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,8 @@ import com.rongchengyishu.his.ui.screens.QueueScreen
 import com.rongchengyishu.his.ui.screens.RegistrationScreen
 import com.rongchengyishu.his.ui.screens.RolePermissionsScreen
 import com.rongchengyishu.his.ui.screens.ScheduleScreen
+import com.rongchengyishu.his.ui.screens.AnnouncementAdminScreen
+import com.rongchengyishu.his.ui.screens.DoctorsAdminScreen
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.notify.MedicationReminder
 import com.rongchengyishu.his.data.chat.RealtimeChat
@@ -471,6 +474,7 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                     // 消息中心不需要顶部返回箭头模块，整页直接由内容区铺满
                     NotificationsScreen(
                         ui,
+                        vm,
                         onOpenConsult = { id -> nav.navigate("consult/$id") { launchSingleTop = true } },
                         onOpenMedication = {
                             nav.navigate("medication") {
@@ -512,6 +516,16 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             composable("permissions") {
                 GuestGuard(ui.guest, nav, rootRoute) {
                     RolePermissionsScreen(ui, vm, onBack = { nav.popBackStack() })
+                }
+            }
+            composable("doctors_admin") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    DoctorsAdminScreen(ui, vm, onBack = { nav.popBackStack() })
+                }
+            }
+            composable("announcements_admin") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    AnnouncementAdminScreen(ui, vm, onBack = { nav.popBackStack() })
                 }
             }
             composable("settings") {
