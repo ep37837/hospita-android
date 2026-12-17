@@ -16,16 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +50,6 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
     val staff = ui.staff
     val wb = staff.workbench
     val accounts = staff.accountStats
-    var confirmReset by remember { mutableStateOf(false) }
 
     LaunchedEffect(ui.session?.user?.id) {
         vm.loadAdminHome()
@@ -208,47 +201,7 @@ fun AdminScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) 
             )
         }
 
-        item {
-            HisCard(modifier = Modifier.fillMaxWidth().clickable { confirmReset = true }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("重置演示数据", style = MaterialTheme.typography.titleSmall, color = BrandRed)
-                        Text(
-                            "恢复后端种子数据（账号、挂号、库存、排班等），谨慎操作",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                    }
-                    Text("执行", style = MaterialTheme.typography.labelMedium, color = BrandRed, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
-
-        item {
-            Text(
-                "管理员不参与看病流程；挂号、接诊、配药分别由患者端、医生端、药房端完成。",
-                style = MaterialTheme.typography.labelSmall,
-                color = Muted,
-            )
-        }
-    }
-
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("确认重置演示数据？", fontWeight = FontWeight.SemiBold) },
-            text = { Text("会覆盖当前后端的业务数据并恢复为种子数据，操作不可撤销。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    vm.resetBackendDemo()
-                }) { Text("确认重置", color = BrandRed) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) { Text("取消") }
-            },
-        )
-    }
 }
 
 @Composable
