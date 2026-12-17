@@ -116,9 +116,9 @@ fun HomeScreen(ui: AppUiState, onNavigate: (String) -> Unit) {
                     )
                 }
                 Column(modifier = Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 0.dp, bottom = 26.dp)) {
-                    // 品牌名与铃铛整行再上移 12dp，更贴近状态栏下方
+                    // 品牌名与铃铛整行继续上移，贴近状态栏下方
                     Row(
-                        modifier = Modifier.fillMaxWidth().offset(y = (-12).dp),
+                        modifier = Modifier.fillMaxWidth().offset(y = (-24).dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
