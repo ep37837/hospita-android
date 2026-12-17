@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -258,41 +259,6 @@ fun LoginScreen(
                         isPassword = true,
                         imeAction = ImeAction.Done,
                     )
-
-                    // 注册与忘记密码并排一行：左注册、右忘记密码，和输入框左右缘对齐
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "注册患者账号",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Pine,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    focusManager.clearFocus()
-                                    onNavigate("signup")
-                                }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                        )
-                        Text(
-                            "忘记密码？",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PineSoft,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    focusManager.clearFocus()
-                                    onNavigate("forgot")
-                                }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                        )
-                    }
                 } else {
                     FloatingLabelField(
                         value = email,
@@ -344,34 +310,13 @@ fun LoginScreen(
                 if (loginMode == "PASSWORD" && ui.captchaRequired) {
                     Spacer(Modifier.height(14.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "图形验证码",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Pine,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "看不清？换一张",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = PineSoft,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { vm.refreshCaptcha() }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        PillField(
+                        FloatingLabelField(
                             value = captchaInput,
                             onValueChange = { captchaInput = it },
-                            placeholder = "请输入验证码",
+                            label = "图形验证码",
                             imeAction = ImeAction.Done,
                             modifier = Modifier.weight(1f),
                         )
@@ -392,11 +337,11 @@ fun LoginScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .height(52.dp)
-                                .width(124.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(CreamDeep)
-                                .border(1.dp, LineColor, RoundedCornerShape(14.dp))
+                                .fillMaxHeight()
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFEEF3FB))
+                                .border(1.dp, LineColor, RoundedCornerShape(12.dp))
                                 .clickable { vm.refreshCaptcha() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -404,13 +349,49 @@ fun LoginScreen(
                                 Image(
                                     bitmap = captchaBitmap.asImageBitmap(),
                                     contentDescription = "图形验证码，点击刷新",
-                                    modifier = Modifier.height(48.dp).width(120.dp),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
                                 Text("点此刷新", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                         }
                     }
+                }
+
+                // 注册与忘记密码并排一行：位于图形验证码下方，左注册、右忘记密码
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "注册患者账号",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Pine,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                focusManager.clearFocus()
+                                onNavigate("signup")
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
+                    Text(
+                        "忘记密码？",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PineSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                focusManager.clearFocus()
+                                onNavigate("forgot")
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -572,66 +553,35 @@ private fun FloatingLabelField(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    // 网上通用登录表单的写法：小号标签在上，输入框在下，标签不会随输入内容消失
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = Muted,
-        )
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-            modifier = Modifier.fillMaxWidth(),
-            trailingIcon = trailing,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Paper,
-                unfocusedContainerColor = CreamDeep.copy(alpha = 0.45f),
-                disabledContainerColor = CreamDeep.copy(alpha = 0.45f),
-                focusedBorderColor = Pine,
-                unfocusedBorderColor = LineColor,
-                disabledBorderColor = LineColor,
-                focusedTextColor = Ink,
-                unfocusedTextColor = Ink,
-                cursorColor = Pine,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun PillField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    isPassword: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    imeAction: ImeAction = ImeAction.Next,
-    modifier: Modifier = Modifier,
-) {
+    // 浮动标签：未输入时标签在框内，聚焦或有内容后缩小上浮到边框上方并一直保留
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, color = Muted, style = MaterialTheme.typography.bodyLarge) },
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        textStyle = MaterialTheme.typography.bodyLarge,
         singleLine = true,
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(12.dp),
         visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         modifier = modifier.fillMaxWidth(),
+        trailingIcon = trailing,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = CreamDeep,
-            unfocusedContainerColor = CreamDeep,
-            focusedBorderColor = Pine.copy(alpha = 0.45f),
-            unfocusedBorderColor = Color.Transparent,
+            focusedContainerColor = Paper,
+            unfocusedContainerColor = CreamDeep.copy(alpha = 0.45f),
+            disabledContainerColor = CreamDeep.copy(alpha = 0.45f),
+            focusedBorderColor = Pine,
+            unfocusedBorderColor = LineColor,
+            disabledBorderColor = LineColor,
             focusedTextColor = Ink,
             unfocusedTextColor = Ink,
             cursorColor = Pine,
+            focusedLabelColor = Pine,
+            unfocusedLabelColor = Muted,
         ),
     )
 }
