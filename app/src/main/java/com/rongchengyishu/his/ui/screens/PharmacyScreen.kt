@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -70,6 +72,7 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
     var tab by remember { mutableStateOf(0) }
     var keyword by remember { mutableStateOf("") }
     var adjusting by remember { mutableStateOf<InventoryItemDto?>(null) }
+    var editing by remember { mutableStateOf<InventoryItemDto?>(null) }
 
     LaunchedEffect(ui.session?.user?.id) {
         vm.loadPharmacyHome()
@@ -135,6 +138,22 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                         }
                     }
                     item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "全部时间", 1 to "今天", 7 to "近 7 天").forEach { (days, label) ->
+                                FilterChip(
+                                    selected = staff.regRangeDays == days,
+                                    onClick = { vm.loadStaffRegistrations(staff.regStatus, keyword, days) },
+                                    label = { Text(label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Pine,
+                                        selectedLabelColor = Mint,
+                                        labelColor = Muted,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = keyword,
@@ -166,6 +185,7 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                         PharmacyRecordCard(
                             record = record,
                             onOpen = { vm.openPrescription(record) },
+                            onReturn = { vm.returnDispense(record) },
                             busy = ui.busy,
                         )
                     }
@@ -206,7 +226,7 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
                         }
                     }
                     items(staff.inventory, key = { it.id }) { inv ->
-                        InventoryCard(inv) { adjusting = inv }
+                        InventoryCard(inv, onAdjust = { adjusting = inv }, onEdit = { editing = inv })
                     }
                 }
                 else -> {
@@ -255,6 +275,9 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
         adjusting?.let { inv ->
             AdjustInventoryOverlay(vm, inv) { adjusting = null }
         }
+        editing?.let { inv ->
+            EditCatalogOverlay(vm, inv) { editing = null }
+        }
     }
 }
 
@@ -262,6 +285,7 @@ fun PharmacyScreen(ui: AppUiState, vm: AppViewModel) {
 private fun PharmacyRecordCard(
     record: RegistrationRecordDto,
     onOpen: () -> Unit,
+    onReturn: () -> Unit,
     busy: Boolean,
 ) {
     val pending = record.visitState == 2
@@ -316,6 +340,14 @@ private fun PharmacyRecordCard(
                     enabled = !busy,
                     onClick = onOpen,
                 )
+                if (!pending && record.visitState == 3) {
+                    ActionPill(
+                        text = "退药",
+                        primary = false,
+                        enabled = !busy,
+                        onClick = onReturn,
+                    )
+                }
             }
         }
     }
@@ -430,7 +462,7 @@ private fun PrescriptionOverlay(ui: AppUiState, vm: AppViewModel, record: Regist
 }
 
 @Composable
-private fun InventoryCard(inv: InventoryItemDto, onAdjust: () -> Unit) {
+private fun InventoryCard(inv: InventoryItemDto, onAdjust: () -> Unit, onEdit: () -> Unit) {
     HisCard {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -460,6 +492,8 @@ private fun InventoryCard(inv: InventoryItemDto, onAdjust: () -> Unit) {
                     color = if (inv.lowStock) BrandRed else Ink,
                     modifier = Modifier.weight(1f),
                 )
+                ActionPill("编辑", primary = false, onClick = onEdit)
+                Spacer(Modifier.width(8.dp))
                 ActionPill("调整库存", primary = false, onClick = onAdjust)
             }
         }
@@ -534,6 +568,98 @@ private fun AdjustInventoryOverlay(vm: AppViewModel, inv: InventoryItemDto, onCl
                             busy = true
                             error = ""
                             vm.adjustInventory(inv.id, delta, adjustType, reason) { ok, err ->
+                                busy = false
+                                if (ok) onClose() else error = err
+                            }
+                        }
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
+                HisGhostButton(text = "取消", onClick = onClose, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditCatalogOverlay(vm: AppViewModel, inv: InventoryItemDto, onClose: () -> Unit) {
+    var name by remember { mutableStateOf(inv.medicationName) }
+    var spec by remember { mutableStateOf(inv.specification.orEmpty()) }
+    var price by remember { mutableStateOf((inv.unitPrice ?: 0.0).toString()) }
+    var safe by remember { mutableStateOf(inv.safeStock.toString()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink.copy(alpha = 0.45f))
+            .padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HisCard(containerColor = Paper) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Eyebrow("MEDICATION CATALOG")
+                Text("药品字典 · ${inv.medicationName}", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Text("编码 ${inv.medicationCode.orEmpty().ifBlank { "-" }} · 单位 ${inv.unit.orEmpty()}（单位不可改）", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("药品名称", style = MaterialTheme.typography.labelSmall) },
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = spec,
+                    onValueChange = { spec = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("规格（如 0.5g×24 片）", style = MaterialTheme.typography.labelSmall) },
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = price,
+                    onValueChange = { price = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("单价（元）", style = MaterialTheme.typography.labelSmall) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = safe,
+                    onValueChange = { safe = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("安全库存预警值", style = MaterialTheme.typography.labelSmall) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp),
+                )
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error, style = MaterialTheme.typography.labelSmall, color = BrandRed)
+                }
+                Spacer(Modifier.height(14.dp))
+                HisPrimaryButton(
+                    text = if (busy) "保存中…" else "保存药品信息",
+                    enabled = !busy,
+                    onClick = {
+                        val p = price.trim().toDoubleOrNull()
+                        val s = safe.trim().toIntOrNull()
+                        if (name.trim().isEmpty()) {
+                            error = "药品名称不能为空"
+                        } else if (p == null || p < 0) {
+                            error = "请输入正确的单价"
+                        } else if (s == null || s < 0) {
+                            error = "请输入正确的安全库存"
+                        } else {
+                            busy = true
+                            error = ""
+                            vm.updateMedicationCatalog(inv, name, spec, p, s) { ok, err ->
                                 busy = false
                                 if (ok) onClose() else error = err
                             }

@@ -55,6 +55,14 @@ data class InventoryAdjustResultDto(
     @SerializedName("adjustedAt") val adjustedAt: String? = null,
 )
 
+/** 药品字典维护入参：PUT /api/v1/medications/inventory/{id}。 */
+data class MedicationCatalogUpdateDto(
+    @SerializedName("medicationName") val medicationName: String,
+    @SerializedName("specification") val specification: String? = null,
+    @SerializedName("unitPrice") val unitPrice: Double,
+    @SerializedName("safeStock") val safeStock: Int,
+)
+
 /** 用药冲突字典：GET /api/v1/medications/conflicts。 */
 data class MedicationConflictDto(
     @SerializedName("id") val id: Int = 0,

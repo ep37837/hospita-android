@@ -109,6 +109,7 @@ data class StaffUiState(
     val regsTotal: Long = 0,
     val regStatus: Int? = 2,
     val regKeyword: String = "",
+    val regRangeDays: Int = 0,
     val regPage: Int = 1,
     val regsLoading: Boolean = false,
     val prescription: PrescriptionDetailDto? = null,
@@ -783,10 +784,10 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         }
     }
 
-    fun loadStaffRegistrations(status: Int?, keyword: String) {
+    fun loadStaffRegistrations(status: Int?, keyword: String, rangeDays: Int = _ui.value.staff.regRangeDays) {
         val (base, token) = staffSession() ?: return
         viewModelScope.launch {
-            updateStaff { it.copy(regStatus = status, regKeyword = keyword, regPage = 1, regsLoading = true) }
+            updateStaff { it.copy(regStatus = status, regKeyword = keyword, regRangeDays = rangeDays, regPage = 1, regsLoading = true) }
             refreshStaffRegs(base, token, 1)
         }
     }
@@ -802,7 +803,10 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     private suspend fun refreshStaffRegs(base: String, token: String, page: Int) {
         val s = _ui.value.staff
         updateStaff { it.copy(regsLoading = true) }
-        runCatching { repo.staffRegistrations(base, token, s.regStatus, s.regKeyword, page, 50) }
+        val end = java.time.LocalDate.now()
+        val start = if (s.regRangeDays <= 0) null else end.minusDays((s.regRangeDays - 1).toLong()).toString()
+        val endStr = if (s.regRangeDays <= 0) null else end.toString()
+        runCatching { repo.staffRegistrations(base, token, s.regStatus, s.regKeyword, page, 50, start, endStr) }
             .onSuccess { result ->
                 updateStaff {
                     it.copy(
@@ -873,6 +877,58 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                 .onFailure { error ->
                     updateStaff { it.copy(loading = false) }
                     toast("库存加载失败：${error.message}")
+                }
+        }
+    }
+
+    fun updateMedicationCatalog(
+        inv: InventoryItemDto,
+        name: String,
+        specification: String,
+        unitPrice: Double,
+        safeStock: Int,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val (base, token) = staffSession() ?: return onDone(false, "未连接后端")
+        viewModelScope.launch {
+            runCatching {
+                repo.updateMedicationCatalog(
+                    base, token, inv.id,
+                    com.rongchengyishu.his.data.model.MedicationCatalogUpdateDto(
+                        medicationName = name.trim(),
+                        specification = specification.trim().ifBlank { null },
+                        unitPrice = unitPrice,
+                        safeStock = safeStock,
+                    ),
+                )
+            }.onSuccess {
+                toast("已保存：${name.trim()}")
+                onDone(true, "")
+                loadInventory()
+            }.onFailure { error ->
+                toast("保存失败：${error.message}")
+                onDone(false, error.message.orEmpty())
+            }
+        }
+    }
+
+    /** 退药：撤销发药并回补库存。 */
+    fun returnDispense(record: RegistrationRecordDto) {
+        val (base, token) = staffSession() ?: return
+        viewModelScope.launch {
+            _ui.update { it.copy(busy = true) }
+            runCatching { repo.returnDispense(base, token, record.id) }
+                .onSuccess { updated ->
+                    _ui.update { it.copy(busy = false) }
+                    toast("已退药：${updated.realname ?: "患者"}")
+                    runCatching { repo.pharmacyStats(base, token) }
+                        .onSuccess { stats -> updateStaff { it.copy(pharmacyStats = stats) } }
+                    loadInventory()
+                    refreshStaffRegs(base, token, 1)
+                }
+                .onFailure { error ->
+                    _ui.update { it.copy(busy = false) }
+                    toast("退药失败：${error.message}")
                 }
         }
     }
