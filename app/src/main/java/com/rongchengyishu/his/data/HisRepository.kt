@@ -1124,10 +1124,12 @@ class HisRepository(
         keyword: String?,
         page: Int,
         size: Int = 50,
+        startDate: String? = null,
+        endDate: String? = null,
     ): PageResultDto<RegistrationRecordDto> =
         envelope("处方列表加载失败") {
             ApiFactory.api(baseUrl).staffRegistrations(
-                bearer(token), status, null, keyword?.trim()?.takeIf { it.isNotEmpty() }, page, size,
+                bearer(token), status, null, startDate, endDate, keyword?.trim()?.takeIf { it.isNotEmpty() }, page, size,
             )
         } ?: PageResultDto()
 
@@ -1135,6 +1137,20 @@ class HisRepository(
         envelope("处方明细加载失败") {
             ApiFactory.api(baseUrl).prescription(bearer(token), registId)
         } ?: PrescriptionDetailDto(registId = registId)
+
+    suspend fun updateMedicationCatalog(
+        baseUrl: String,
+        token: String,
+        inventoryId: Int,
+        body: com.rongchengyishu.his.data.model.MedicationCatalogUpdateDto,
+    ) = envelope("药品字典保存失败") {
+        ApiFactory.api(baseUrl).updateMedicationCatalog(bearer(token), inventoryId, body)
+    }
+
+    suspend fun returnDispense(baseUrl: String, token: String, registId: Int): RegistrationRecordDto =
+        envelope("退药失败") {
+            ApiFactory.api(baseUrl).returnDispense(bearer(token), registId)
+        } ?: throw IllegalStateException("退药结果为空")
 
     suspend fun dispenseRegistration(baseUrl: String, token: String, registId: Int): RegistrationRecordDto =
         envelope("发药失败") {

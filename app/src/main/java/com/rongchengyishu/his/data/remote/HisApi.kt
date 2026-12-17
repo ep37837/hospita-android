@@ -48,6 +48,7 @@ import com.rongchengyishu.his.data.model.QueueBoardDto
 import com.rongchengyishu.his.data.model.HourlyStatsDto
 import com.rongchengyishu.his.data.model.InventoryAdjustRequestDto
 import com.rongchengyishu.his.data.model.InventoryAdjustResultDto
+import com.rongchengyishu.his.data.model.MedicationCatalogUpdateDto
 import com.rongchengyishu.his.data.model.InventoryItemDto
 import com.rongchengyishu.his.data.model.MedicationConflictDto
 import com.rongchengyishu.his.data.model.PermissionDto
@@ -261,6 +262,13 @@ interface HisApi {
         @Body body: InventoryAdjustRequestDto,
     ): ApiEnvelope<InventoryAdjustResultDto>
 
+    @PUT("/api/v1/medications/inventory/{id}")
+    suspend fun updateMedicationCatalog(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+        @Body body: MedicationCatalogUpdateDto,
+    ): ApiEnvelope<Map<String, Any>?>
+
     @GET("/api/v1/medications/conflicts")
     suspend fun medicationConflicts(
         @Header("Authorization") bearer: String,
@@ -273,6 +281,8 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Query("status") status: Int? = null,
         @Query("date") date: String? = null,
+        @Query("startDate") startDate: String? = null,
+        @Query("endDate") endDate: String? = null,
         @Query("keyword") keyword: String? = null,
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 50,
@@ -286,6 +296,12 @@ interface HisApi {
 
     @PUT("/api/v1/registrations/{id}/dispense")
     suspend fun dispenseRegistration(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: Int,
+    ): ApiEnvelope<RegistrationRecordDto>
+
+    @POST("/api/v1/registrations/{id}/dispense-return")
+    suspend fun returnDispense(
         @Header("Authorization") bearer: String,
         @Path("id") id: Int,
     ): ApiEnvelope<RegistrationRecordDto>
