@@ -133,7 +133,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 account = account,
                 demo = ui.session?.demo == true,
                 avatarPath = avatarPath,
-                canPickAvatar = isPatient,
+                canPickAvatar = user != null,
                 onPickAvatar = {
                     // 走系统文件/相册选择器，可直接浏览相册里的任意图片
                     pickAvatar.launch("image/*")
