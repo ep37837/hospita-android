@@ -2,9 +2,11 @@ package com.rongchengyishu.his.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,27 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,572 +37,788 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rongchengyishu.his.data.model.DoctorRegDto
-import com.rongchengyishu.his.data.model.InventoryDrugDto
-import com.rongchengyishu.his.data.model.MedicalRecordDto
-import com.rongchengyishu.his.data.model.MedicationItemDto
+import com.rongchengyishu.his.data.model.DiagnosisItemRequestDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveRequestDto
+import com.rongchengyishu.his.data.model.InventoryItemDto
+import com.rongchengyishu.his.data.model.MedicationItemRequestDto
+import com.rongchengyishu.his.data.model.QueueItemDto
+import com.rongchengyishu.his.data.model.RegistrationRecordDto
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisGhostButton
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
-import com.rongchengyishu.his.ui.theme.BrandAmber
+import com.rongchengyishu.his.ui.components.LoadingBox
+import com.rongchengyishu.his.ui.components.Pill
+import com.rongchengyishu.his.ui.components.StatTile
+import com.rongchengyishu.his.ui.theme.BrandRed
 import com.rongchengyishu.his.ui.theme.Cream
+import com.rongchengyishu.his.ui.theme.CreamDeep
 import com.rongchengyishu.his.ui.theme.Ink
-import com.rongchengyishu.his.ui.theme.LineSoft
 import com.rongchengyishu.his.ui.theme.Mint
 import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
+import java.math.BigDecimal
+import java.math.RoundingMode
 
-/** 医生工作台：真实接诊队列、签到、诊断开方、病历、排班与 AI 建议。 */
+private data class RxDraft(
+    val inventoryId: Int,
+    val name: String,
+    val spec: String?,
+    val unit: String?,
+    val unitPrice: Double,
+    val quantity: Int = 1,
+    val dosage: String = "1片/次",
+    val frequencyCode: String = "TID",
+    val frequencyLabel: String = "每日三次",
+    val frequencyPerDay: Int = 3,
+    val instructions: String = "饭后服用",
+    val route: String = "口服",
+)
+
+/**
+ * 医生端工作台：候诊叫号 + 接诊记录。
+ * 数据全部来自后端真实接口（队列、挂号、结构化诊断、处方明细、AI 用药建议）。
+ */
 @Composable
-fun DoctorScreen(
-    ui: AppUiState,
-    vm: AppViewModel,
-    onNavigate: (String) -> Unit = {},
-) {
-    var statusFilter by remember { mutableStateOf<Int?>(null) }
-    var editing by remember { mutableStateOf<DoctorRegDto?>(null) }
-    var recordTarget by remember { mutableStateOf<Int?>(null) }
-    val checkedInIds = remember { mutableStateListOf<Int>() }
+fun DoctorScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
+    val user = ui.session?.user
+    val doctorId = user?.doctorId?.takeIf { it.isNotBlank() }.orEmpty()
+    val doctor = ui.doctors.firstOrNull { it.id == doctorId }
+    val doctorName = user?.realName?.takeIf { it.isNotBlank() } ?: doctor?.name ?: "医生"
+    val deptName = ui.departments.firstOrNull { it.code == doctor?.departmentCode }?.name?.takeIf { it.isNotBlank() }
+        ?: doctor?.departmentCode?.takeIf { it.isNotBlank() }
+        ?: "门诊"
+    val staff = ui.staff
+    var tab by remember { mutableStateOf(0) }
+    var keyword by remember { mutableStateOf("") }
 
-    LaunchedEffect(ui.session?.user?.id, statusFilter) {
-        vm.loadDoctorWorkbench(statusFilter)
+    LaunchedEffect(user?.id) {
+        if (doctorId.isNotBlank()) vm.loadDoctorHome(doctorId)
+        if (ui.staff.inventory.isEmpty()) vm.loadInventory()
     }
 
-    val me = ui.session?.user
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Cream)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Eyebrow("医生工作台")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    me?.realName?.takeIf { it.isNotBlank() } ?: "医生",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Ink,
-                )
-                Text(
-                    "${me?.doctorId?.takeIf { it.isNotBlank() } ?: me?.loginCode.orEmpty()} · 今日接诊",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
-            }
-            TextButton(onClick = { onNavigate("doctor-consult") }) {
-                Text("在线咨询", color = Pine, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        if (ui.doctorSchedules.isNotEmpty()) {
-            HisCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.EventAvailable, null, tint = Pine, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("我的排班", style = MaterialTheme.typography.titleMedium, color = Ink)
+    Box(modifier = Modifier.fillMaxSize().background(Cream)) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Column {
+                    Eyebrow("DOCTOR WORKBENCH")
+                    Text("医生工作台", style = MaterialTheme.typography.headlineSmall, color = Pine)
+                    val shownDept = staff.regs.firstOrNull { it.doctorId == doctorId && !it.deptName.isNullOrBlank() }?.deptName ?: deptName
+                    Text(
+                        "$doctorName · $shownDept · ${doctor?.title ?: "医师"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted,
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ui.doctorSchedules.take(6)) { row ->
-                        Column(
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (row.remaining > 0) MintSoft.copy(alpha = 0.5f) else Paper)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Text(row.workDate.takeLast(5), style = MaterialTheme.typography.labelMedium, color = Ink)
-                            Text("${row.periodLabel} 余 ${row.remaining}", style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+
+            item {
+                HisCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DoctorAvatar(
+                            doctorId = doctorId.ifBlank { null },
+                            name = doctorName,
+                            size = 46.dp,
+                            fontSize = 20.sp,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(doctorName, style = MaterialTheme.typography.titleMedium, color = Ink)
+                            val board = staff.queueBoard
+                            Text(
+                                "今日候诊 ${board?.waitingCount ?: 0} · 已叫号 ${board?.calledCount ?: 0} · 已接诊 ${board?.servedCount ?: 0}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                            )
                         }
+                        Pill(text = "工号 ${doctorId.ifBlank { "-" }}", containerColor = Mint.copy(alpha = 0.3f), contentColor = Pine)
                     }
                 }
             }
-        }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterPill("全部", statusFilter == null) { statusFilter = null }
-            FilterPill("待就诊", statusFilter == 1) { statusFilter = 1 }
-            FilterPill("已看诊", statusFilter == 2) { statusFilter = 2 }
-            FilterPill("已取药", statusFilter == 3) { statusFilter = 3 }
-        }
-
-        if (ui.doctorQueueLoading) {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Pine)
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        label = { Text("候诊叫号") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Pine,
+                            selectedLabelColor = Mint,
+                            labelColor = Muted,
+                        ),
+                    )
+                    FilterChip(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        label = { Text("接诊记录 ${staff.regsTotal}") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Pine,
+                            selectedLabelColor = Mint,
+                            labelColor = Muted,
+                        ),
+                    )
+                }
             }
-        } else if (ui.doctorQueue.isEmpty()) {
-            HisCard {
-                Text("当前没有${if (statusFilter == 1) "待就诊" else ""}患者", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                Spacer(Modifier.height(4.dp))
-                Text("患者挂号后会自动出现在这里", style = MaterialTheme.typography.bodySmall, color = Muted.copy(alpha = 0.7f))
-            }
-        } else {
-            ui.doctorQueue.forEach { reg ->
-                QueueCard(
-                    reg = reg,
-                    checkedIn = checkedInIds.contains(reg.id) || !reg.checkInAt.isNullOrBlank(),
-                    onCheckIn = { vm.doctorCheckIn(reg.id) { checkedInIds.add(reg.id) } },
-                    onOpen = { editing = reg },
-                    onRecord = { recordTarget = reg.patientUserId },
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-    }
 
-    editing?.let { reg ->
-        PrescribeDialog(
-            reg = reg,
-            ui = ui,
-            vm = vm,
-            onDismiss = { editing = null },
-        )
-    }
-
-    recordTarget?.let { patientUserId ->
-        PatientRecordDialog(
-            patientUserId = patientUserId,
-            ui = ui,
-            vm = vm,
-            onDismiss = { recordTarget = null },
-        )
-    }
-
-    LaunchedEffect(recordTarget) {
-        if (recordTarget != null) vm.loadDoctorRecord(recordTarget!!)
-    }
-}
-
-@Composable
-private fun MiniChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) Pine else Paper)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) Mint else Muted,
-        )
-    }
-}
-
-@Composable
-private fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) Pine else Paper)
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Mint else Muted,
-        )
-    }
-}
-
-@Composable
-private fun QueueCard(
-    reg: DoctorRegDto,
-    checkedIn: Boolean,
-    onCheckIn: () -> Unit,
-    onOpen: () -> Unit,
-    onRecord: () -> Unit,
-) {
-    HisCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(42.dp).clip(CircleShape).background(MintSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    reg.realname.take(1).ifBlank { "患" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Pine,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(reg.realname.ifBlank { "患者" }, style = MaterialTheme.typography.titleMedium, color = Ink)
-                    Spacer(Modifier.width(8.dp))
+            if (tab == 0) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                            StatTile("候诊", "${staff.queueBoard?.waitingCount ?: 0}", "人")
+                        }
+                        HisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                            StatTile("已叫号", "${staff.queueBoard?.calledCount ?: 0}", "人", accent = Pine)
+                        }
+                        HisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                            StatTile("过号", "${staff.queueBoard?.passedCount ?: 0}", "人", accent = Muted)
+                        }
+                    }
+                }
+                if (staff.queueLoading) {
+                    item { LoadingBox("正在加载候诊队列…") }
+                }
+                val allItems = staff.queueBoard?.items.orEmpty()
+                val called = allItems.firstOrNull { it.status == "CALLED" }
+                if (called != null) {
+                    item {
+                        HisCard(containerColor = Pine) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("当前叫号", style = MaterialTheme.typography.labelSmall, color = MintSoft)
+                                    Text(
+                                        "${called.queueLabel ?: "#${called.queueNo}"} · ${called.patientName.orEmpty()}",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = Paper,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        if (called.calledAt.isNullOrBlank()) "已进入诊室" else "叫号时间 ${called.calledAt}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MintSoft,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ActionPill("重呼", primary = true, lightOnDark = true, enabled = !staff.actionBusy) {
+                                        vm.queueCall(called.registId)
+                                    }
+                                    ActionPill("过号", primary = false, lightOnDark = true, enabled = !staff.actionBusy) {
+                                        vm.queuePass(called.registId)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                val list = allItems.filter { it.status != "SERVED" }
+                if (!staff.queueLoading && list.isEmpty()) {
+                    item {
+                        HisCard {
+                            Text(
+                                if (doctorId.isBlank()) "当前账号未绑定医生工号，无法加载候诊队列。"
+                                else "今日暂无候诊患者。患者在患者端挂号并签到后，会按号序出现在这里。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                            )
+                        }
+                    }
+                }
+                items(list, key = { it.queueId ?: it.registId }) { q ->
+                    QueueRow(q, busy = staff.actionBusy, onCall = { vm.queueCall(q.registId) }, onPass = { vm.queuePass(q.registId) }, onHold = { vm.queueHold(q.registId) })
+                }
+                if (allItems.any { it.status == "SERVED" }) {
+                    item {
+                        Text(
+                            "已就诊：${allItems.count { it.status == "SERVED" }} 人（已完成接诊的号不再显示在队列中）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Muted,
+                        )
+                    }
+                }
+                item {
+                    HisGhostButton(text = "刷新队列", onClick = { if (doctorId.isNotBlank()) vm.loadQueue(doctorId) })
+                }
+            } else {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf<Pair<Int?, String>>(null to "全部", 1 to "待就诊", 2 to "已看诊", 3 to "已取药").forEach { (status, label) ->
+                            FilterChip(
+                                selected = staff.regStatus == status,
+                                onClick = { vm.loadStaffRegistrations(status, keyword) },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Pine,
+                                    selectedLabelColor = Mint,
+                                    labelColor = Muted,
+                                ),
+                            )
+                        }
+                    }
+                }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = keyword,
+                            onValueChange = { keyword = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("姓名 / 就诊卡号 / 诊断", style = MaterialTheme.typography.bodySmall) },
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        HisGhostButton(text = "查询", onClick = { vm.loadStaffRegistrations(staff.regStatus, keyword) })
+                    }
+                }
+                if (staff.regsLoading && staff.regs.isEmpty()) {
+                    item { LoadingBox("正在加载接诊记录…") }
+                }
+                if (!staff.regsLoading && staff.regs.isEmpty()) {
+                    item {
+                        HisCard {
+                            Text("没有符合条件的接诊记录。", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                    }
+                }
+                items(staff.regs, key = { it.id }) { record ->
+                    VisitRecordCard(record) { vm.openVisit(record) }
+                }
+                if (staff.regs.size.toLong() < staff.regsTotal) {
+                    item {
+                        HisGhostButton(
+                            text = if (staff.regsLoading) "加载中…" else "加载更多（共 ${staff.regsTotal} 条）",
+                            onClick = { if (!staff.regsLoading) vm.loadMoreStaffRegistrations() },
+                        )
+                    }
+                }
+                item {
                     Text(
-                        "${reg.gender.ifBlank { "未知" }} · ${reg.age?.let { "$it 岁" } ?: "年龄未知"}",
+                        "接诊仅支持「待就诊」记录；接诊保存后处方进入药房待发药，药房发药后患者端生成用药计划。",
                         style = MaterialTheme.typography.labelSmall,
                         color = Muted,
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "${reg.deptName} · ${reg.slotTime ?: "待安排"} · ${reg.visitStateLabel}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!reg.diagnosis.isNullOrBlank()) {
-                    Text("诊断：${reg.diagnosis}", style = MaterialTheme.typography.labelSmall, color = BrandAmber, maxLines = 1)
-                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HisGhostButton("查看病历", Modifier.weight(1f), onRecord)
-            val today = java.time.LocalDate.now().toString()
-            if (reg.visitState == 1 && reg.registDate == today && !checkedIn) {
-                HisGhostButton("签到", Modifier.weight(0.6f), onCheckIn)
-            } else if (checkedIn) {
-                Text(
-                    "已签到 · 待诊",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Pine,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(MintSoft)
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                )
-            }
-            if (reg.visitState == 1 && checkedIn) {
-                Text(
-                    reg.queueLabel ?: "排队中",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(MintSoft)
-                        .padding(horizontal = 8.dp, vertical = 9.dp),
-                )
-            }
-            HisPrimaryButton(
-                if (reg.visitState == 1) "接诊开方" else "查看接诊",
-                Modifier.weight(1f),
-                onClick = onOpen,
-            )
+
+        staff.visitRecord?.let { record ->
+            VisitEditorOverlay(ui, vm, record)
         }
     }
 }
 
-/** 接诊开方：诊断 + 药品字典搜索 + 结构化用法 + AI 建议 + 病历。 */
 @Composable
-private fun PrescribeDialog(
-    reg: DoctorRegDto,
-    ui: AppUiState,
-    vm: AppViewModel,
-    onDismiss: () -> Unit,
-) {
-    var diagnosis by remember { mutableStateOf(reg.diagnosis.orEmpty()) }
-    var keyword by remember { mutableStateOf("") }
-    var recordOpen by remember { mutableStateOf(false) }
-    val picked = remember { mutableStateListOf<MedicationItemDto>() }
-    val symptom = remember { mutableStateOf("") }
+private fun QueueRow(q: QueueItemDto, busy: Boolean, onCall: () -> Unit, onPass: () -> Unit, onHold: () -> Unit) {
+    val isPassed = q.status == "PASSED"
+    HisCard(containerColor = if (isPassed) Cream else Paper) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        q.queueLabel ?: "#${q.queueNo ?: "-"}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Pine,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(q.patientName.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Ink)
+                    Spacer(Modifier.width(8.dp))
+                    Pill(
+                        text = q.statusLabel ?: q.status.orEmpty(),
+                        containerColor = if (isPassed) CreamDeep else MintSoft,
+                        contentColor = if (isPassed) Muted else Pine,
+                    )
+                }
+                val sub = buildString {
+                    if (q.waitedMinutes != null) append("候诊 ${q.waitedMinutes} 分钟")
+                    if (!q.calledAt.isNullOrBlank()) append(" · 叫号于 ${q.calledAt}")
+                }
+                if (sub.isNotBlank()) {
+                    Text(sub, style = MaterialTheme.typography.labelSmall, color = Muted)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (q.status) {
+                    "WAITING" -> {
+                        ActionPill("叫号", primary = true, enabled = !busy, onClick = onCall)
+                        ActionPill("过号", primary = false, enabled = !busy, onClick = onPass)
+                    }
+                    "CALLED" -> {
+                        ActionPill("重呼", primary = true, enabled = !busy, onClick = onCall)
+                        ActionPill("过号", primary = false, enabled = !busy, onClick = onPass)
+                    }
+                    "PASSED" -> ActionPill("恢复候诊", primary = true, enabled = !busy, onClick = onHold)
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
 
-    LaunchedEffect(Unit) { vm.searchDoctorDrugs("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Paper,
-        title = {
-            Column {
-                Text("接诊 · ${reg.realname}", color = Ink, fontWeight = FontWeight.SemiBold)
+@Composable
+private fun VisitRecordCard(record: RegistrationRecordDto, onClick: () -> Unit) {
+    HisCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(record.realname.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Ink)
+                    Spacer(Modifier.width(8.dp))
+                    val meta = listOfNotNull(
+                        record.gender,
+                        record.age?.let { "$it 岁" },
+                    ).joinToString(" · ")
+                    if (meta.isNotBlank()) {
+                        Text(meta, style = MaterialTheme.typography.labelSmall, color = Muted)
+                    }
+                }
                 Text(
-                    "${reg.deptName} · ${reg.slotTime ?: "待安排"}",
+                    buildString {
+                        append(record.registDate.orEmpty())
+                        if (!record.slotTime.isNullOrBlank()) append(" ${record.slotTime}")
+                        if (!record.deptName.isNullOrBlank()) append(" · ${record.deptName}")
+                        if (!record.queueLabel.isNullOrBlank()) append(" · ${record.queueLabel}")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = Muted,
                 )
+                if (!record.diagnosis.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "诊断：${record.diagnosis}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ink,
+                    )
+                }
+                if (record.hasPrescription) {
+                    Text(
+                        "处方 ${record.prescriptionItemCount} 项 · 药费 ¥${"%.2f".format(record.prescriptionTotal)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
+                    )
+                }
             }
-        },
-        text = {
+            Column(horizontalAlignment = Alignment.End) {
+                Pill(
+                    text = record.visitStateLabel ?: "未知状态",
+                    containerColor = when (record.visitState) {
+                        1 -> Pine.copy(alpha = 0.1f)
+                        2 -> MintSoft
+                        else -> CreamDeep
+                    },
+                    contentColor = if (record.visitState == 3) Muted else Pine,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (record.visitState == 1) "接诊开方 ›" else "查看 ›",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Pine,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisitEditorOverlay(ui: AppUiState, vm: AppViewModel, record: RegistrationRecordDto) {
+    val staff = ui.staff
+    val editable = record.visitState == 1
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink.copy(alpha = 0.45f))
+            .padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HisCard(containerColor = Paper, contentPadding = PaddingValues(18.dp)) {
             Column(
-                Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HisGhostButton("查看病历", Modifier.weight(1f)) {
-                        recordOpen = true
-                        reg.patientUserId?.let { vm.loadDoctorRecord(it) }
+                Eyebrow(if (editable) "CONSULTATION" else "VISIT RECORD")
+                Text(
+                    if (editable) "接诊开方 · ${record.realname.orEmpty()}" else "诊疗记录 · ${record.realname.orEmpty()}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                )
+                Text(
+                    listOfNotNull(
+                        record.gender,
+                        record.age?.let { "$it 岁" },
+                        record.registDate,
+                        record.deptName,
+                        record.queueLabel,
+                        record.visitStateLabel,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                Spacer(Modifier.height(10.dp))
+
+                if (staff.visitLoading) {
+                    LoadingBox("正在读取诊疗数据…")
+                }
+
+                if (!editable) {
+                    val diagText = record.diagnosis.orEmpty().ifBlank {
+                        staff.visitDiagnoses.joinToString("、") { it.diagnosisName.orEmpty() }
                     }
-                    HisGhostButton("AI 用药建议", Modifier.weight(1f)) {
-                        vm.requestDoctorAdvice(
-                            patientName = reg.realname,
-                            gender = reg.gender,
-                            age = reg.age?.toString().orEmpty(),
-                            diagnosis = diagnosis,
-                            symptom = symptom.value.ifBlank { "医生工作台接诊，未另行填写症状" },
+                    Text("诊断", style = MaterialTheme.typography.labelMedium, color = Muted)
+                    Text(diagText.ifBlank { "未填写诊断" }, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    Spacer(Modifier.height(8.dp))
+                    Text("处方明细", style = MaterialTheme.typography.labelMedium, color = Muted)
+                    val lines = staff.visitPrescription?.items.orEmpty()
+                    if (lines.isEmpty()) {
+                        Text("本次就诊未开具目录内处方明细。", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    } else {
+                        lines.forEach { line ->
+                            Text(
+                                "· ${line.medicationName.orEmpty()} ${line.specification.orEmpty()} × ${line.quantity ?: 0}${line.unit.orEmpty()} · ${line.frequency.orEmpty()} · ¥${"%.2f".format(line.amount ?: 0.0)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Ink,
+                            )
+                        }
+                        Text(
+                            "合计 ¥${"%.2f".format(staff.visitPrescription?.totalAmount ?: 0.0)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Pine,
+                        )
+                    }
+                    if (!record.prescription.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("医嘱：${record.prescription}", style = MaterialTheme.typography.bodySmall, color = Ink)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    HisGhostButton(text = "关闭", onClick = { vm.closeVisit() }, modifier = Modifier.fillMaxWidth())
+                    return@Column
+                }
+
+                var diagnosis by remember(record.id) { mutableStateOf(record.diagnosis.orEmpty()) }
+                var prescriptionNote by remember(record.id) { mutableStateOf("") }
+                var chief by remember(record.id) { mutableStateOf("") }
+                var present by remember(record.id) { mutableStateOf("") }
+                var past by remember(record.id) { mutableStateOf("") }
+                var allergy by remember(record.id) { mutableStateOf("") }
+                var physical by remember(record.id) { mutableStateOf("") }
+                var purchaseType by remember(record.id) { mutableStateOf(0) }
+                var errorMsg by remember(record.id) { mutableStateOf("") }
+                val drafts = remember(record.id) { mutableStateListOf<RxDraft>() }
+
+                DoctorField("诊断（必填）", diagnosis) { diagnosis = it }
+                DoctorField("主诉", chief) { chief = it }
+                DoctorField("现病史", present) { present = it }
+                DoctorField("既往史", past) { past = it }
+                DoctorField("过敏史", allergy) { allergy = it }
+                DoctorField("体格检查", physical) { physical = it }
+                DoctorField("医嘱 / 处方说明", prescriptionNote) { prescriptionNote = it }
+
+                Spacer(Modifier.height(6.dp))
+                Text("取药方式", style = MaterialTheme.typography.labelMedium, color = Muted)
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "院内取药", 1 to "院外自购").forEach { (code, label) ->
+                        FilterChip(
+                            selected = purchaseType == code,
+                            onClick = { purchaseType = code },
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Pine,
+                                selectedLabelColor = Mint,
+                                labelColor = Muted,
+                            ),
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    value = diagnosis,
-                    onValueChange = { diagnosis = it },
-                    label = { Text("诊断结论") },
-                    placeholder = { Text("如：上呼吸道感染") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = fieldColors(),
-                )
-
-                if (ui.doctorAdviceLoading) {
-                    Text("AI 正在生成用药建议…", style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-                ui.doctorAdvice?.let { advice ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MintSoft.copy(alpha = 0.45f))
-                            .padding(10.dp),
-                    ) {
-                        Text(advice, style = MaterialTheme.typography.bodySmall, color = Pine)
+                Spacer(Modifier.height(10.dp))
+                Text("处方药品（点击下方目录添加）", style = MaterialTheme.typography.labelMedium, color = Muted)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    staff.inventory.filter { it.stockQuantity > 0 }.forEach { inv ->
+                        val added = drafts.any { it.inventoryId == inv.id }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (added) MintSoft else CreamDeep)
+                                .clickable(enabled = !added) { drafts.add(inv.toDraft()) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                "${if (added) "✓ " else "+ "}${inv.medicationName}（库存 ${inv.stockQuantity}）",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Ink,
+                            )
+                        }
+                    }
+                    if (staff.inventory.isEmpty()) {
+                        Text("暂无药品目录数据（可稍后返回重试）", style = MaterialTheme.typography.labelSmall, color = Muted)
                     }
                 }
 
-                if (picked.isNotEmpty()) {
-                    Text("处方药品 · 用法用量", style = MaterialTheme.typography.labelLarge, color = Ink)
-                    picked.forEachIndexed { index, item ->
+                if (drafts.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    drafts.forEachIndexed { index, draft ->
+                        val item = draft
                         Column(
-                            Modifier
+                            modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(Cream)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(10.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.medicationName, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        "${item.dosage} · ${item.frequencyLabel} · ${item.quantity} ${item.unit ?: ""}",
+                                        "${item.name} ${item.spec.orEmpty()}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Ink,
+                                    )
+                                    Text(
+                                        "¥${"%.2f".format(item.unitPrice)} / ${item.unit.orEmpty().ifBlank { "单位" }}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Muted,
                                     )
                                 }
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "移除",
-                                    tint = Muted,
-                                    modifier = Modifier.size(17.dp).clickable { picked.removeAt(index) },
+                                ActionPill("−", primary = false) {
+                                    if (item.quantity <= 1) drafts.removeAt(index)
+                                    else drafts[index] = item.copy(quantity = item.quantity - 1)
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                Text("${item.quantity}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                                Spacer(Modifier.width(4.dp))
+                                ActionPill("+", primary = false) {
+                                    drafts[index] = item.copy(quantity = (item.quantity + 1).coerceAtMost(999))
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "移除",
+                                    modifier = Modifier.clickable { drafts.removeAt(index) },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BrandRed,
                                 )
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("1片", "2片", "1粒", "1袋").forEach { d ->
-                                    MiniChip(d, item.dosage == d) {
-                                        picked[index] = item.copy(dosage = d)
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
-                                    Triple("QD", "每日1次", 1),
-                                    Triple("BID", "每日2次", 2),
-                                    Triple("TID", "每日3次", 3),
-                                ).forEach { (code, label, perDay) ->
-                                    MiniChip(label, item.frequencyCode == code) {
-                                        picked[index] = item.copy(
-                                            frequencyCode = code,
-                                            frequencyLabel = label,
-                                            frequencyPerDay = perDay,
-                                            quantity = maxOf(item.quantity, perDay * 3),
-                                            instructions = "$label · 连用 3 天",
+                                    "QD" to ("每日一次" to 1),
+                                    "BID" to ("每日两次" to 2),
+                                    "TID" to ("每日三次" to 3),
+                                    "HS" to ("睡前一次" to 1),
+                                ).forEach { (code, pair) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (item.frequencyCode == code) Pine else Paper)
+                                            .clickable {
+                                                drafts[index] = item.copy(
+                                                    frequencyCode = code,
+                                                    frequencyLabel = pair.first,
+                                                    frequencyPerDay = pair.second,
+                                                )
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            code,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (item.frequencyCode == code) Mint else Muted,
                                         )
                                     }
                                 }
                             }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = item.dosage,
+                                    onValueChange = { v -> drafts[index] = item.copy(dosage = v) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("剂量", style = MaterialTheme.typography.labelSmall) },
+                                    textStyle = MaterialTheme.typography.bodySmall,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                                OutlinedTextField(
+                                    value = item.instructions,
+                                    onValueChange = { v -> drafts[index] = item.copy(instructions = v) },
+                                    modifier = Modifier.weight(1.3f),
+                                    singleLine = true,
+                                    label = { Text("用法说明", style = MaterialTheme.typography.labelSmall) },
+                                    textStyle = MaterialTheme.typography.bodySmall,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                            }
                         }
                     }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = keyword,
-                        onValueChange = {
-                            keyword = it
-                            vm.searchDoctorDrugs(it)
-                        },
-                        placeholder = { Text("搜索药品，如 阿莫西林") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = fieldColors(),
+                    val total = drafts.fold(BigDecimal.ZERO) { acc, d ->
+                        acc.add(BigDecimal.valueOf(d.unitPrice).multiply(BigDecimal.valueOf(d.quantity.toLong())))
+                    }.setScale(2, RoundingMode.HALF_UP)
+                    Text(
+                        "药费合计 ¥${total.toPlainString()}（与处方明细自动保持一致）",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Pine,
                     )
                 }
 
-                ui.doctorDrugs.take(8).forEach { drug ->
-                    DrugRow(drug) {
-                        if (picked.none { it.medicationInventoryId == drug.id }) {
-                            picked.add(drug.toItem())
-                        }
-                    }
-                }
-                if (ui.doctorDrugs.isEmpty()) {
-                    Text("无匹配药品", style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-            }
-        },
-        confirmButton = {
-            HisPrimaryButton(
-                if (ui.doctorSaving) "保存中…" else "保存接诊并开方",
-                enabled = !ui.doctorSaving && diagnosis.isNotBlank(),
-            ) {
-                vm.saveDoctorVisit(reg.id, diagnosis.trim(), picked.toList()) { ok ->
-                    if (ok) onDismiss()
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消", color = Muted) }
-        },
-    )
-
-    if (recordOpen) {
-        PatientRecordDialog(
-            patientUserId = reg.patientUserId,
-            ui = ui,
-            vm = vm,
-            onDismiss = { recordOpen = false },
-        )
-        LaunchedEffect(Unit) { reg.patientUserId?.let { vm.loadDoctorRecord(it) } }
-    }
-}
-
-@Composable
-private fun DrugRow(drug: InventoryDrugDto, onAdd: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (drug.stockQuantity > 0) Paper else Cream)
-            .clickable(enabled = drug.stockQuantity > 0) { onAdd() }
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(drug.medicationName, style = MaterialTheme.typography.bodyMedium, color = Ink)
-                if (drug.lowStock) {
-                    Spacer(Modifier.width(6.dp))
-                    Text("低库存", style = MaterialTheme.typography.labelSmall, color = BrandAmber)
-                }
-            }
-            Text(
-                listOf(drug.specification, "库存 ${drug.stockQuantity}", drug.usageNotes)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text("¥${"%.2f".format(drug.unitPrice)}", style = MaterialTheme.typography.labelSmall, color = Muted)
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.Filled.Add, contentDescription = "添加", tint = Pine, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun PatientRecordDialog(
-    patientUserId: Int?,
-    ui: AppUiState,
-    vm: AppViewModel,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Paper,
-        title = { Text("患者病历", color = Ink, fontWeight = FontWeight.SemiBold) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (ui.doctorRecordLoading) {
-                    Text("加载中…", color = Muted)
-                }
-                val record = ui.doctorRecord
-                if (record == null) {
-                    Text("暂无病历记录", color = Muted)
-                } else {
-                    record.patient?.let { p ->
-                        Text(
-                            "${p.name} · ${p.gender} · ${p.age?.let { "$it 岁" } ?: "年龄未知"}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Ink,
-                        )
-                        if (p.allergyHistory.isNotBlank()) {
-                            Text("过敏史：${p.allergyHistory}", style = MaterialTheme.typography.labelSmall, color = BrandAmber)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    val visits = record.visits.orEmpty()
-                    if (visits.isEmpty()) {
-                        Text("暂无历史就诊", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    }
-                    visits.take(12).forEach { v ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Cream)
-                                .padding(10.dp),
-                        ) {
-                            Text(
-                                "${v.visitDate} · ${v.deptName} · ${v.doctorName}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Ink,
+                Spacer(Modifier.height(10.dp))
+                HisGhostButton(
+                    text = if (staff.aiAdviceLoading) "AI 正在生成…" else "AI 用药建议",
+                    onClick = {
+                        if (!staff.aiAdviceLoading) {
+                            vm.requestDoctorAiAdvice(
+                                record = record,
+                                diagnosis = diagnosis.ifBlank { record.diagnosis.orEmpty() },
+                                symptomSummary = listOf(chief, present, diagnosis).filter { it.isNotBlank() }.joinToString("；")
+                                    .ifBlank { record.diagnosis.orEmpty().ifBlank { "门诊就诊，需用药建议" } },
                             )
-                            if (v.chiefComplaint.isNotBlank()) {
-                                Text("主诉：${v.chiefComplaint}", style = MaterialTheme.typography.labelSmall, color = Muted)
-                            }
-                            if (v.diagnosis.isNotBlank()) {
-                                Text("诊断：${v.diagnosis}", style = MaterialTheme.typography.labelSmall, color = Pine)
-                            }
                         }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (staff.aiAdviceLoading) {
+                    LoadingBox("AI 正在分析…")
+                }
+                val advice = staff.aiAdvice
+                if (advice != null && !staff.aiAdviceLoading) {
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Cream)
+                            .padding(10.dp),
+                    ) {
+                        Text("AI 用药建议（仅供参考）", style = MaterialTheme.typography.labelMedium, color = Pine)
+                        val text = advice.rawContent?.takeIf { it.isNotBlank() }
+                            ?: listOfNotNull(advice.primary, advice.secondary, advice.risk)
+                                .filter { it.isNotBlank() }.joinToString("\n")
+                        Text(text.ifBlank { "暂无建议内容" }, style = MaterialTheme.typography.bodySmall, color = Ink)
                     }
                 }
+
+                if (errorMsg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(errorMsg, style = MaterialTheme.typography.labelSmall, color = BrandRed)
+                }
+                Spacer(Modifier.height(14.dp))
+                HisPrimaryButton(
+                    text = if (staff.actionBusy) "保存中…" else "保存接诊并提交处方",
+                    enabled = !staff.actionBusy,
+                    onClick = {
+                        if (diagnosis.isBlank()) {
+                            errorMsg = "请先填写诊断"
+                        } else {
+                            errorMsg = ""
+                            val items = drafts.map { d ->
+                                MedicationItemRequestDto(
+                                    medicationInventoryId = d.inventoryId,
+                                    medicationName = d.name,
+                                    dosage = d.dosage.ifBlank { "1片/次" },
+                                    quantity = d.quantity,
+                                    frequencyCode = d.frequencyCode,
+                                    frequencyLabel = d.frequencyLabel,
+                                    frequencyPerDay = d.frequencyPerDay,
+                                    instructions = d.instructions.ifBlank { null },
+                                    unit = d.unit,
+                                    unitPrice = d.unitPrice,
+                                    route = d.route,
+                                )
+                            }
+                            val total = drafts.fold(BigDecimal.ZERO) { acc, d ->
+                                acc.add(BigDecimal.valueOf(d.unitPrice).multiply(BigDecimal.valueOf(d.quantity.toLong())))
+                            }.setScale(2, RoundingMode.HALF_UP).toDouble()
+                            vm.saveDiagnosis(
+                                recordId = record.id,
+                                body = DiagnosisSaveRequestDto(
+                                    diagnosis = diagnosis.trim().take(500),
+                                    prescription = prescriptionNote.trim().takeIf { it.isNotBlank() },
+                                    drugPrice = total,
+                                    purchaseType = purchaseType,
+                                    medicationItems = items,
+                                    diagnoses = listOf(DiagnosisItemRequestDto(diagnosisName = diagnosis.trim().take(120), primary = true)),
+                                    chiefComplaint = chief.trim().takeIf { it.isNotBlank() },
+                                    presentIllness = present.trim().takeIf { it.isNotBlank() },
+                                    pastHistory = past.trim().takeIf { it.isNotBlank() },
+                                    allergyHistory = allergy.trim().takeIf { it.isNotBlank() },
+                                    physicalExam = physical.trim().takeIf { it.isNotBlank() },
+                                ),
+                            ) { ok, err, _ ->
+                                if (ok) vm.closeVisit() else errorMsg = err
+                            }
+                        }
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
+                HisGhostButton(text = "取消", onClick = { vm.closeVisit() }, modifier = Modifier.fillMaxWidth())
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = Pine) }
-        },
-    )
-    LaunchedEffect(patientUserId) {
-        if (patientUserId != null && ui.doctorRecord == null) vm.loadDoctorRecord(patientUserId)
+        }
     }
 }
 
-@Composable
-private fun fieldColors() = TextFieldDefaults.colors(
-    focusedContainerColor = Paper,
-    unfocusedContainerColor = Paper,
-    focusedIndicatorColor = Pine,
-    unfocusedIndicatorColor = LineSoft,
-    cursorColor = Pine,
+private fun InventoryItemDto.toDraft(): RxDraft = RxDraft(
+    inventoryId = id,
+    name = medicationName,
+    spec = specification,
+    unit = unit,
+    unitPrice = unitPrice ?: 0.0,
 )
 
-private fun InventoryDrugDto.toItem(): MedicationItemDto = MedicationItemDto(
-    medicationInventoryId = id,
-    medicationName = medicationName,
-    dosage = "1 ${unit.ifBlank { "片" }}",
-    quantity = 6,
-    frequencyCode = "BID",
-    frequencyLabel = "每日两次",
-    frequencyPerDay = 2,
-    instructions = usageNotes.takeIf { it.isNotBlank() },
-    unit = unit,
-    unitPrice = unitPrice,
-)
+@Composable
+private fun DoctorField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        textStyle = MaterialTheme.typography.bodySmall,
+        shape = RoundedCornerShape(14.dp),
+    )
+}
+
+@Composable
+fun ActionPill(
+    text: String,
+    primary: Boolean,
+    enabled: Boolean = true,
+    lightOnDark: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val bg = when {
+        lightOnDark && primary -> Mint
+        lightOnDark -> Color.Transparent
+        primary -> Pine
+        else -> CreamDeep
+    }
+    val fg = when {
+        !enabled -> Muted
+        lightOnDark && primary -> Pine
+        lightOnDark -> Paper
+        primary -> Mint
+        else -> Ink
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, color = fg, fontWeight = FontWeight.SemiBold)
+    }
+}

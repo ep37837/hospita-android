@@ -4,26 +4,17 @@ import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.ConsultStore
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.NotificationStore
-import com.rongchengyishu.his.data.demo.PatientCenterStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
 import com.rongchengyishu.his.data.model.AdviceRequestDto
+import com.rongchengyishu.his.data.model.AiResponseDto
 import com.rongchengyishu.his.data.model.ApiEnvelope
 import com.rongchengyishu.his.data.model.AppConfig
 import com.rongchengyishu.his.data.model.Appointment
 import com.rongchengyishu.his.data.model.CaptchaDto
 import com.rongchengyishu.his.data.model.ChangePasswordDto
 import com.rongchengyishu.his.data.model.CheckInRecord
-import com.rongchengyishu.his.data.model.ConflictWarningDto
 import com.rongchengyishu.his.data.model.ConsultMessage
-import com.rongchengyishu.his.data.model.DiagnosisSaveDto
-import com.rongchengyishu.his.data.model.DoctorAiRequestDto
-import com.rongchengyishu.his.data.model.DoctorAiResponseDto
-import com.rongchengyishu.his.data.model.DoctorRegDto
-import com.rongchengyishu.his.data.model.InventoryDrugDto
-import com.rongchengyishu.his.data.model.MedicalRecordDto
-import com.rongchengyishu.his.data.model.PrescriptionSaveDto
-import com.rongchengyishu.his.data.model.ScheduleRowDto
 import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.Department
 import com.rongchengyishu.his.data.model.Doctor
@@ -48,6 +39,33 @@ import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
 import com.rongchengyishu.his.data.model.SmsCodeSendRequestDto
 import com.rongchengyishu.his.data.model.SmsCodeSendResponseDto
+import com.rongchengyishu.his.data.model.AccountStatsDto
+import com.rongchengyishu.his.data.model.AnalyticsRespDto
+import com.rongchengyishu.his.data.model.DaySlotBatchRequestDto
+import com.rongchengyishu.his.data.model.DiagnosisItemDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveRequestDto
+import com.rongchengyishu.his.data.model.DiagnosisSaveResultDto
+import com.rongchengyishu.his.data.model.DoctorDirItemDto
+import com.rongchengyishu.his.data.model.DoctorMedicationAiRequestDto
+import com.rongchengyishu.his.data.model.PrescriptionSaveRequestDto
+import com.rongchengyishu.his.data.model.QueueBoardDto
+import com.rongchengyishu.his.data.model.HourlyStatsDto
+import com.rongchengyishu.his.data.model.InventoryAdjustRequestDto
+import com.rongchengyishu.his.data.model.InventoryAdjustResultDto
+import com.rongchengyishu.his.data.model.InventoryItemDto
+import com.rongchengyishu.his.data.model.MedicationConflictDto
+import com.rongchengyishu.his.data.model.PermissionDto
+import com.rongchengyishu.his.data.model.PharmacyStatsDto
+import com.rongchengyishu.his.data.model.PrescriptionDetailDto
+import com.rongchengyishu.his.data.model.RegistrationRecordDto
+import com.rongchengyishu.his.data.model.RolePermissionUpdateDto
+import com.rongchengyishu.his.data.model.RolePermissionsDto
+import com.rongchengyishu.his.data.model.ScheduleSummaryDto
+import com.rongchengyishu.his.data.model.ScheduleUpsertRequestDto
+import com.rongchengyishu.his.data.model.StatsOverviewRespDto
+import com.rongchengyishu.his.data.model.UserStatusRequestDto
+import com.rongchengyishu.his.data.model.UserUpdateRequestDto
+import com.rongchengyishu.his.data.model.WorkbenchStatsDto
 import com.rongchengyishu.his.data.model.StaffCreateDto
 import com.rongchengyishu.his.data.model.StatsOverview
 import com.rongchengyishu.his.data.model.TriageResult
@@ -92,7 +110,6 @@ class HisRepository(
         DemoRxStore.attach(store)
         ConsultStore.attach(store)
         NotificationStore.attach(store)
-        PatientCenterStore.attach(store)
     }
 
     suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
@@ -312,19 +329,30 @@ class HisRepository(
             Session(token, user, demo = false) to data.cardNumber
         }
 
-    /** 管理员查看职工账号（医生 / 药房）。 */
+    /** 管理员查看职工账号（医生 / 药房 / 管理员）：按角色分页拉全量。 */
     suspend fun staffList(baseUrl: String, token: String): List<User> = withContext(Dispatchers.IO) {
-        val env = try {
-            ApiFactory.api(baseUrl).users(bearer(token), roleCode = null)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: HttpException) {
-            throw IllegalStateException(apiError(e, "账号列表加载失败"), e)
-        } catch (e: Exception) {
-            throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+        val all = mutableListOf<UserSummaryDto>()
+        for (role in listOf("ADMIN", "DOCTOR", "PHARMACIST")) {
+            var page = 1
+            while (page <= 5) {
+                val env = try {
+                    ApiFactory.api(baseUrl).users(bearer(token), roleCode = role, page = page, size = 200)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: HttpException) {
+                    throw IllegalStateException(apiError(e, "账号列表加载失败"), e)
+                } catch (e: Exception) {
+                    throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+                }
+                if (!env.isSuccess) throw IllegalStateException(env.message ?: "账号列表加载失败")
+                val data = env.data ?: break
+                val rows = data.list.orEmpty()
+                all += rows
+                if (rows.size < 200) break
+                page++
+            }
         }
-        if (!env.isSuccess) throw IllegalStateException(env.message ?: "账号列表加载失败")
-        (env.data?.list ?: emptyList())
+        all
             .filter { it.roleCode?.uppercase() in setOf("ADMIN", "DOCTOR", "PHARMACIST") }
             .map { User.from(it) }
     }
@@ -588,17 +616,13 @@ class HisRepository(
         slot: SlotCell,
         doctor: Doctor,
         department: Department,
-        patientName: String? = null,
     ): Result<Appointment> = withContext(Dispatchers.IO) {
         val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
         val scheduleId = slot.scheduleId
-        val user = currentSession()?.user
-        val visitorName = patientName?.takeIf { it.isNotBlank() }
-            ?: user?.realName?.takeIf { it.isNotBlank() }
-            ?: "患者"
         if (online && bearer != null && scheduleId != null) {
+            val user = currentSession()?.user
             val body = RegistrationCreateDto(
-                realname = visitorName,
+                realname = user?.realName?.takeIf { it.isNotBlank() } ?: "患者",
                 gender = "男",
                 birthdate = "1990-01-01",
                 age = 30,
@@ -628,8 +652,8 @@ class HisRepository(
                         status = "待就诊",
                         fee = (created?.registfee ?: doctor.fee.toDouble()).toInt(),
                         queueNumber = created?.queueLabel?.takeIf { it.isNotBlank() } ?: "--",
-                        patientName = visitorName,
-                        self = visitorName == user?.realName,
+                        patientName = user?.realName.orEmpty(),
+                        self = true,
                         slotTime = slot.time,
                     ),
                 )
@@ -643,7 +667,7 @@ class HisRepository(
                 // 网络异常：回落本地演示预约
             }
         }
-        Result.success(bookLocal(date, slot, doctor, department, visitorName))
+        Result.success(bookLocal(date, slot, doctor, department))
     }
 
     /** 离线兜底：写本地存储并同步演示流转队列。 */
@@ -652,7 +676,6 @@ class HisRepository(
         slot: SlotCell,
         doctor: Doctor,
         department: Department,
-        patientName: String,
     ): Appointment {
         val current = store.appointments().toMutableList()
         val queueNo = (current.size + 1).let { String.format("A%03d", it) }
@@ -667,7 +690,6 @@ class HisRepository(
             fee = doctor.fee,
             queueNumber = queueNo,
             slotTime = slot.time,
-            patientName = patientName,
         )
         current.add(0, appointment)
         store.saveAppointments(current)
@@ -675,7 +697,7 @@ class HisRepository(
         currentSession()?.user?.let { user ->
             DemoRxStore.book(
                 userId = user.id,
-                patientName = patientName,
+                patientName = user.realName,
                 department = department.name,
                 doctorName = doctor.name,
                 symptom = "预约 ${department.name} · ${doctor.name}",
@@ -1047,80 +1069,213 @@ class HisRepository(
         NotificationStore.reset()
     }
 
-    /* ---------------- 医生工作台（真实接口） ---------------- */
+    /* ---------------- 员工端（药房 / 管理员）后端接口 ---------------- */
 
-    suspend fun doctorRegistrations(
+    private suspend fun <T> envelope(label: String, block: suspend () -> ApiEnvelope<T>): T? =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, label), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: label)
+            env.data
+        }
+
+    suspend fun pharmacyStats(baseUrl: String, token: String): PharmacyStatsDto =
+        envelope("药房统计加载失败") { ApiFactory.api(baseUrl).pharmacyStats(bearer(token)) }
+            ?: PharmacyStatsDto()
+
+    suspend fun inventory(baseUrl: String, token: String, lowStock: Boolean?, page: Int, size: Int = 200): PageResultDto<InventoryItemDto> =
+        envelope("库存加载失败") {
+            ApiFactory.api(baseUrl).inventory(bearer(token), lowStock, page, size)
+        } ?: PageResultDto()
+
+    suspend fun adjustInventory(
+        baseUrl: String,
+        token: String,
+        inventoryId: Int,
+        delta: Int,
+        adjustType: String,
+        reason: String,
+    ): InventoryAdjustResultDto =
+        envelope("库存调整失败") {
+            ApiFactory.api(baseUrl).adjustInventory(
+                bearer(token),
+                InventoryAdjustRequestDto(inventoryId.toLong(), delta, adjustType, reason.ifBlank { null }),
+            )
+        } ?: InventoryAdjustResultDto()
+
+    suspend fun medicationConflicts(baseUrl: String, token: String, page: Int, size: Int = 200): PageResultDto<MedicationConflictDto> =
+        envelope("冲突字典加载失败") {
+            ApiFactory.api(baseUrl).medicationConflicts(bearer(token), page, size)
+        } ?: PageResultDto()
+
+    suspend fun staffRegistrations(
         baseUrl: String,
         token: String,
         status: Int?,
-        date: String?,
-    ): List<DoctorRegDto> = withContext(Dispatchers.IO) {
-        val env = ApiFactory.api(baseUrl).doctorRegistrations(bearer(token), status, date)
-        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载接诊列表失败"))
-        env.data?.list.orEmpty()
-    }
+        keyword: String?,
+        page: Int,
+        size: Int = 50,
+    ): PageResultDto<RegistrationRecordDto> =
+        envelope("处方列表加载失败") {
+            ApiFactory.api(baseUrl).staffRegistrations(
+                bearer(token), status, null, keyword?.trim()?.takeIf { it.isNotEmpty() }, page, size,
+            )
+        } ?: PageResultDto()
 
-    suspend fun checkInRegistration(baseUrl: String, token: String, id: Int): DoctorRegDto =
-        withContext(Dispatchers.IO) {
-            val env = ApiFactory.api(baseUrl).checkInRegistration(bearer(token), id)
-            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "签到失败"))
-            env.data ?: throw IllegalStateException("签到结果为空")
-        }
+    suspend fun prescription(baseUrl: String, token: String, registId: Int): PrescriptionDetailDto =
+        envelope("处方明细加载失败") {
+            ApiFactory.api(baseUrl).prescription(bearer(token), registId)
+        } ?: PrescriptionDetailDto(registId = registId)
 
-    suspend fun saveDiagnosis(
+    suspend fun dispenseRegistration(baseUrl: String, token: String, registId: Int): RegistrationRecordDto =
+        envelope("发药失败") {
+            ApiFactory.api(baseUrl).dispenseRegistration(bearer(token), registId)
+        } ?: throw IllegalStateException("发药结果为空")
+
+    suspend fun userSummary(baseUrl: String, token: String): AccountStatsDto =
+        envelope("账户统计加载失败") { ApiFactory.api(baseUrl).userSummary(bearer(token)) } ?: AccountStatsDto()
+
+    suspend fun usersPage(baseUrl: String, token: String, roleCode: String?, page: Int, size: Int = 50): PageResultDto<UserSummaryDto> =
+        envelope("用户列表加载失败") {
+            ApiFactory.api(baseUrl).users(bearer(token), roleCode?.takeIf { it.isNotBlank() }, page, size)
+        } ?: PageResultDto()
+
+    suspend fun updateUser(
         baseUrl: String,
         token: String,
         id: Int,
-        body: DiagnosisSaveDto,
-    ): List<ConflictWarningDto> = withContext(Dispatchers.IO) {
-        val env = ApiFactory.api(baseUrl).saveDiagnosis(bearer(token), id, body)
-        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "保存诊断失败"))
-        env.data?.warnings.orEmpty()
+        roleCode: String,
+        enabled: Boolean,
+        deptName: String?,
+        registLevel: String?,
+    ): UserSummaryDto = envelope("账号更新失败") {
+        ApiFactory.api(baseUrl).updateUser(
+            bearer(token), id,
+            UserUpdateRequestDto(roleCode, enabled, deptName?.takeIf { it.isNotBlank() }, registLevel?.takeIf { it.isNotBlank() }),
+        )
+    } ?: throw IllegalStateException("更新结果为空")
+
+    suspend fun updateUserStatus(baseUrl: String, token: String, id: Int, status: String): UserSummaryDto =
+        envelope("审核状态更新失败") {
+            ApiFactory.api(baseUrl).updateUserStatus(bearer(token), id, UserStatusRequestDto(status))
+        } ?: throw IllegalStateException("更新结果为空")
+
+    suspend fun permissions(baseUrl: String, token: String): List<PermissionDto> =
+        envelope("权限点加载失败") { ApiFactory.api(baseUrl).permissions(bearer(token)) } ?: emptyList()
+
+    suspend fun roles(baseUrl: String, token: String): List<RolePermissionsDto> =
+        envelope("角色加载失败") { ApiFactory.api(baseUrl).roles(bearer(token)) } ?: emptyList()
+
+    suspend fun updateRolePermissions(baseUrl: String, token: String, code: String, perms: List<String>): List<String> =
+        envelope("角色权限保存失败") {
+            ApiFactory.api(baseUrl).updateRolePermissions(bearer(token), code, RolePermissionUpdateDto(perms))
+        } ?: emptyList()
+
+    suspend fun statsOverview(baseUrl: String, token: String, range: String): StatsOverviewRespDto =
+        envelope("统计概览加载失败") { ApiFactory.api(baseUrl).statsOverview(bearer(token), range) } ?: StatsOverviewRespDto()
+
+    suspend fun statsAnalytics(baseUrl: String, token: String, days: Int): AnalyticsRespDto =
+        envelope("统计分析加载失败") { ApiFactory.api(baseUrl).statsAnalytics(bearer(token), days) } ?: AnalyticsRespDto()
+
+    suspend fun statsWorkbench(baseUrl: String, token: String, date: String? = null): WorkbenchStatsDto =
+        envelope("工作台数据加载失败") { ApiFactory.api(baseUrl).statsWorkbench(bearer(token), date) } ?: WorkbenchStatsDto()
+
+    suspend fun statsHourly(baseUrl: String, token: String, date: String? = null): HourlyStatsDto =
+        envelope("分时段统计加载失败") { ApiFactory.api(baseUrl).statsHourly(bearer(token), date) } ?: HourlyStatsDto()
+
+    suspend fun schedules(baseUrl: String, token: String, doctorId: String?, from: String?, to: String?): List<ScheduleSummaryDto> =
+        envelope("排班加载失败") {
+            ApiFactory.api(baseUrl).schedules(bearer(token), doctorId?.takeIf { it.isNotBlank() }, from, to, null)
+        } ?: emptyList()
+
+    suspend fun generateSchedules(baseUrl: String, token: String, doctorId: String, workDate: String, capacity: Int, enabled: Boolean) {
+        envelope("号源生成失败") {
+            ApiFactory.api(baseUrl).generateSchedules(
+                bearer(token),
+                DaySlotBatchRequestDto(doctorId, workDate, capacity, null, enabled),
+            )
+        }
     }
 
-    suspend fun savePrescription(
+    suspend fun updateSchedule(
         baseUrl: String,
         token: String,
         id: Int,
-        body: PrescriptionSaveDto,
-    ) = withContext(Dispatchers.IO) {
-        val env = ApiFactory.api(baseUrl).savePrescription(bearer(token), id, body)
-        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "保存处方失败"))
+        doctorId: String,
+        workDate: String,
+        period: String?,
+        capacity: Int,
+        enabled: Boolean,
+        slotTime: String?,
+    ): ScheduleSummaryDto = envelope("排班更新失败") {
+        ApiFactory.api(baseUrl).updateSchedule(
+            bearer(token), id,
+            ScheduleUpsertRequestDto(doctorId, workDate, period, capacity, enabled, slotTime),
+        )
+    } ?: throw IllegalStateException("更新结果为空")
+
+    suspend fun deleteSchedule(baseUrl: String, token: String, id: Int): Boolean = withContext(Dispatchers.IO) {
+        val res = try {
+            ApiFactory.api(baseUrl).deleteSchedule(bearer(token), id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            throw IllegalStateException(apiError(e, "删除排班失败"), e)
+        } catch (e: Exception) {
+            throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+        }
+        if (res.isSuccessful) true else throw IllegalStateException("删除排班失败（${res.code()}）")
     }
 
-    suspend fun medicationInventory(baseUrl: String, token: String, keyword: String?): List<InventoryDrugDto> =
-        withContext(Dispatchers.IO) {
-            val env = ApiFactory.api(baseUrl).medicationInventory(bearer(token), keyword?.takeIf { it.isNotBlank() })
-            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载药品字典失败"))
-            env.data?.list.orEmpty()
-        }
+    suspend fun directoryDoctors(baseUrl: String, token: String): List<DoctorDirItemDto> =
+        envelope("医生目录加载失败") {
+            ApiFactory.api(baseUrl).directoryDoctors(bearer(token), null, 1, 200)
+        }?.list ?: emptyList()
 
-    suspend fun medicalRecord(baseUrl: String, token: String, patientUserId: Int): MedicalRecordDto =
-        withContext(Dispatchers.IO) {
-            val env = ApiFactory.api(baseUrl).medicalRecord(bearer(token), patientUserId)
-            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载患者病历失败"))
-            env.data ?: throw IllegalStateException("患者病历为空")
-        }
-
-    suspend fun doctorSchedules(baseUrl: String, token: String, doctorId: String?, from: String?, to: String?): List<ScheduleRowDto> =
-        withContext(Dispatchers.IO) {
-            val env = ApiFactory.api(baseUrl).doctorSchedules(bearer(token), doctorId, from, to)
-            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "加载排班失败"))
-            env.data.orEmpty()
-        }
-
-    suspend fun doctorMedicationAdvice(baseUrl: String, token: String, body: DoctorAiRequestDto): DoctorAiResponseDto =
-        withContext(Dispatchers.IO) {
-            val env = ApiFactory.api(baseUrl).doctorMedicationAdvice(bearer(token), body)
-            if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "AI 建议生成失败"))
-            env.data ?: throw IllegalStateException("AI 建议为空")
-        }
-
-    suspend fun closeConsultSession(baseUrl: String, token: String, id: Int) = withContext(Dispatchers.IO) {
-        val env = ApiFactory.api(baseUrl).closeConsultSession(bearer(token), id)
-        if (!env.isSuccess) throw IllegalStateException(friendly(env.code, env.message, "关闭会话失败"))
+    suspend fun resetBackendDemo(baseUrl: String, token: String) {
+        envelope("演示数据重置失败") { ApiFactory.api(baseUrl).resetDemo(bearer(token)) }
     }
 
-    private fun friendly(code: String?, message: String?, fallback: String): String =
-        message?.takeIf { it.isNotBlank() } ?: fallback
+    suspend fun queueBoard(baseUrl: String, token: String, doctorId: String, date: String?): QueueBoardDto =
+        envelope("候诊队列加载失败") { ApiFactory.api(baseUrl).queueBoard(bearer(token), doctorId, date) }
+            ?: QueueBoardDto(doctorId = doctorId)
+
+    suspend fun queueCall(baseUrl: String, token: String, registId: Int): QueueBoardDto =
+        envelope("叫号失败") { ApiFactory.api(baseUrl).queueCall(bearer(token), registId) }
+            ?: throw IllegalStateException("叫号结果为空")
+
+    suspend fun queuePass(baseUrl: String, token: String, registId: Int): QueueBoardDto =
+        envelope("过号失败") { ApiFactory.api(baseUrl).queuePass(bearer(token), registId) }
+            ?: throw IllegalStateException("过号结果为空")
+
+    suspend fun queueHold(baseUrl: String, token: String, registId: Int): QueueBoardDto =
+        envelope("恢复候诊失败") { ApiFactory.api(baseUrl).queueHold(bearer(token), registId) }
+            ?: throw IllegalStateException("候诊结果为空")
+
+    suspend fun saveDiagnosis(baseUrl: String, token: String, registId: Int, body: DiagnosisSaveRequestDto): DiagnosisSaveResultDto =
+        envelope("接诊保存失败") { ApiFactory.api(baseUrl).saveDiagnosis(bearer(token), registId, body) }
+            ?: throw IllegalStateException("接诊结果为空")
+
+    suspend fun diagnoses(baseUrl: String, token: String, registId: Int): List<DiagnosisItemDto> =
+        envelope("诊断加载失败") { ApiFactory.api(baseUrl).diagnoses(bearer(token), registId) } ?: emptyList()
+
+    suspend fun savePrescription(baseUrl: String, token: String, registId: Int, items: List<com.rongchengyishu.his.data.model.MedicationItemRequestDto>): PrescriptionDetailDto =
+        envelope("处方保存失败") {
+            ApiFactory.api(baseUrl).savePrescription(bearer(token), registId, PrescriptionSaveRequestDto(items))
+        } ?: throw IllegalStateException("处方保存结果为空")
+
+    suspend fun doctorMedicationAdvice(baseUrl: String, token: String, body: DoctorMedicationAiRequestDto): AiResponseDto =
+        envelope("AI 用药建议获取失败") { ApiFactory.api(baseUrl).doctorMedicationAdvice(bearer(token), body) }
+            ?: throw IllegalStateException("AI 建议为空")
+
+    suspend fun closeConsultSession(baseUrl: String, token: String, id: Int) {
+        envelope("关闭会话失败") { ApiFactory.api(baseUrl).closeConsultSession(bearer(token), id) }
+    }
 }
