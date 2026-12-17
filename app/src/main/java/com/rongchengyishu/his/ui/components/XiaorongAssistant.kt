@@ -289,21 +289,6 @@ fun XiaorongAssistant(
                         .fillMaxSize()
                         .graphicsLayer { alpha = progress },
                 )
-                // 拖出后才显示「小蓉」名牌
-                Text(
-                    "小蓉",
-                    fontSize = 8.sp,
-                    color = Pine,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = 9.dp)
-                        .graphicsLayer { alpha = progress }
-                        .shadow(2.dp, RoundedCornerShape(50))
-                        .clip(RoundedCornerShape(50))
-                        .background(Paper.copy(alpha = 0.96f))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
                 // 长按菜单：切换左右侧、暂时收起、永久关闭
                 DropdownMenu(
                     expanded = menuOpen,
