@@ -4,6 +4,7 @@ import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.ConsultStore
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.NotificationStore
+import com.rongchengyishu.his.data.demo.PatientCenterStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
 import com.rongchengyishu.his.data.model.AdviceRequestDto
@@ -82,6 +83,7 @@ class HisRepository(
         DemoRxStore.attach(store)
         ConsultStore.attach(store)
         NotificationStore.attach(store)
+        PatientCenterStore.attach(store)
     }
 
     suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
@@ -577,13 +579,17 @@ class HisRepository(
         slot: SlotCell,
         doctor: Doctor,
         department: Department,
+        patientName: String? = null,
     ): Result<Appointment> = withContext(Dispatchers.IO) {
         val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
         val scheduleId = slot.scheduleId
+        val user = currentSession()?.user
+        val visitorName = patientName?.takeIf { it.isNotBlank() }
+            ?: user?.realName?.takeIf { it.isNotBlank() }
+            ?: "患者"
         if (online && bearer != null && scheduleId != null) {
-            val user = currentSession()?.user
             val body = RegistrationCreateDto(
-                realname = user?.realName?.takeIf { it.isNotBlank() } ?: "患者",
+                realname = visitorName,
                 gender = "男",
                 birthdate = "1990-01-01",
                 age = 30,
@@ -613,8 +619,8 @@ class HisRepository(
                         status = "待就诊",
                         fee = (created?.registfee ?: doctor.fee.toDouble()).toInt(),
                         queueNumber = created?.queueLabel?.takeIf { it.isNotBlank() } ?: "--",
-                        patientName = user?.realName.orEmpty(),
-                        self = true,
+                        patientName = visitorName,
+                        self = visitorName == user?.realName,
                         slotTime = slot.time,
                     ),
                 )
@@ -628,7 +634,7 @@ class HisRepository(
                 // 网络异常：回落本地演示预约
             }
         }
-        Result.success(bookLocal(date, slot, doctor, department))
+        Result.success(bookLocal(date, slot, doctor, department, visitorName))
     }
 
     /** 离线兜底：写本地存储并同步演示流转队列。 */
@@ -637,6 +643,7 @@ class HisRepository(
         slot: SlotCell,
         doctor: Doctor,
         department: Department,
+        patientName: String,
     ): Appointment {
         val current = store.appointments().toMutableList()
         val queueNo = (current.size + 1).let { String.format("A%03d", it) }
@@ -651,6 +658,7 @@ class HisRepository(
             fee = doctor.fee,
             queueNumber = queueNo,
             slotTime = slot.time,
+            patientName = patientName,
         )
         current.add(0, appointment)
         store.saveAppointments(current)
@@ -658,7 +666,7 @@ class HisRepository(
         currentSession()?.user?.let { user ->
             DemoRxStore.book(
                 userId = user.id,
-                patientName = user.realName,
+                patientName = patientName,
                 department = department.name,
                 doctorName = doctor.name,
                 symptom = "预约 ${department.name} · ${doctor.name}",

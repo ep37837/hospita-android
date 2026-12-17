@@ -557,3 +557,68 @@ data class DaySlotsDto(
     val totalRemaining: Int? = null,
     val slots: List<SlotCellDto>? = null,
 )
+
+/* ---------------- 患者中心：就诊人 / 档案 / 报告 / 费用 ---------------- */
+
+/** 家庭成员（就诊人）档案：挂号时可选择为家人代挂号。 */
+data class FamilyMember(
+    val id: String = "",
+    val name: String = "",
+    val relation: String = "本人",
+    val gender: String = "男",
+    val age: Int = 0,
+    val idCard: String = "",
+    val phone: String = "",
+    val insurance: String = "城镇职工医保",
+)
+
+/** 检查检验报告：列表 + 明细。 */
+data class MedicalReport(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "检验",
+    val department: String = "",
+    val doctorName: String = "",
+    val date: String = "",
+    val status: String = "已出报告",
+    val summary: String = "",
+    val items: List<String> = emptyList(),
+)
+
+/** 费用与发票记录。 */
+data class BillRecord(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "挂号费",
+    val amount: Double = 0.0,
+    val status: String = "已缴费",
+    val date: String = "",
+    val invoiceNo: String = "",
+)
+
+/** 患者可编辑的档案字段（本地持久化覆盖后端只读字段）。 */
+data class PatientProfile(
+    val nickname: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val realName: String = "",
+    val cardNo: String = "",
+    val insurance: String = "城镇职工医保",
+    val avatarKey: String = "default",
+)
+
+/** 意见反馈。 */
+data class FeedbackItem(
+    val id: String = "",
+    val content: String = "",
+    val contact: String = "",
+    val time: String = "",
+    val status: String = "已收到",
+)
+
+/** 消息通知开关。 */
+data class NotificationSettings(
+    val medication: Boolean = true,
+    val consult: Boolean = true,
+    val system: Boolean = true,
+)

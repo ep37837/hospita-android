@@ -35,6 +35,7 @@ class AppStore(private val context: Context) {
         val RX_STATE = stringPreferencesKey("rx_state")
         val CONSULT_STATE = stringPreferencesKey("consult_state")
         val NOTIFICATIONS = stringPreferencesKey("notifications")
+        val PATIENT_CENTER = stringPreferencesKey("patient_center")
     }
 
     /** 三端共享的就诊流转状态（JSON），重启后恢复。 */
@@ -56,6 +57,13 @@ class AppStore(private val context: Context) {
 
     suspend fun saveNotifications(json: String) {
         context.dataStore.edit { it[Keys.NOTIFICATIONS] = json }
+    }
+
+    /** 患者中心：档案覆盖、家庭成员、通知开关、意见反馈（JSON）。 */
+    suspend fun patientCenterState(): String? = context.dataStore.data.first()[Keys.PATIENT_CENTER]
+
+    suspend fun savePatientCenterState(json: String) {
+        context.dataStore.edit { it[Keys.PATIENT_CENTER] = json }
     }
 
     /** 业务数据按登录用户隔离，换账号登录不会串数据。 */

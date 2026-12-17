@@ -20,10 +20,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rongchengyishu.his.data.demo.PatientCenterStore
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.SlotCell
 import com.rongchengyishu.his.ui.AppUiState
@@ -69,6 +76,8 @@ fun RegistrationScreen(
     }
     val dept = ui.departments.firstOrNull { it.code == ui.selectedDeptCode }
     val doctor = ui.doctors.firstOrNull { it.id == ui.selectedDoctorId }
+    val member = PatientCenterStore.selectedMember
+    var showVisitorPicker by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(Cream)) {
         StepBar(
@@ -209,11 +218,18 @@ fun RegistrationScreen(
                         }
                     }
                     item {
+                        VisitorRow(
+                            label = member?.let { "${it.name}（${it.relation}）" } ?: "本人",
+                            onClick = { showVisitorPicker = true },
+                        )
+                    }
+                    item {
                         BookingSummary(
                             deptName = dept.name,
                             doctor = doctor,
                             date = ui.selectedDate,
                             slot = ui.selectedSlot,
+                            patient = member?.name ?: "本人",
                         )
                     }
                     item {
@@ -237,6 +253,79 @@ fun RegistrationScreen(
                 }
             }
         }
+    }
+
+    if (showVisitorPicker) {
+        AlertDialog(
+            onDismissRequest = { showVisitorPicker = false },
+            containerColor = Paper,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("选择就诊人", color = PineDeep) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    VisitorOption("本人（${ui.session?.user?.realName ?: "当前账号"}）", member == null) {
+                        PatientCenterStore.selectMember(null)
+                        showVisitorPicker = false
+                    }
+                    PatientCenterStore.family.forEach { person ->
+                        VisitorOption(
+                            "${person.name}（${person.relation}）· ${person.gender} · ${person.age} 岁",
+                            member?.id == person.id,
+                        ) {
+                            PatientCenterStore.selectMember(person.id)
+                            showVisitorPicker = false
+                        }
+                    }
+                    if (PatientCenterStore.family.isEmpty()) {
+                        Text(
+                            "还没有添加就诊人，可到「我的 → 就诊人管理」为家人建档。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Muted,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showVisitorPicker = false }) { Text("关闭", color = Pine) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun VisitorRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Paper)
+            .border(1.dp, LineColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("就诊人", style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Spacer(Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = PineDeep)
+        Spacer(Modifier.width(6.dp))
+        Text("›", style = MaterialTheme.typography.titleMedium, color = Muted)
+    }
+}
+
+@Composable
+private fun VisitorOption(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) CreamDeep else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = PineDeep, modifier = Modifier.weight(1f))
+        if (selected) Text("✓", style = MaterialTheme.typography.titleMedium, color = Pine)
     }
 }
 
@@ -375,7 +464,7 @@ private fun SlotCellView(
 
 /** 预约摘要：科室 / 医生 / 时间 / 院区，对应设计稿的米色卡。 */
 @Composable
-private fun BookingSummary(deptName: String, doctor: Doctor, date: String?, slot: SlotCell?) {
+private fun BookingSummary(deptName: String, doctor: Doctor, date: String?, slot: SlotCell?, patient: String) {
     val timeText = if (date != null && slot != null) {
         val md = runCatching { LocalDate.parse(date).format(MONTH_DAY) }.getOrDefault(date)
         "$md ${slot.period} ${slot.time}"
@@ -392,6 +481,7 @@ private fun BookingSummary(deptName: String, doctor: Doctor, date: String?, slot
     ) {
         SummaryRow("科室", deptName, muted = false)
         SummaryRow("医生", "${doctor.name} · ${doctor.title}", muted = false)
+        SummaryRow("就诊人", patient, muted = false)
         SummaryRow("时间", timeText, muted = slot == null)
         SummaryRow("院区", "本部 · 3F-302", muted = false)
     }

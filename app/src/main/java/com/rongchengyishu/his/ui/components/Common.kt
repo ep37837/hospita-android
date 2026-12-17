@@ -293,9 +293,9 @@ fun Badge(text: String, positive: Boolean = true) {
 @Composable
 fun HisPrimaryButton(
     text: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
     Button(
         onClick = onClick,
@@ -317,8 +317,8 @@ fun HisPrimaryButton(
 @Composable
 fun HisGhostButton(
     text: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     OutlinedButton(
         onClick = onClick,

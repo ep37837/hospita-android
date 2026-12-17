@@ -54,7 +54,15 @@ import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.HisTopBar
 import com.rongchengyishu.his.ui.components.LoadingBox
+import com.rongchengyishu.his.ui.screens.AccountSecurityScreen
 import com.rongchengyishu.his.ui.screens.AdminScreen
+import com.rongchengyishu.his.ui.screens.BillingScreen
+import com.rongchengyishu.his.ui.screens.EditProfileScreen
+import com.rongchengyishu.his.ui.screens.FamilyMembersScreen
+import com.rongchengyishu.his.ui.screens.HelpFeedbackScreen
+import com.rongchengyishu.his.ui.screens.PatientSettingsScreen
+import com.rongchengyishu.his.ui.screens.RecordsScreen
+import com.rongchengyishu.his.ui.screens.ReportsScreen
 import com.rongchengyishu.his.ui.screens.ApiDocScreen
 import com.rongchengyishu.his.ui.screens.AppointmentsScreen
 import com.rongchengyishu.his.ui.screens.RemoteConsultScreen
@@ -495,6 +503,54 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             composable("settings") {
                 GuestGuard(ui.guest, nav, rootRoute) {
                     Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
+                }
+            }
+            composable("profile-edit") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    EditProfileScreen(ui, onBack = { nav.popBackStack() }, onSaved = {})
+                }
+            }
+            composable("family") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    FamilyMembersScreen(onBack = { nav.popBackStack() })
+                }
+            }
+            composable("records-rx") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    RecordsScreen(ui, initialTab = 0, onBack = { nav.popBackStack() })
+                }
+            }
+            composable("records-visits") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    RecordsScreen(ui, initialTab = 1, onBack = { nav.popBackStack() })
+                }
+            }
+            composable("reports") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    ReportsScreen(onBack = { nav.popBackStack() })
+                }
+            }
+            composable("billing") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    BillingScreen(onBack = { nav.popBackStack() })
+                }
+            }
+            composable("patient-settings") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    PatientSettingsScreen(
+                        onBack = { nav.popBackStack() },
+                        onNavigate = { nav.navigate(it) },
+                    )
+                }
+            }
+            composable("help") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    HelpFeedbackScreen(onBack = { nav.popBackStack() })
+                }
+            }
+            composable("account-security") {
+                GuestGuard(ui.guest, nav, rootRoute) {
+                    AccountSecurityScreen(ui, vm, onBack = { nav.popBackStack() })
                 }
             }
             composable("api-doc") {

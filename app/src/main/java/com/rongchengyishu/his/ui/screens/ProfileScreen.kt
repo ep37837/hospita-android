@@ -93,7 +93,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 user = user,
                 account = account,
                 demo = ui.session?.demo == true,
-                onEdit = { vm.comingSoon("编辑资料") },
+                onEdit = { onNavigate("profile-edit") },
             )
         }
 
@@ -120,22 +120,22 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     MenuRow(
                         Icons.Filled.History,
                         "就诊记录",
-                    ) { vm.comingSoon("就诊记录") }
+                    ) { onNavigate("records-visits") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.Description,
                         "我的处方",
-                    ) { vm.comingSoon("我的处方") }
+                    ) { onNavigate("records-rx") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.Assessment,
                         "检查检验报告",
-                    ) { vm.comingSoon("检查检验报告") }
+                    ) { onNavigate("reports") }
                     DividerLine()
                     MenuRow(
                         Icons.Filled.ReceiptLong,
                         "费用与发票",
-                    ) { vm.comingSoon("费用与发票") }
+                    ) { onNavigate("billing") }
                 }
             }
             item {
@@ -143,7 +143,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                     MenuRow(
                         Icons.Filled.People,
                         "就诊人管理",
-                    ) { vm.comingSoon("就诊人管理") }
+                    ) { onNavigate("family") }
                 }
             }
         }
@@ -154,6 +154,12 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
         item {
             HisCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                 if (isPatient) {
+                    MenuRow(
+                        Icons.Filled.Notifications,
+                        "消息与通知",
+                        "用药提醒、医生回复提醒",
+                    ) { onNavigate("patient-settings") }
+                    DividerLine()
                     val unread = NotificationStore.unreadCount(user?.realName ?: "")
                     MenuRow(
                         Icons.Filled.Notifications,
@@ -175,7 +181,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 MenuRow(
                     Icons.Filled.HelpOutline,
                     "帮助与反馈",
-                ) { vm.comingSoon("帮助与反馈") }
+                ) { onNavigate("help") }
                 DividerLine()
                 MenuRow(
                     Icons.Filled.Info,
@@ -198,7 +204,7 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 MenuRow(
                     Icons.Filled.VerifiedUser,
                     "实名与账号安全",
-                ) { vm.comingSoon("实名与账号安全") }
+                ) { onNavigate("account-security") }
             }
         }
 

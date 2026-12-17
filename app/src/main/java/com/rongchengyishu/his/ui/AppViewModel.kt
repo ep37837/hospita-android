@@ -623,7 +623,15 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
             _ui.update { it.copy(busy = true) }
             val dept = repo.departmentByCode(doctor.departmentCode)
             val online = state.online && !state.config.demoMode
-            repo.book(state.config.baseUrl, online, date, slot, doctor, dept)
+            repo.book(
+                state.config.baseUrl,
+                online,
+                date,
+                slot,
+                doctor,
+                dept,
+                patientName = com.rongchengyishu.his.data.demo.PatientCenterStore.selectedMember?.name,
+            )
                 .onSuccess { appointment ->
                     refreshBusiness()
                     val queueTip = appointment.queueNumber.takeIf { it.isNotBlank() && it != "--" }
