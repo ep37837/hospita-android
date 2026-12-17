@@ -99,11 +99,6 @@ fun ScheduleScreen(ui: AppUiState, vm: AppViewModel, onBack: () -> Unit) {
                 Column {
                     Eyebrow("SCHEDULE & SLOTS")
                     Text("排班号源", style = MaterialTheme.typography.headlineSmall, color = Pine)
-                    Text(
-                        "每个号源格 30 分钟，固定 16 格（08:00–17:30，午休跳过）",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
                 }
             }
 
