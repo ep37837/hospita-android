@@ -1,5 +1,10 @@
 package com.rongchengyishu.his.ui.screens
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +35,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
@@ -50,12 +56,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rongchengyishu.his.BuildConfig
+import com.rongchengyishu.his.data.UserPrefs
 import com.rongchengyishu.his.data.demo.NotificationStore
 import com.rongchengyishu.his.data.model.User
 import com.rongchengyishu.his.ui.AppUiState
@@ -70,6 +80,7 @@ import com.rongchengyishu.his.ui.theme.MintSoft
 import com.rongchengyishu.his.ui.theme.Muted
 import com.rongchengyishu.his.ui.theme.Paper
 import com.rongchengyishu.his.ui.theme.Pine
+import java.io.File
 
 @Composable
 fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
@@ -83,6 +94,34 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
         ?: user?.username?.takeIf { it.isNotBlank() }
         ?: "-"
 
+    // 相册选头像（课程实验）：把所选图片复制到应用私有目录，路径记在 SharedPreferences。
+    val context = LocalContext.current
+    val userPrefs = remember { UserPrefs.get(context) }
+    var avatarRefresh by remember { mutableStateOf(0) }
+    val avatarPath = remember(user?.id, avatarRefresh) {
+        user?.let { userPrefs.avatarPath(it.id) }
+    }
+    val pickAvatar = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val target = user
+        if (uri != null && target != null) {
+            val copied = runCatching {
+                val dest = File(context.filesDir, "avatar_${target.id}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("无法读取所选图片")
+                userPrefs.saveAvatarPath(target.id, dest.absolutePath)
+            }
+            if (copied.isSuccess) {
+                avatarRefresh++
+                android.widget.Toast.makeText(context, "头像已更新", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(context, "头像更新失败，请重试", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
@@ -93,6 +132,13 @@ fun ProfileScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit
                 user = user,
                 account = account,
                 demo = ui.session?.demo == true,
+                avatarPath = avatarPath,
+                canPickAvatar = isPatient,
+                onPickAvatar = {
+                    pickAvatar.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
                 onEdit = { onNavigate("profile-edit") },
             )
         }
@@ -245,27 +291,70 @@ private fun ProfileHero(
     user: User?,
     account: String,
     demo: Boolean,
+    avatarPath: String?,
+    canPickAvatar: Boolean,
+    onPickAvatar: () -> Unit,
     onEdit: () -> Unit,
 ) {
     HisCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // 仅医生使用照片头像；患者、药房、管理员统一用默认人像图标。
-            if (user != null && user.roleCode.equals("DOCTOR", true)) {
-                DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(MintSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.Person,
-                        contentDescription = null,
-                        tint = Pine,
-                        modifier = Modifier.size(34.dp),
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val avatarBitmap = remember(avatarPath) {
+                    avatarPath?.let { path ->
+                        runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                    }
+                }
+                // 有本地相册头像时优先圆形显示；医生保留照片头像，其余回退默认人像。
+                if (avatarBitmap != null) {
+                    Image(
+                        bitmap = avatarBitmap.asImageBitmap(),
+                        contentDescription = "我的头像",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape),
                     )
+                } else if (user != null && user.roleCode.equals("DOCTOR", true)) {
+                    DoctorAvatar(doctorId = user.doctorId, name = user.realName, size = 64.dp)
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(MintSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Person,
+                            contentDescription = null,
+                            tint = Pine,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+                if (canPickAvatar) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = onPickAvatar)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.PhotoCamera,
+                            contentDescription = null,
+                            tint = Pine,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "更换头像",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Pine,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(14.dp))

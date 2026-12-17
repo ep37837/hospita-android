@@ -1,6 +1,8 @@
 package com.rongchengyishu.his.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.model.UserSummaryDto
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
@@ -257,42 +264,114 @@ private fun CreateStaffCard(ui: AppUiState, vm: AppViewModel, onCreated: () -> U
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun UserRow(user: UserSummaryDto, vm: AppViewModel, onEdit: () -> Unit) {
-    HisCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var showToggleConfirm by remember { mutableStateOf(false) }
+    val enabled = user.enabled != false
+    val displayName = user.realName?.ifBlank { user.username }.orEmpty().ifBlank { "未命名用户" }
+
+    Box {
+        HisCard(
+            modifier = Modifier.combinedClickable(
+                onClick = {},
+                onLongClick = { menuOpen = true },
+            ),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            user.realName?.ifBlank { user.username }.orEmpty().ifBlank { "未命名用户" },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Ink,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Pill(text = vm.roleLabel(user.roleCode))
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        user.realName?.ifBlank { user.username }.orEmpty().ifBlank { "未命名用户" },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Ink,
+                        listOfNotNull(
+                            user.loginCode?.takeIf { it.isNotBlank() }?.let { "账号 $it" },
+                            user.phoneNumber?.takeIf { it.isNotBlank() },
+                            user.email?.takeIf { it.isNotBlank() },
+                            user.doctorId?.takeIf { it.isNotBlank() }?.let { "医生编码 $it" },
+                        ).joinToString(" · ").ifBlank { "未填写联系方式" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Muted,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Pill(text = vm.roleLabel(user.roleCode))
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    listOfNotNull(
-                        user.loginCode?.takeIf { it.isNotBlank() }?.let { "账号 $it" },
-                        user.phoneNumber?.takeIf { it.isNotBlank() },
-                        user.email?.takeIf { it.isNotBlank() },
-                        user.doctorId?.takeIf { it.isNotBlank() }?.let { "医生编码 $it" },
-                    ).joinToString(" · ").ifBlank { "未填写联系方式" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Pill(
-                    text = if (user.enabled == false) "已停用" else "已启用",
-                    containerColor = if (user.enabled == false) CreamDeep else MintSoft,
-                    contentColor = if (user.enabled == false) Muted else Pine,
-                )
-                Spacer(Modifier.height(6.dp))
-                ActionPill("编辑", primary = false, onClick = onEdit)
+                Column(horizontalAlignment = Alignment.End) {
+                    Pill(
+                        text = if (user.enabled == false) "已停用" else "已启用",
+                        containerColor = if (user.enabled == false) CreamDeep else MintSoft,
+                        contentColor = if (user.enabled == false) Muted else Pine,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ActionPill("编辑", primary = false, onClick = onEdit)
+                }
             }
         }
+
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            containerColor = Paper,
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (enabled) "停用账号" else "启用账号",
+                        fontSize = 13.sp,
+                        color = if (enabled) BrandRed else Pine,
+                    )
+                },
+                onClick = {
+                    menuOpen = false
+                    showToggleConfirm = true
+                },
+            )
+        }
+    }
+
+    if (showToggleConfirm) {
+        val action = if (enabled) "停用" else "启用"
+        AlertDialog(
+            onDismissRequest = { showToggleConfirm = false },
+            containerColor = Paper,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("${action}账号", style = MaterialTheme.typography.titleLarge, color = Ink) },
+            text = {
+                Text(
+                    if (enabled) {
+                        "确定停用「$displayName」的账号吗？停用后该账号将无法继续登录。"
+                    } else {
+                        "确定启用「$displayName」的账号吗？启用后该账号可恢复登录。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showToggleConfirm = false
+                        val id = user.id
+                        if (id != null) {
+                            vm.updateUserStatus(id, if (enabled) "REJECTED" else "ACTIVE")
+                        }
+                    },
+                ) {
+                    Text("确认$action", color = if (enabled) BrandRed else Pine, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showToggleConfirm = false }) {
+                    Text("取消", color = Muted)
+                }
+            },
+        )
     }
 }
 

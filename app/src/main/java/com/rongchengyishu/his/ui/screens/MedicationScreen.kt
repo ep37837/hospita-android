@@ -27,8 +27,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
 import com.rongchengyishu.his.data.HisRepository
+import com.rongchengyishu.his.data.local.CheckInDbHelper
 import com.rongchengyishu.his.ui.theme.LineSoft
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.RxRecord
@@ -105,6 +108,18 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
     val context = LocalContext.current
     LaunchedEffect(plans) {
         if (plans.isNotEmpty()) MedicationReminder.schedule(context, plans)
+    }
+
+    // 本地打卡记录（课程实验）：SQLiteOpenHelper 独立于服务端保存一份流水，
+    // 每次进入页面或打卡成功后重新统计并刷新显示。
+    val localUserId = ui.session?.user?.id?.toString()
+    val checkInDb = remember { CheckInDbHelper.get(context) }
+    DisposableEffect(checkInDb) {
+        onDispose { checkInDb.close() }
+    }
+    var localCheckInTick by remember { mutableIntStateOf(0) }
+    val localCheckInCount = remember(localUserId, localCheckInTick) {
+        localUserId?.let { checkInDb.countByUser(it) } ?: 0
     }
 
     // 打卡要按用药时刻解锁，倒计时需要随当前时间走动
@@ -212,6 +227,12 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
                                 )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "本地打卡记录 $localCheckInCount 次",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Pine,
+                                )
                             }
                         }
                     }
@@ -274,7 +295,16 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(if (checked) Pine else Paper)
                                         // 未解锁的次数也可以点，会由数据层拒绝并提示「请先完成第 N 次」
-                                        .clickable(enabled = enabled) { vm.toggleCheckIn(plan.id, index) }
+                                        .clickable(enabled = enabled) {
+                                            if (!checked) {
+                                                // 打卡成功后同步写入本地 SQLite 流水（课程实验要求）
+                                                localUserId?.let { uid ->
+                                                    checkInDb.insert(uid, plan.id, today, index)
+                                                    localCheckInTick++
+                                                }
+                                            }
+                                            vm.toggleCheckIn(plan.id, index)
+                                        }
                                         .alpha(if (enabled || checked) 1f else 0.45f)
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,

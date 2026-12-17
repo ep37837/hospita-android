@@ -1,8 +1,10 @@
 package com.rongchengyishu.his.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,11 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -207,6 +217,7 @@ private fun AppointmentsTabs(
 }
 
 /** 预约卡片（设计稿 .ac）：状态角标 + 左侧日期块 + 右侧科室/医生/就诊信息/操作。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppointmentCard(
     item: Appointment,
@@ -225,6 +236,13 @@ private fun AppointmentCard(
         item.slotTime.orEmpty().takeIf { it.isNotBlank() }
             ?: Regex("\\d{2}:\\d{2}").find(item.period.orEmpty())?.value.orEmpty()
     }
+
+    // 长按上下文菜单：查看详情 / 取消预约 / 复制取号码
+    var menuOpen by remember { mutableStateOf(false) }
+    var showDetail by remember { mutableStateOf(false) }
+    var showCancelConfirm by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     val (tagText, tagBg, tagColor) = when {
         waiting && item.checkedIn -> Triple("已签到", Mint.copy(alpha = 0.26f), Pine)
@@ -248,7 +266,12 @@ private fun AppointmentCard(
             )
             .clip(shape)
             .background(if (dimmed) Paper.copy(alpha = 0.62f) else Paper)
-            .border(1.dp, HairLine, shape),
+            .border(1.dp, HairLine, shape)
+            // 长按唤起上下文菜单；单击保持原行为（卡片本身无点击动作）
+            .combinedClickable(
+                onClick = {},
+                onLongClick = { menuOpen = true },
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(13.dp),
@@ -405,6 +428,126 @@ private fun AppointmentCard(
         ) {
             Text(tagText, fontSize = 9.sp, lineHeight = 9.sp, color = tagColor)
         }
+
+        // 长按菜单贴住卡片右上角展开
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            containerColor = Paper,
+        ) {
+            DropdownMenuItem(
+                text = { Text("查看详情", fontSize = 13.sp, color = Ink) },
+                onClick = {
+                    menuOpen = false
+                    showDetail = true
+                },
+            )
+            if (waiting) {
+                DropdownMenuItem(
+                    text = { Text("取消预约", fontSize = 13.sp, color = BrandRed) },
+                    onClick = {
+                        menuOpen = false
+                        showCancelConfirm = true
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("复制取号码", fontSize = 13.sp, color = Ink) },
+                onClick = {
+                    menuOpen = false
+                    val code = item.queueNumber.orEmpty()
+                        .takeIf { it.isNotBlank() && it != "--" } ?: "待取号"
+                    clipboard.setText(AnnotatedString(code))
+                    android.widget.Toast.makeText(context, "取号码已复制：$code", android.widget.Toast.LENGTH_SHORT).show()
+                },
+            )
+        }
+    }
+
+    // 「查看详情」信息弹窗
+    if (showDetail) {
+        AlertDialog(
+            onDismissRequest = { showDetail = false },
+            containerColor = Paper,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("预约详情", style = MaterialTheme.typography.titleLarge, color = Ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    DetailLine("单号", item.id)
+                    DetailLine("科室", item.departmentName.orEmpty().ifBlank { "-" })
+                    DetailLine(
+                        "医生",
+                        listOf(item.doctorName.orEmpty(), item.doctorTitle.orEmpty())
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                            .ifBlank { "-" },
+                    )
+                    DetailLine(
+                        "时间",
+                        listOf(item.date.orEmpty(), timeText.ifBlank { item.period.orEmpty() })
+                            .filter { it.isNotBlank() }
+                            .joinToString(" "),
+                    )
+                    DetailLine("状态", item.status)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDetail = false }) {
+                    Text("关闭", color = Pine, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
+
+    // 「取消预约」二次确认
+    if (showCancelConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCancelConfirm = false },
+            containerColor = Paper,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("取消预约", style = MaterialTheme.typography.titleLarge, color = Ink) },
+            text = {
+                Text(
+                    "确定取消「${item.departmentName.orEmpty()} ${item.date.orEmpty()}」的预约吗？取消后号源将被释放。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showCancelConfirm = false
+                        onCancel()
+                    },
+                ) {
+                    Text("确认取消", color = BrandRed, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelConfirm = false }) {
+                    Text("再想想", color = Muted)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            color = Muted,
+            modifier = Modifier.width(40.dp),
+        )
+        Text(
+            value,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            color = Ink,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.R
+import com.rongchengyishu.his.data.RememberPrefs
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.HisAgreementRow
@@ -86,8 +90,19 @@ fun LoginScreen(
     onNavigate: (String) -> Unit = {},
     onGuest: () -> Unit = {},
 ) {
-    var loginId by rememberSaveable { mutableStateOf("patient_liu@hospitalfx.local") }
-    var password by rememberSaveable { mutableStateOf("123456") }
+    // 记住密码（课程实验）：仅在本机私有 SharedPreferences 中保存，用于演示
+    val context = LocalContext.current
+    val rememberPrefs = remember { RememberPrefs.get(context) }
+    val hasSavedLogin = remember { rememberPrefs.remember && rememberPrefs.loginId.isNotBlank() }
+    var rememberPassword by rememberSaveable { mutableStateOf(rememberPrefs.remember) }
+    var loginId by rememberSaveable {
+        mutableStateOf(if (hasSavedLogin) rememberPrefs.loginId else "patient_liu@hospitalfx.local")
+    }
+    var password by rememberSaveable {
+        mutableStateOf(
+            if (hasSavedLogin && rememberPrefs.password.isNotBlank()) rememberPrefs.password else "123456",
+        )
+    }
     var captchaInput by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var agreeError by rememberSaveable { mutableStateOf(false) }
@@ -259,6 +274,27 @@ fun LoginScreen(
                         isPassword = true,
                         imeAction = ImeAction.Done,
                     )
+                    Spacer(Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { rememberPassword = !rememberPassword },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = rememberPassword,
+                            onCheckedChange = { rememberPassword = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = Pine,
+                                uncheckedColor = Muted,
+                                checkmarkColor = CreamOnPine,
+                            ),
+                        )
+                        Text(text = "记住密码", color = Ink, fontSize = 13.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = "仅保存在本机，演示用途", color = Muted, fontSize = 11.sp)
+                    }
                 } else {
                     FloatingLabelField(
                         value = email,
@@ -455,6 +491,12 @@ fun LoginScreen(
 
                                 else -> {
                                     agreeError = false
+                                    val prefs = RememberPrefs.get(context)
+                                    if (rememberPassword) {
+                                        prefs.save(loginId, password)
+                                    } else {
+                                        prefs.clear()
+                                    }
                                     vm.login(loginId, password, false, captchaInput.ifBlank { null })
                                 }
                             }
