@@ -343,13 +343,39 @@ fun LoginScreen(
 
                 if (loginMode == "PASSWORD" && ui.captchaRequired) {
                     Spacer(Modifier.height(14.dp))
-                    Text(
-                        "请输入图形验证码",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Pine,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "图形验证码",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Pine,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "看不清？换一张",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PineSoft,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { vm.refreshCaptcha() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PillField(
+                            value = captchaInput,
+                            onValueChange = { captchaInput = it },
+                            placeholder = "请输入验证码",
+                            imeAction = ImeAction.Done,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
                         val captchaBitmap = remember(ui.captchaImageBase64) {
                             ui.captchaImageBase64?.let { raw ->
                                 runCatching {
@@ -366,32 +392,25 @@ fun LoginScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .height(46.dp)
-                                .width(132.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(CreamDeep),
+                                .height(52.dp)
+                                .width(124.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(CreamDeep)
+                                .border(1.dp, LineColor, RoundedCornerShape(14.dp))
+                                .clickable { vm.refreshCaptcha() },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (captchaBitmap != null) {
                                 Image(
                                     bitmap = captchaBitmap.asImageBitmap(),
-                                    contentDescription = "图形验证码",
-                                    modifier = Modifier.height(42.dp).width(128.dp),
+                                    contentDescription = "图形验证码，点击刷新",
+                                    modifier = Modifier.height(48.dp).width(120.dp),
                                 )
                             } else {
-                                Text("加载失败，点换一张", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Text("点此刷新", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { vm.refreshCaptcha() }) { Text("换一张", color = PineSoft) }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    PillField(
-                        value = captchaInput,
-                        onValueChange = { captchaInput = it },
-                        placeholder = "验证码",
-                        imeAction = ImeAction.Done,
-                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -594,6 +613,7 @@ private fun PillField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
+    modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
         value = value,
@@ -603,7 +623,7 @@ private fun PillField(
         shape = RoundedCornerShape(999.dp),
         visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = CreamDeep,
             unfocusedContainerColor = CreamDeep,
