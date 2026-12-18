@@ -25,10 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -213,6 +215,19 @@ fun RemoteDoctorConsultScreen(ui: AppUiState, vm: AppViewModel) {
 
     val all = RealtimeChat.sessions
     val active = activeId?.let { id -> all.firstOrNull { it.id == id } }
+    // 微信式归档：同一患者的多轮咨询合并成一张卡片，卡片取最新一次会话
+    val groups: List<List<ConsultSessionDto>> = all
+        .groupBy { it.patientUserId }
+        .values
+        .map { list ->
+            list.sortedWith(
+                compareByDescending<ConsultSessionDto> { it.createdAt }.thenByDescending { it.id },
+            )
+        }
+        .sortedByDescending { it.first().createdAt }
+    // ⋯ 弹窗当前展开的患者（null 为关闭）
+    var historyPatient by remember { mutableStateOf<Int?>(null) }
+    val historySessions = historyPatient?.let { pid -> groups.firstOrNull { it.first().patientUserId == pid } }
 
     if (active != null) {
         LaunchedEffect(active.id) {
@@ -263,20 +278,36 @@ fun RemoteDoctorConsultScreen(ui: AppUiState, vm: AppViewModel) {
                     }
                 }
             }
-            items(all, key = { it.id }) { item ->
+            items(groups, key = { it.first().patientUserId }) { thread ->
+                val latest = thread.first()
                 SessionCard(
-                    title = item.patientName.ifBlank { "患者" },
-                    dept = "在线咨询",
-                    preview = item.patientMessage,
-                    reply = item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id),
-                    status = statusLabel(item),
+                    title = latest.patientName.ifBlank { "患者" },
+                    dept = "在线咨询 · 共 ${thread.size} 次",
+                    preview = latest.patientMessage,
+                    reply = latest.doctorReply ?: RealtimeChat.lastDoctorReply(latest.id),
+                    status = statusLabel(latest),
+                    previewOwner = "患者",
                     onClick = {
-                        activeId = item.id
-                        RealtimeChat.markRead(item.id)
+                        activeId = latest.id
+                        RealtimeChat.markRead(latest.id)
                     },
+                    onMore = { historyPatient = latest.patientUserId },
                 )
             }
         }
+    }
+
+    if (historySessions != null) {
+        PatientHistoryDialog(
+            patientName = historySessions.first().patientName.ifBlank { "患者" },
+            sessions = historySessions,
+            onOpen = { picked ->
+                historyPatient = null
+                activeId = picked.id
+                RealtimeChat.markRead(picked.id)
+            },
+            onDismiss = { historyPatient = null },
+        )
     }
 }
 
@@ -328,6 +359,8 @@ private fun SessionCard(
     reply: String?,
     status: String,
     onClick: () -> Unit,
+    previewOwner: String = "我",
+    onMore: (() -> Unit)? = null,
 ) {
     HisCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -350,16 +383,116 @@ private fun SessionCard(
                 Spacer(Modifier.height(3.dp))
                 Text(dept, color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(4.dp))
-                val showReply = status != "待回复" && !reply.isNullOrBlank()
+                val showReply = !reply.isNullOrBlank()
                 Text(
-                    if (showReply) "医生：$reply" else "我：$preview",
+                    if (showReply) "医生：$reply" else "$previewOwner：$preview",
                     color = if (showReply) Pine else Muted,
                     fontSize = 12.sp,
                     maxLines = 1,
                 )
             }
+            if (onMore != null) {
+                TextButton(
+                    onClick = onMore,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    modifier = Modifier.widthIn(min = 32.dp),
+                ) {
+                    Text("⋯", color = Muted, fontSize = 20.sp)
+                }
+            }
         }
     }
+}
+
+/** 医生端「⋯ 全部咨询」弹窗：搜索并进入该患者的任意一次会话。 */
+@Composable
+private fun PatientHistoryDialog(
+    patientName: String,
+    sessions: List<ConsultSessionDto>,
+    onOpen: (ConsultSessionDto) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = sessions.filter { item ->
+        val q = query.trim()
+        q.isEmpty() || listOf(
+            item.patientMessage,
+            item.doctorReply.orEmpty(),
+            item.symptomSummary,
+        ).any { it.contains(q, ignoreCase = true) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Cream,
+        shape = RoundedCornerShape(20.dp),
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("关闭", color = Pine, fontSize = 13.sp)
+            }
+        },
+        title = {
+            Text(
+                "$patientName · 全部咨询（${sessions.size}）",
+                color = Ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("搜索咨询内容", color = Muted, fontSize = 12.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(
+                    modifier = Modifier.height(320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(filtered, key = { it.id }) { item ->
+                        val reply = item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Paper)
+                                .border(1.dp, LineColor, RoundedCornerShape(12.dp))
+                                .clickable { onOpen(item) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Pill(statusLabel(item), positive = statusLabel(item) != "已结束")
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        item.createdAt.take(10),
+                                        color = Muted,
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (!reply.isNullOrBlank()) "医生：$reply" else "患者：${item.patientMessage}",
+                                    color = if (!reply.isNullOrBlank()) Pine else Ink,
+                                    fontSize = 12.sp,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                    }
+                    if (filtered.isEmpty()) {
+                        item {
+                            Text("没有匹配的咨询", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
