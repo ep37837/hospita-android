@@ -94,6 +94,19 @@ fun RemoteConsultScreen(
     }
 
     val mine = RealtimeChat.sessions.filter { it.patientUserId == user.id }
+    // 微信式归档：同一医生的多轮咨询合并成一张卡片，卡片取最新一次会话
+    val groups: List<List<ConsultSessionDto>> = mine
+        .groupBy { it.doctorUserId }
+        .values
+        .map { list ->
+            list.sortedWith(
+                compareByDescending<ConsultSessionDto> { it.createdAt }.thenByDescending { it.id },
+            )
+        }
+        .sortedByDescending { it.first().createdAt }
+    // ⋯ 弹窗当前展开的医生（null 为关闭）
+    var historyDoctor by remember { mutableStateOf<Int?>(null) }
+    val historySessions = historyDoctor?.let { did -> groups.firstOrNull { it.first().doctorUserId == did } }
     val active = activeId?.let { id -> RealtimeChat.sessions.firstOrNull { it.id == id } }
 
     if (active != null) {
@@ -159,18 +172,21 @@ fun RemoteConsultScreen(
                     }
                 }
             }
-            items(mine, key = { it.id }) { item ->
+            items(groups, key = { it.first().doctorUserId }) { thread ->
+                val latest = thread.first()
                 SessionCard(
-                    title = item.doctorName.ifBlank { "医生" },
-                    dept = "在线咨询",
-                    preview = item.patientMessage,
-                    reply = item.doctorReply ?: RealtimeChat.lastDoctorReply(item.id),
-                    status = statusLabel(item),
+                    title = latest.doctorName.ifBlank { "医生" },
+                    dept = "在线咨询 · 共 ${thread.size} 次",
+                    preview = latest.patientMessage,
+                    reply = latest.doctorReply ?: RealtimeChat.lastDoctorReply(latest.id),
+                    status = statusLabel(latest),
+                    previewOwner = "我",
                     onClick = {
                         actionError = null
-                        activeId = item.id
-                        RealtimeChat.markRead(item.id)
+                        activeId = latest.id
+                        RealtimeChat.markRead(latest.id)
                     },
+                    onMore = { historyDoctor = latest.doctorUserId },
                 )
             }
         }
@@ -198,6 +214,21 @@ fun RemoteConsultScreen(
                 }
             },
             onDismiss = { showPicker = false },
+        )
+    }
+
+    if (historySessions != null) {
+        ConsultHistoryDialog(
+            title = "${historySessions.first().doctorName.ifBlank { "医生" }} · 全部咨询（${historySessions.size}）",
+            sessions = historySessions,
+            previewOwner = "我",
+            onOpen = { picked ->
+                historyDoctor = null
+                actionError = null
+                activeId = picked.id
+                RealtimeChat.markRead(picked.id)
+            },
+            onDismiss = { historyDoctor = null },
         )
     }
 }
@@ -404,13 +435,28 @@ private fun SessionCard(
     }
 }
 
-/** 医生端「⋯ 全部咨询」弹窗：搜索并进入该患者的任意一次会话。 */
+/** 医生端「⋯ 全部咨询」弹窗：以患者名作为标题。 */
 @Composable
 private fun PatientHistoryDialog(
     patientName: String,
     sessions: List<ConsultSessionDto>,
     onOpen: (ConsultSessionDto) -> Unit,
     onDismiss: () -> Unit,
+) = ConsultHistoryDialog(
+    title = "$patientName · 全部咨询（${sessions.size}）",
+    sessions = sessions,
+    onOpen = onOpen,
+    onDismiss = onDismiss,
+)
+
+/** 通用「⋯ 全部咨询」弹窗：搜索并进入某位医生 / 患者的任意一次会话。 */
+@Composable
+private fun ConsultHistoryDialog(
+    title: String,
+    sessions: List<ConsultSessionDto>,
+    onOpen: (ConsultSessionDto) -> Unit,
+    onDismiss: () -> Unit,
+    previewOwner: String = "患者",
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = sessions.filter { item ->
@@ -432,7 +478,7 @@ private fun PatientHistoryDialog(
         },
         title = {
             Text(
-                "$patientName · 全部咨询（${sessions.size}）",
+                title,
                 color = Ink,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -476,7 +522,7 @@ private fun PatientHistoryDialog(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (!reply.isNullOrBlank()) "医生：$reply" else "患者：${item.patientMessage}",
+                                    if (!reply.isNullOrBlank()) "医生：$reply" else "$previewOwner：${item.patientMessage}",
                                     color = if (!reply.isNullOrBlank()) Pine else Ink,
                                     fontSize = 12.sp,
                                     maxLines = 2,
