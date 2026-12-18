@@ -4,6 +4,7 @@ import com.rongchengyishu.his.data.demo.DemoData
 import com.rongchengyishu.his.data.demo.ConsultStore
 import com.rongchengyishu.his.data.demo.DemoRxStore
 import com.rongchengyishu.his.data.demo.NotificationStore
+import com.rongchengyishu.his.data.demo.PatientCenterStore
 import com.rongchengyishu.his.data.demo.TriageRules
 import com.rongchengyishu.his.data.local.AppStore
 import com.rongchengyishu.his.data.model.MedicalRecordDto
@@ -115,6 +116,7 @@ class HisRepository(
         DemoRxStore.attach(store)
         ConsultStore.attach(store)
         NotificationStore.attach(store)
+        PatientCenterStore.attach(store)
     }
 
     suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
