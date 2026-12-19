@@ -1641,7 +1641,15 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     /** 小蓉助手对话：转发到后端 AI（DeepSeek）；离线或失败返回 null，由本地规则兜底。 */
     suspend fun xiaorongChat(message: String): String? {
         val state = _ui.value
-        return repo.xiaorongChat(state.config.baseUrl, state.online && !state.config.demoMode, message)
+        if (state.config.demoMode) return null
+        var online = state.online
+        if (!online) {
+            // 启动时的健康检查可能因冷启动超时误判离线：发消息前再探一次，通了就恢复在线状态。
+            online = repo.serverReachable(state.config.baseUrl)
+            if (online) _ui.update { it.copy(online = true) }
+        }
+        if (!online) return null
+        return repo.xiaorongChat(state.config.baseUrl, true, message)
     }
 
     fun runTriage(name: String, gender: String, age: String, symptom: String) {
