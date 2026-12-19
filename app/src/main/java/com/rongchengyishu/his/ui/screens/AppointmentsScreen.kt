@@ -73,10 +73,33 @@ private val HairLine = Color(0x1F0A3A2C) // var(--line) rgba(10,58,44,.12)
 private val HairLine2 = Color(0x330A3A2C) // var(--line-2) rgba(10,58,44,.20)
 private val OnPineBtn = Color(0xFFF8F4E8)
 
+/** 判断「待就诊」预约是否已过就诊时间：日期早于今天，或今天且时段/时间已过。 */
+private fun isPastAppointment(appt: Appointment, now: java.time.LocalDateTime): Boolean {
+    val date = runCatching { java.time.LocalDate.parse(appt.date) }.getOrNull() ?: return false
+    val today = now.toLocalDate()
+    if (date.isBefore(today)) return true
+    if (date.isAfter(today)) return false
+    val slot = appt.slotTime.takeIf { it.isNotBlank() }
+    if (slot != null) {
+        val t = runCatching { java.time.LocalTime.parse(slot) }.getOrNull() ?: return false
+        return t.isBefore(now.toLocalTime())
+    }
+    return when (appt.period) {
+        "上午" -> now.toLocalTime().isAfter(java.time.LocalTime.of(12, 0))
+        "下午" -> now.toLocalTime().isAfter(java.time.LocalTime.of(18, 0))
+        else -> false
+    }
+}
+
 @Composable
 fun AppointmentsScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
-    val all = ui.appointments
+    val now = remember { java.time.LocalDateTime.now() }
+    val decorated = ui.appointments.map { appt ->
+        if (appt.isWaiting && isPastAppointment(appt, now)) appt.copy(status = "已过期") else appt
+    }
+    val all = decorated.filter { it.isWaiting }.sortedBy { it.date + it.slotTime } +
+        decorated.filterNot { it.isWaiting }.sortedByDescending { it.date + it.slotTime }
     val tabs = listOf(
         "全部" to all.size,
         "待就诊" to all.count { it.isWaiting },
@@ -379,7 +402,7 @@ private fun AppointmentCard(
                             if (item.prescriptionCount > 0) add("处方 ${item.prescriptionCount} 种")
                         }.joinToString(" · ")
                         Text(
-                            if (extra.isBlank()) "已完成" else "已完成 · $extra",
+                            if (extra.isBlank()) "已完成" else extra,
                             fontSize = 10.5.sp,
                             lineHeight = 16.sp,
                             color = Muted2,
