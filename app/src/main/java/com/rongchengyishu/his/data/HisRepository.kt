@@ -809,7 +809,9 @@ class HisRepository(
             estimateMinutes = 18,
             status = "候诊",
             currentCalled = "A-0186",
-            estimatedAt = "09:52",
+            estimatedAt = java.time.LocalDateTime.now()
+                .plusMinutes(18)
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
             doctorTitle = "主任医师",
             room = "门诊二层 A 区 3 号诊室",
             period = "09:30-10:00",

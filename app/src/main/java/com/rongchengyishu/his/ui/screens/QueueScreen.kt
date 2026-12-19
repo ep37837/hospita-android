@@ -310,7 +310,7 @@ private fun QueueNodeItem(node: QueueNode, showLeftLine: Boolean, modifier: Modi
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .fillMaxWidth(0.5f)
+                        .fillMaxWidth(1f)
                         .height(2.dp)
                         .background(Brush.horizontalGradient(lineColor)),
                 )
