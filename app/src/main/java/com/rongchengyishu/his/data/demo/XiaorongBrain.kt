@@ -16,7 +16,8 @@ import java.time.format.DateTimeFormatter
  * 1. 信息查找：直接从当前登录患者的数据里取预约、排队、用药、处方、费用、消息；
  * 2. 智能分诊：复用 [TriageRules]，按症状给出建议科室，并给出去挂号的入口。
  *
- * 不联网、不写数据；正式环境可把这里换成后端 AI 接口。
+ * 本地规则命中时直接回答；未命中（[replyLocal] 返回 null）时由界面层调用后端 AI 接口，
+ * 后端不可用时再用 [reply] 的兜底文案。
  */
 object XiaorongBrain {
 
@@ -63,7 +64,8 @@ object XiaorongBrain {
         )
     }
 
-    fun reply(input: String, ctx: Context): Reply {
+    /** 本地规则应答：命中返回 Reply；未命中返回 null，交给调用方去问后端 AI。 */
+    fun replyLocal(input: String, ctx: Context): Reply? {
         val q = input.trim()
         if (q.isEmpty()) return Reply("你可以说“我的预约”“还要等多久”“下次吃药”，或者直接描述症状。", defaultChips)
 
@@ -280,11 +282,14 @@ object XiaorongBrain {
             return Reply("我在的。我是小蓉，可以帮你查预约、排队、用药、费用和消息，也可以描述症状让我做智能分诊。", defaultChips)
         }
 
-        return Reply(
-            "这个问题我还没有把握。你可以问我“我的预约”“还要等多久”“下次吃药”“有哪些科室”，或者直接说哪里不舒服，我来分诊。",
-            chips = defaultChips,
-        )
+        return null
     }
+
+    /** 兜底应答：本地规则未命中且后端 AI 不可用（离线 / 失败）时使用。 */
+    fun reply(input: String, ctx: Context): Reply = replyLocal(input, ctx) ?: Reply(
+        "这个问题我还没有把握。你可以问我“我的预约”“还要等多久”“下次吃药”“有哪些科室”，或者直接说哪里不舒服，我来分诊。",
+        chips = defaultChips,
+    )
 
     private fun String.containsAny(vararg keys: String): Boolean = keys.any { contains(it) }
 

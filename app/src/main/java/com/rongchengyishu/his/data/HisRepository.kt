@@ -33,6 +33,7 @@ import com.rongchengyishu.his.data.model.isWaiting
 import com.rongchengyishu.his.data.model.toAppointment
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
+import com.rongchengyishu.his.data.model.XiaorongChatRequestDto
 import com.rongchengyishu.his.data.model.QueueNode
 import com.rongchengyishu.his.data.model.QrConfirmRequestDto
 import com.rongchengyishu.his.data.model.QrScanRequestDto
@@ -551,6 +552,22 @@ class HisRepository(
     private fun triageAdvice(dept: String, confidence: Double) =
         "建议挂号科室：$dept（置信度 ${(confidence * 100).toInt()}%）。以上为智能分诊参考，不替代医生面诊。"
 
+    /**
+     * 小蓉助手对话：在线且有登录态时调用后端 /api/ai/xiaorong/chat（DeepSeek），
+     * 失败或无网络返回 null，由调用方回落到本地规则应答。
+     */
+    suspend fun xiaorongChat(baseUrl: String, online: Boolean, message: String): String? = withContext(Dispatchers.IO) {
+        val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        if (online && bearer != null) {
+            runCatching {
+                val env = ApiFactory.api(baseUrl).xiaorongChat(bearer, XiaorongChatRequestDto(message))
+                env.data?.reply?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
+
     /* ---------------- 预约 / 候诊 ---------------- */
 
     /** 演示患者 12（刘小明）首次进入时补一条示例预约，避免演示数据全是空的。 */
@@ -599,12 +616,14 @@ class HisRepository(
      * 读取时统一归一成空串/默认值，避免页面空指针。
      */
     private fun Appointment.sanitized(): Appointment = copy(
+        id = id.orEmpty(),
         doctorName = doctorName.orEmpty(),
         doctorTitle = doctorTitle.orEmpty(),
         departmentName = departmentName.orEmpty(),
         date = date.orEmpty(),
         period = period.orEmpty(),
         status = listOfNotNull(status).firstOrNull { it.isNotBlank() } ?: "待就诊",
+        queueNumber = queueNumber.orEmpty(),
         room = room.orEmpty(),
         patientName = patientName.orEmpty(),
         slotTime = slotTime.orEmpty(),
@@ -684,7 +703,7 @@ class HisRepository(
         doctor: Doctor,
         department: Department,
     ): Appointment {
-        val current = store.appointments().toMutableList()
+        val current = store.appointments().map { it.sanitized() }.toMutableList()
         val queueNo = (current.size + 1).let { String.format("A%03d", it) }
         val appointment = Appointment(
             id = "RG" + System.currentTimeMillis().toString().takeLast(6),
@@ -727,7 +746,9 @@ class HisRepository(
             return response?.isSuccessful == true
         }
         val updated = store.appointments().map {
-            if (it.id == appointmentId) it.copy(status = "已取消") else it
+            // 旧版本地 JSON 缺后加字段（如 room），Gson 读出 null，必须先归一再用 copy
+            val item = it.sanitized()
+            if (item.id == appointmentId) item.copy(status = "已取消") else item
         }
         store.saveAppointments(updated)
         if (updated.none { it.isWaiting }) {

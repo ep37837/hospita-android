@@ -20,3 +20,6 @@ local.properties
 # 日志与本地输出
 *.log
 dist/
+
+# 数据库导出（含账号哈希与业务数据，仅保留本地，不入库）
+db-export/

@@ -56,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,7 +92,6 @@ import com.rongchengyishu.his.ui.theme.Pine
 import com.rongchengyishu.his.ui.theme.PineDeep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** 一条聊天消息。 */
@@ -121,7 +119,9 @@ private fun pageLabel(route: String?): String = when (route) {
 /**
  * 小蓉悬浮助手：可拖动的数字人入口 + 聊天面板。
  *
- * 只做界面与离线应答，不发起网络请求；面板里的页面卡片通过 onNavigate 跳到对应页面。
+ * 回复优先走本地规则（预约、排队、用药、分诊等）；规则未命中时调用 [askAi]
+ * 请求后端 AI（DeepSeek），后端不可用时回落到本地兜底文案。
+ * 面板里的页面卡片通过 onNavigate 跳到对应页面。
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -130,6 +130,7 @@ fun XiaorongAssistant(
     currentRoute: String?,
     ctx: XiaorongBrain.Context,
     onNavigate: (String) -> Unit,
+    askAi: suspend (String) -> String? = { null },
 ) {
     if (!visible) return
 
@@ -166,8 +167,27 @@ fun XiaorongAssistant(
 
     LaunchedEffect(typing) {
         if (typing) {
-            delay(650)
-            messages = messages + ChatMessage(nextId++, false, XiaorongBrain.reply(pending, ctx))
+            val question = pending
+            val local = XiaorongBrain.replyLocal(question, ctx)
+            val reply = if (local != null) {
+                delay(650)
+                local
+            } else {
+                val aiText = try {
+                    askAi(question)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }?.takeIf { it.isNotBlank() }
+                if (aiText != null) {
+                    XiaorongBrain.Reply(aiText, chips = listOf("我的预约", "智能分诊"))
+                } else {
+                    delay(650)
+                    XiaorongBrain.reply(question, ctx)
+                }
+            }
+            messages = messages + ChatMessage(nextId++, false, reply)
             typing = false
         }
     }
@@ -184,47 +204,46 @@ fun XiaorongAssistant(
     }
 
     val density = LocalDensity.current
-    // 攀附在屏幕侧边框（默认右侧，可切换左侧）；NaN 表示还没被拖动过，用默认下方位置
-    var hoverY by remember { mutableFloatStateOf(Float.NaN) }
-    val pull = remember { Animatable(0f) }
-    var expanded by remember { mutableStateOf(false) }
+    // 悬浮入口的坐标；NaN 表示还没按容器尺寸初始化，首帧用默认贴边位置兜底
+    val dragX = remember { Animatable(Float.NaN) }
+    val dragY = remember { Animatable(Float.NaN) }
     var hiddenByLongPress by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // 打开聊天面板时收起抽屉，回到攀附态
-    LaunchedEffect(open) {
-        if (open) {
-            expanded = false
-            pull.snapTo(0f)
-        }
-    }
-    // 拖出完整形象后停留 30 秒自动缩回边框
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            delay(30_000)
-            pull.animateTo(0f, tween(320))
-            expanded = false
-        }
-    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
         val elementW = with(density) { 46.dp.toPx() }
         val elementH = with(density) { 70.dp.toPx() }
-        val maxPull = with(density) { 96.dp.toPx() }
-        val threshold = with(density) { 64.dp.toPx() }
+        // 距左右边缘多少 dp 以内松手才吸附
+        val edgeSnap = with(density) { 32.dp.toPx() }
+        // 离开边缘多少 dp 后，探头形象完全切换成完整站立形象
+        val fullFigureDistance = with(density) { 56.dp.toPx() }
         val containerW = constraints.maxWidth.toFloat()
         val containerH = constraints.maxHeight.toFloat()
         val topBound = WindowInsets.systemBars.getTop(density).toFloat()
+        val maxX = (containerW - elementW).coerceAtLeast(0f)
         val maxY = (containerH - elementH).coerceAtLeast(topBound)
         val homeY = (containerH - with(density) { 116.dp.toPx() } - elementH).coerceIn(topBound, maxY)
         val dockLeft = XiaorongPrefs.side == "left"
-        // 攀附态紧贴屏幕侧边，向左/右拖出的距离体现为 pull（0 = 完全攀附，maxPull = 完整拖出）
-        val posX = if (dockLeft) pull.value else containerW - elementW - pull.value
-        val posY = if (hoverY.isNaN()) homeY else hoverY.coerceIn(topBound, maxY)
-        val progress = (pull.value / maxPull).coerceIn(0f, 1f)
+        val defaultX = if (dockLeft) 0f else maxX
 
-        // 小蓉入口：攀附探头 → 拖拽拉出完整形象
+        // 首次拿到容器尺寸后落到默认的侧边位置
+        LaunchedEffect(containerW, containerH) {
+            if (containerW > 0f && dragX.value.isNaN()) {
+                dragX.snapTo(if (dockLeft) 0f else maxX)
+                dragY.snapTo(homeY)
+            }
+        }
+
+        // 拖动时可在整个屏幕内跟手，坐标限制在状态栏与屏幕边界内
+        val posX = if (dragX.value.isNaN()) defaultX else dragX.value.coerceIn(0f, maxX)
+        val posY = if (dragY.value.isNaN()) homeY else dragY.value.coerceIn(topBound, maxY)
+        // 贴边时显示扒边探头，拖到屏幕中间时交叉淡入完整形象
+        val edgeDistance = minOf(posX, maxX - posX)
+        val progress = (edgeDistance / fullFigureDistance).coerceIn(0f, 1f)
+
+        // 小蓉入口：可在全屏范围内拖动，靠近左右边缘松手时自动吸附
         AnimatedVisibility(
             visible = !open && !hiddenByLongPress,
             enter = fadeIn(),
@@ -236,31 +255,39 @@ fun XiaorongAssistant(
             Box(
                 modifier = Modifier
                     .size(46.dp, 70.dp)
-                    .pointerInput(containerH, topBound, maxY, dockLeft, maxPull, threshold) {
+                    .pointerInput(containerW, containerH, topBound, maxX, maxY, edgeSnap) {
                         detectDragGestures(
-                            onDragStart = { expanded = false },
                             onDrag = { change, drag ->
                                 change.consume()
-                                val baseY = if (hoverY.isNaN()) homeY else hoverY
-                                val inward = if (dockLeft) drag.x else -drag.x
-                                if (pull.value > 0f || abs(inward) > abs(drag.y)) {
-                                    // 横向拖动：像抽屉一样把完整小蓉拉出来 / 推回去
-                                    scope.launch { pull.snapTo((pull.value + inward).coerceIn(0f, maxPull)) }
-                                } else {
-                                    // 纵向拖动：沿着侧边框上下滑动
-                                    hoverY = (baseY + drag.y).coerceIn(topBound, maxY)
+                                scope.launch {
+                                    val baseX = if (dragX.value.isNaN()) defaultX else dragX.value
+                                    val baseY = if (dragY.value.isNaN()) homeY else dragY.value
+                                    dragX.snapTo((baseX + drag.x).coerceIn(0f, maxX))
+                                    dragY.snapTo((baseY + drag.y).coerceIn(topBound, maxY))
                                 }
                             },
                             onDragEnd = {
-                                val snapOut = pull.value >= threshold
-                                expanded = snapOut
-                                scope.launch { pull.animateTo(if (snapOut) maxPull else 0f, tween(240)) }
+                                // 只有靠近左右边缘时才吸附，否则停在松手位置；纵向保持不动
+                                val targetX = when {
+                                    dragX.value <= edgeSnap -> 0f
+                                    maxX - dragX.value <= edgeSnap -> maxX
+                                    else -> null
+                                }
+                                if (targetX != null) {
+                                    val wantLeft = targetX == 0f
+                                    scope.launch {
+                                        dragX.animateTo(targetX, tween(220))
+                                        // 吸附到位后再同步左右朝向，避免滑动途中突然翻面
+                                        if ((XiaorongPrefs.side == "left") != wantLeft) {
+                                            XiaorongPrefs.setSide(
+                                                context,
+                                                if (wantLeft) "left" else "right",
+                                            )
+                                        }
+                                    }
+                                }
                             },
-                            onDragCancel = {
-                                val snapOut = pull.value >= threshold
-                                expanded = snapOut
-                                scope.launch { pull.animateTo(if (snapOut) maxPull else 0f, tween(240)) }
-                            },
+                            onDragCancel = {},
                         )
                     }
                     .combinedClickable(
@@ -268,7 +295,7 @@ fun XiaorongAssistant(
                         onLongClick = { menuOpen = true },
                     ),
             ) {
-                // 攀附态：探头扒住边框的小蓉
+                // 贴边时：探头扒住边框的小蓉
                 Image(
                     painter = painterResource(R.drawable.xiaorong_peek),
                     contentDescription = "小蓉助手，可拖动",
@@ -280,7 +307,7 @@ fun XiaorongAssistant(
                             if (dockLeft) scaleX = -1f
                         },
                 )
-                // 拖出态：完整站立形象
+                // 离开边缘时：完整站立形象
                 Image(
                     painter = painterResource(R.drawable.nurse_mascot),
                     contentDescription = null,
@@ -300,9 +327,11 @@ fun XiaorongAssistant(
                         text = { Text(if (dockLeft) "换到右侧边框" else "换到左侧边框") },
                         onClick = {
                             menuOpen = false
-                            expanded = false
-                            scope.launch { pull.snapTo(0f) }
-                            XiaorongPrefs.toggleSide(context)
+                            val toLeft = !dockLeft
+                            XiaorongPrefs.setSide(context, if (toLeft) "left" else "right")
+                            scope.launch {
+                                dragX.animateTo(if (toLeft) 0f else maxX, tween(240))
+                            }
                         },
                     )
                     DropdownMenuItem(

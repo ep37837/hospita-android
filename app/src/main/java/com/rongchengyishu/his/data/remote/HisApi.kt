@@ -26,6 +26,8 @@ import com.rongchengyishu.his.data.model.MedicationPlanDto
 import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
+import com.rongchengyishu.his.data.model.XiaorongChatRequestDto
+import com.rongchengyishu.his.data.model.XiaorongChatResponseDto
 import com.rongchengyishu.his.data.model.PatientRegisterResponseDto
 import com.rongchengyishu.his.data.model.QueueDetailDto
 import com.rongchengyishu.his.data.model.QrConfirmRequestDto
@@ -174,6 +176,13 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: AdviceRequestDto,
     ): ApiEnvelope<AiResponseDto>
+
+    /** 小蓉助手对话：后端用 DeepSeek 生成回复，需要登录态。 */
+    @POST("/api/ai/xiaorong/chat")
+    suspend fun xiaorongChat(
+        @Header("Authorization") bearer: String,
+        @Body body: XiaorongChatRequestDto,
+    ): ApiEnvelope<XiaorongChatResponseDto>
 
     @POST("/api/v1/patients/register")
     suspend fun registerPatient(@Body body: PatientRegisterDto): ApiEnvelope<PatientRegisterResponseDto>

@@ -187,6 +187,16 @@ data class AiResponseDto(
     @SerializedName("top3") val top3: List<Map<String, Any?>>? = null,
 )
 
+/* ---------------- 小蓉助手（后端 DeepSeek 对话） ---------------- */
+
+data class XiaorongChatRequestDto(
+    @SerializedName("message") val message: String,
+)
+
+data class XiaorongChatResponseDto(
+    @SerializedName("reply") val reply: String? = null,
+)
+
 /* ---------------- 领域模型（App 内部使用） ---------------- */
 
 data class User(

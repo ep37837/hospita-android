@@ -1638,6 +1638,12 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     /* ---------------- 智能分诊 ---------------- */
 
+    /** 小蓉助手对话：转发到后端 AI（DeepSeek）；离线或失败返回 null，由本地规则兜底。 */
+    suspend fun xiaorongChat(message: String): String? {
+        val state = _ui.value
+        return repo.xiaorongChat(state.config.baseUrl, state.online && !state.config.demoMode, message)
+    }
+
     fun runTriage(name: String, gender: String, age: String, symptom: String) {
         if (symptom.isBlank()) {
             toast("请描述症状")

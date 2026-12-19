@@ -600,6 +600,7 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             currentRoute = route,
             ctx = xrCtx,
             onNavigate = { target -> nav.navigate(target) { launchSingleTop = true } },
+            askAi = { text -> vm.xiaorongChat(text) },
         )
     }
 }
