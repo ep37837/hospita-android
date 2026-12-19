@@ -53,6 +53,8 @@ import com.rongchengyishu.his.data.model.ConsultSessionDto
 import com.rongchengyishu.his.data.model.DoctorOptionDto
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
+import com.rongchengyishu.his.ui.components.doctorCodeByName
+import com.rongchengyishu.his.ui.components.DoctorAvatar
 import com.rongchengyishu.his.ui.components.Eyebrow
 import com.rongchengyishu.his.ui.components.HisCard
 import com.rongchengyishu.his.ui.components.HisPrimaryButton
@@ -181,6 +183,7 @@ fun RemoteConsultScreen(
                     reply = latest.doctorReply ?: RealtimeChat.lastDoctorReply(latest.id),
                     status = statusLabel(latest),
                     previewOwner = "我",
+                    doctorAvatar = true,
                     onClick = {
                         actionError = null
                         activeId = latest.id
@@ -391,10 +394,14 @@ private fun SessionCard(
     status: String,
     onClick: () -> Unit,
     previewOwner: String = "我",
+    doctorAvatar: Boolean = false,
     onMore: (() -> Unit)? = null,
 ) {
     HisCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (doctorAvatar) {
+                DoctorAvatar(doctorId = doctorCodeByName(title), name = title, size = 40.dp)
+            } else {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -403,6 +410,7 @@ private fun SessionCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(title.take(1), color = Pine, fontWeight = FontWeight.SemiBold)
+            }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
