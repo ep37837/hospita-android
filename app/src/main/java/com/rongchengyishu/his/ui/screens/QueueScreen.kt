@@ -274,9 +274,30 @@ private fun ProgressCard(q: QueueTicket) {
     PaperCard {
         CardHeader(title = "排队进度", trailing = "距离叫号约 ${q.estimateMinutes} 分钟")
         Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            nodes.forEachIndexed { index, node ->
-                QueueNodeItem(node = node, showLeftLine = index > 0, modifier = Modifier.weight(1f))
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(20.dp)) {
+                val cell = size.width / nodes.size.coerceAtLeast(1)
+                val y = size.height / 2f
+                drawLine(
+                    color = Pine.copy(alpha = 0.16f),
+                    start = Offset(cell / 2f, y),
+                    end = Offset(size.width - cell / 2f, y),
+                    strokeWidth = 2.dp.toPx(),
+                )
+                val hotIndex = nodes.indexOfFirst { it.status == "CALLED" }
+                if (hotIndex > 0) {
+                    drawLine(
+                        color = Pine.copy(alpha = 0.32f),
+                        start = Offset(cell / 2f, y),
+                        end = Offset(cell / 2f + cell * hotIndex, y),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                nodes.forEach { node ->
+                    QueueNodeItem(node = node, showLeftLine = false, modifier = Modifier.weight(1f))
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
