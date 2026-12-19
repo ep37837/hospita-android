@@ -450,7 +450,7 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("queue") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("候诊查询", onBack = { nav.popBackStack() }) { QueueScreen(ui) }
+                    Frame("候诊查询", onBack = { nav.popBackStack() }) { QueueScreen(ui, onRefresh = { vm.refreshQueue() }) }
                 }
             }
             composable("consult") {

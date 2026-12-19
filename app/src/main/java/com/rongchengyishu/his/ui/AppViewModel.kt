@@ -162,6 +162,7 @@ data class AppUiState(
     val selectedDoctorId: String? = null,
     val appointments: List<Appointment> = emptyList(),
     val queue: QueueTicket? = null,
+    val queueRefreshing: Boolean = false,
     val plans: List<MedicationPlan> = emptyList(),
     val checkIns: List<CheckInRecord> = emptyList(),
     /** 用药页数据来自后端真实计划（true）还是本地演示流转（false）。 */
@@ -232,6 +233,19 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                 repo.ensureBusinessSeed()
                 refreshBusiness()
             }
+        }
+    }
+
+    /** 患者下拉刷新候诊叫号：重新请求 /api/v1/visits/mine/detail。 */
+    fun refreshQueue() {
+        val state = _ui.value
+        if (state.session == null) return
+        viewModelScope.launch {
+            _ui.update { it.copy(queueRefreshing = true) }
+            val online = state.online && !state.config.demoMode
+            runCatching { repo.queue(state.config.baseUrl, online) }
+                .onSuccess { q -> _ui.update { it.copy(queue = q, queueRefreshing = false) } }
+                .onFailure { _ui.update { it.copy(queueRefreshing = false) } }
         }
     }
 

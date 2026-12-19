@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -59,9 +61,15 @@ private val Muted2 = Color(0xFF8A968E)
  * 深松绿叫号卡 → 排队进度 → 就诊信息（取号凭证占位码）→ 候诊须知。
  * 标题栏、底部按钮与分诊台入口由外层导航框架负责，这里只画内容。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueueScreen(ui: AppUiState) {
+fun QueueScreen(ui: AppUiState, onRefresh: () -> Unit = {}) {
     val queue = ui.queue
+    PullToRefreshBox(
+        isRefreshing = ui.queueRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -94,6 +102,7 @@ fun QueueScreen(ui: AppUiState) {
         VisitInfoCard(queue)
         NoticeCard()
         Spacer(Modifier.height(4.dp))
+    }
     }
 }
 
