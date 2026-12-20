@@ -287,6 +287,8 @@ data class DaySlots(
 
 data class Appointment(
     val id: String,
+    /** 本地演示/离线缓存；真实模式下不展示写死预约。 */
+    val demo: Boolean = false,
     val doctorName: String,
     val doctorTitle: String,
     val departmentName: String,
@@ -407,6 +409,10 @@ data class QueueTicket(
     val ahead: Int,
     val estimateMinutes: Int,
     val status: String,
+    /** 是否为当前进行中的候诊号；已就诊 / 已过号 / 已取消为 false。 */
+    val active: Boolean = true,
+    /** 本地演示候诊数据；真实模式下即使请求失败也不允许展示写死号码。 */
+    val demo: Boolean = false,
     /** 当前叫号（如 A-0186），无人叫号时为空。 */
     val currentCalled: String? = null,
     /** 预计进入诊室时刻 HH:mm。 */
@@ -524,6 +530,8 @@ data class ConsultMessage(
     val fromDoctor: Boolean,
     val text: String,
     val time: String,
+    /** 本地演示问诊种子；真实模式下不展示内置聊天记录。 */
+    val demo: Boolean = false,
 )
 
 data class StatsOverview(
@@ -532,6 +540,8 @@ data class StatsOverview(
     val pendingConsults: Int,
     val checkInRate: Int,
     val weeklyTrend: List<Int>,
+    /** 本地演示概览；真实模式下不展示写死统计。 */
+    val demo: Boolean = false,
 )
 
 data class TriageResult(
@@ -711,6 +721,7 @@ data class ConflictWarningDto(
 data class MedicalRecordDto(
     @SerializedName("patient") val patient: MedPatientBriefDto? = null,
     @SerializedName("visits") val visits: List<MedVisitDto>? = null,
+    @SerializedName("total") val total: Long = 0,
 )
 
 data class MedPatientBriefDto(
@@ -726,10 +737,18 @@ data class MedVisitDto(
     @SerializedName("visitDate") val visitDate: String = "",
     @SerializedName("deptName") val deptName: String = "",
     @SerializedName("doctorName") val doctorName: String = "",
+    @SerializedName("doctorTitle") val doctorTitle: String? = null,
     @SerializedName("visitStateLabel") val visitStateLabel: String = "",
     @SerializedName("chiefComplaint") val chiefComplaint: String = "",
+    @SerializedName("diagnoses") val diagnoses: List<DiagnosisLineDto>? = null,
     @SerializedName("diagnosis") val diagnosis: String = "",
     @SerializedName("prescription") val prescription: String = "",
+)
+
+data class DiagnosisLineDto(
+    @SerializedName("icdCode") val icdCode: String? = null,
+    @SerializedName("diagnosisName") val diagnosisName: String = "",
+    @SerializedName("primary") val primary: Boolean = false,
 )
 
 /** 医生排班（GET /api/v1/schedules）。 */

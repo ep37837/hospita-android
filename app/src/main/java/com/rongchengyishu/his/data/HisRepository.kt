@@ -99,6 +99,7 @@ data class MedicationOverview(
     val plans: List<MedicationPlan>,
     val checkIns: List<CheckInRecord>,
     val fromServer: Boolean,
+    val demo: Boolean = false,
 )
 
 /**
@@ -600,15 +601,16 @@ class HisRepository(
      * <p>本地刚挂、尚未落到后端的预约（id 以 RG 开头）合并到列表最前，避免在线数据把新挂号吞掉。
      */
     suspend fun appointments(baseUrl: String, online: Boolean): List<Appointment> = withContext(Dispatchers.IO) {
-        val local = store.appointments()
         val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
         if (online && bearer != null) {
-            val remote = runCatching {
+            return@withContext runCatching {
                 ApiFactory.api(baseUrl).myAppointments(bearer).data.orEmpty().map { it.toAppointment() }
-            }.getOrNull()
-            if (remote != null) return@withContext (remote + local.map { it.sanitized() })
+            }.getOrNull().orEmpty()
         }
-        local.map { it.sanitized() }
+        if (store.demoFlag()) {
+            return@withContext store.appointments().map { it.sanitized().copy(demo = true) }
+        }
+        emptyList()
     }
 
     /**
@@ -758,22 +760,30 @@ class HisRepository(
     }
 
     /**
-     * 候诊叫号：在线时读后端 /api/v1/visits/mine/detail（真实叫号、预计时间、诊室与排队节点），
-     * 当天没有候诊号或离线时回落到本地演示数据，保证页面不空白。
+     * 候诊叫号：在线时读后端 /api/v1/visits/mine/detail；真实模式下离线、空候诊号或请求失败均返回 null。
+     * 只有显式开启演示模式时，才使用本地演示候诊数据。
      */
-    suspend fun queue(baseUrl: String, online: Boolean): QueueTicket = withContext(Dispatchers.IO) {
+    suspend fun queue(baseUrl: String, online: Boolean): QueueTicket? = withContext(Dispatchers.IO) {
+        if (store.demoFlag()) {
+            return@withContext localQueue()
+        }
         val bearer = store.token()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
         if (online && bearer != null) {
             val remote = runCatching {
-                val data = ApiFactory.api(baseUrl).queueDetail(bearer).data ?: error("当天没有候诊号")
-                val myNumber = data.myNumber?.takeIf { it.isNotBlank() } ?: error("缺少我的号码")
+                val data = ApiFactory.api(baseUrl).queueDetail(bearer).data ?: return@runCatching null
+                val myNumber = data.myNumber?.takeIf { it.isNotBlank() } ?: return@runCatching null
+                val active = data.myStatus == null
+                    || data.myStatus == "WAITING"
+                    || data.myStatus == "CALLED"
                 QueueTicket(
+                    demo = false,
                     number = myNumber,
                     departmentName = data.deptName ?: "—",
                     doctorName = data.doctorName ?: "—",
                     ahead = data.aheadCount ?: 0,
                     estimateMinutes = data.estimatedMinutes ?: 0,
                     status = data.myStatusLabel ?: "候诊",
+                    active = active,
                     currentCalled = data.currentCalledLabel,
                     estimatedAt = data.estimatedAt ?: "--:--",
                     doctorTitle = data.doctorTitle.orEmpty(),
@@ -793,8 +803,9 @@ class HisRepository(
                 )
             }.getOrNull()
             if (remote != null) return@withContext remote
+            return@withContext null
         }
-        localQueue()
+        null
     }
 
     /** 离线 / 未挂号时的候诊演示数据（取值对齐设计稿 08-候诊叫号）。 */
@@ -802,6 +813,7 @@ class HisRepository(
         val active = store.appointments().firstOrNull { it.isWaiting }
         val user = currentSession()?.user
         return QueueTicket(
+            demo = true,
             number = "A-0231",
             departmentName = active?.departmentName ?: "心血管内科",
             doctorName = active?.doctorName ?: "李明远",
@@ -858,20 +870,25 @@ class HisRepository(
                         remark = p.instructions?.takeIf { it.isNotBlank() } ?: "按医嘱服用",
                     )
                 }
-                // 后端保证按剂次顺序打卡：今日已服 N 剂即占第 1..N 格
-                val checks = adh?.doses.orEmpty()
+                val takenByPlan = adh?.doses.orEmpty()
                     .filter { (it.status ?: "").equals("TAKEN", ignoreCase = true) }
-                    .groupBy { it.planId }
-                    .flatMap { (pid, list) ->
-                        list.sortedBy { it.time ?: "" }.mapIndexed { idx, d ->
-                            CheckInRecord(HIS_PLAN_PREFIX + pid, today, idx, d.time)
-                        }
+                    .groupBy { it.planId ?: 0 }
+                val checks = plans.flatMap { p ->
+                    val pid = p.id ?: 0
+                    val taken = takenByPlan[pid].orEmpty().sortedBy { it.time ?: "" }
+                    taken.mapIndexed { idx, d ->
+                        CheckInRecord(HIS_PLAN_PREFIX + pid, today, idx, d.time)
                     }
+                }
                 MedicationOverview(mapped, checks, fromServer = true)
             }.getOrNull()
             if (remote != null) return@withContext remote
         }
-        MedicationOverview(medicationPlans(), checkIns(), fromServer = false)
+        if (store.demoFlag()) {
+            MedicationOverview(medicationPlans(), checkIns(), fromServer = false, demo = true)
+        } else {
+            MedicationOverview(emptyList(), emptyList(), fromServer = false)
+        }
     }
 
     /** 后端用药计划服药打卡：PUT /api/v1/medication-plans/{id}/check-in，失败时返回后端文案。 */
@@ -1058,10 +1075,11 @@ class HisRepository(
     /* ---------------- 在线咨询 ---------------- */
 
     suspend fun messages(): List<ConsultMessage> {
+        if (!store.demoFlag()) return emptyList()
         val saved = store.messages()
         if (saved.isNotEmpty()) return saved
         // 仅演示患者 12（刘小明）有内置问诊记录；新注册患者从空白开始。
-        return if (currentSession()?.user?.id == 12) DemoData.consultSeed else emptyList()
+        return if (currentSession()?.user?.id == 12) DemoData.consultSeed.map { it.copy(demo = true) } else emptyList()
     }
 
     suspend fun sendMessage(text: String): ConsultMessage {
@@ -1071,6 +1089,7 @@ class HisRepository(
             fromDoctor = false,
             text = text,
             time = LocalTime.now().withSecond(0).withNano(0).toString().take(5),
+            demo = store.demoFlag(),
         )
         list.add(msg)
         store.saveMessages(list)
@@ -1081,7 +1100,8 @@ class HisRepository(
 
     /* ---------------- 管理概览 ---------------- */
 
-    suspend fun stats(): StatsOverview {
+    suspend fun stats(): StatsOverview? {
+        if (!store.demoFlag()) return null
         val appointments = store.appointments()
         val checkIns = store.checkIns()
         return DemoData.stats.copy(
@@ -1090,6 +1110,7 @@ class HisRepository(
                 (checkIns.size * 100 / (DemoData.medicationPlans.sumOf { it.timesPerDay }).coerceAtLeast(1))
                     .coerceIn(0, 100)
             },
+            demo = true,
         )
     }
 
@@ -1331,9 +1352,9 @@ class HisRepository(
     }
 
     /** 患者病历聚合：基本信息 + 历史就诊。 */
-    suspend fun patientMedicalRecord(baseUrl: String, token: String, patientUserId: Int): MedicalRecordDto =
+    suspend fun patientMedicalRecord(baseUrl: String, token: String, patientUserId: Int): MedicalRecordDto? =
         envelope("病历加载失败") { ApiFactory.api(baseUrl).medicalRecord(bearer(token), patientUserId) }
-            ?: throw IllegalStateException("病历为空")
+            ?: MedicalRecordDto()
 
     /** 医生我的排班。 */
     suspend fun doctorScheduleRows(

@@ -55,6 +55,7 @@ import com.rongchengyishu.his.data.demo.RxRecord
 import com.rongchengyishu.his.data.model.BillRecord
 import com.rongchengyishu.his.data.model.FamilyMember
 import com.rongchengyishu.his.data.model.MedicalReport
+import com.rongchengyishu.his.data.model.MedVisitDto
 import com.rongchengyishu.his.data.model.PatientProfile
 import com.rongchengyishu.his.data.model.User
 import com.rongchengyishu.his.ui.AppUiState
@@ -422,10 +423,19 @@ private fun MemberEditorDialog(initial: FamilyMember?, onDismiss: () -> Unit, on
 fun RecordsScreen(ui: AppUiState, initialTab: Int = 0, onBack: () -> Unit) {
     val user = ui.session?.user
     var tab by remember { mutableStateOf(initialTab) }
-    val records = DemoRxStore.records.filter {
-        user != null && (it.patientUserId == user.id || it.patientName == user.realName)
+    val isDemo = ui.config.demoMode || ui.session?.demo == true
+    val records = if (isDemo) {
+        DemoRxStore.records.filter {
+            user != null && (it.patientUserId == user.id || it.patientName == user.realName)
+        }
+    } else {
+        emptyList()
     }
-    val visits = DemoRxStore.completedVisits
+    val visits = if (isDemo) {
+        DemoRxStore.completedVisits
+    } else {
+        emptyList()
+    }
     var detail by remember { mutableStateOf<RxRecord?>(null) }
 
     CenterPage("我的处方与就诊记录", onBack) {
@@ -520,16 +530,22 @@ fun RecordsScreen(ui: AppUiState, initialTab: Int = 0, onBack: () -> Unit) {
 /* ------------------------------ 检查检验报告 ------------------------------ */
 
 @Composable
-fun ReportsScreen(onBack: () -> Unit) {
+fun ReportsScreen(ui: AppUiState, onBack: () -> Unit) {
     var detail by remember { mutableStateOf<MedicalReport?>(null) }
+    val isDemo = ui.config.demoMode || ui.session?.demo == true
+    val reports = if (isDemo) PatientCenterStore.reports else emptyList()
     CenterPage("检查检验报告", onBack) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!isDemo) {
+                item { EmptyState("暂无检查检验报告", "接入院内 LIS/PACS 后，报告将在这里展示") }
+                return@LazyColumn
+            }
             item { Text("以下为演示报告数据，接入院内 LIS/PACS 后可替换为真实报告。", style = MaterialTheme.typography.labelSmall, color = Muted) }
-            items(PatientCenterStore.reports, key = { it.id }) { report ->
+            items(reports, key = { it.id }) { report ->
                 HisCard(modifier = Modifier.clickable { detail = report }) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -574,11 +590,12 @@ fun ReportsScreen(onBack: () -> Unit) {
 /* ------------------------------ 费用与发票 ------------------------------ */
 
 @Composable
-fun BillingScreen(onBack: () -> Unit) {
+fun BillingScreen(ui: AppUiState, onBack: () -> Unit) {
     val context = LocalContext.current
     val paid = remember { mutableStateMapOf<String, Boolean>() }
     var invoice by remember { mutableStateOf<BillRecord?>(null) }
-    val bills = PatientCenterStore.bills
+    val isDemo = ui.config.demoMode || ui.session?.demo == true
+    val bills = if (isDemo) PatientCenterStore.bills else emptyList()
     val unpaidTotal = bills.filter { it.status == "待缴费" && paid[it.id] != true }.sumOf { it.amount }
 
     CenterPage("费用与发票", onBack) {

@@ -78,10 +78,10 @@ fun QueueScreen(ui: AppUiState, onRefresh: () -> Unit = {}) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (queue == null) {
+        if (queue == null || !queue.active || queue.demo) {
             PaperCard {
                 Text(
-                    "暂无候诊号",
+                    "暂无进行中的候诊号",
                     fontFamily = FontFamily.Serif,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -89,7 +89,7 @@ fun QueueScreen(ui: AppUiState, onRefresh: () -> Unit = {}) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "挂号后就诊当天进入候诊队列，这里会显示当前叫号与排队进度。",
+                    "当前没有候诊中或已叫号的预约；已就诊、已过号或已取消的记录不会在这里展示。",
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                     color = Muted,

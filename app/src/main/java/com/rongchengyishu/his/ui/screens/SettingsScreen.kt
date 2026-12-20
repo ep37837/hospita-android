@@ -56,8 +56,8 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel) {
             Text("后端连接", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "填写手机能访问到的服务地址即可，不做限制：如 http://192.168.1.10:8080、" +
-                    "http://192.168.137.1:8080（电脑热点）或 HTTPS 域名。",
+                "填写手机能访问到的服务地址即可，不做限制：如 http://192.168.1.10:8081、" +
+                    "http://192.168.137.1:8081（电脑热点）或 HTTPS 域名。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

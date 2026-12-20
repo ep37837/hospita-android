@@ -555,12 +555,12 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("reports") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    ReportsScreen(onBack = { nav.popBackStack() })
+                    ReportsScreen(ui, onBack = { nav.popBackStack() })
                 }
             }
             composable("billing") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    BillingScreen(onBack = { nav.popBackStack() })
+                    BillingScreen(ui, onBack = { nav.popBackStack() })
                 }
             }
             composable("patient-settings") {

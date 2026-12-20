@@ -242,7 +242,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
         if (state.session == null) return
         viewModelScope.launch {
             _ui.update { it.copy(queueRefreshing = true) }
-            val online = state.online && !state.config.demoMode
+            val online = state.online && !state.config.demoMode && state.session?.demo != true
             runCatching { repo.queue(state.config.baseUrl, online) }
                 .onSuccess { q -> _ui.update { it.copy(queue = q, queueRefreshing = false) } }
                 .onFailure { _ui.update { it.copy(queueRefreshing = false) } }
@@ -251,7 +251,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     private suspend fun refreshBusiness() {
         val state = _ui.value
-        val online = state.online && !state.config.demoMode
+        val online = state.online && !state.config.demoMode && state.session?.demo != true
         val queue = repo.queue(state.config.baseUrl, online)
         val appointments = repo.appointments(state.config.baseUrl, online)
         val medication = repo.medicationOverview(state.config.baseUrl, online)
@@ -1600,16 +1600,20 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
 
     fun sendMessage(text: String) {
         if (text.isBlank()) return
+        val state = _ui.value
+        val isDemo = state.config.demoMode || state.session?.demo == true
         viewModelScope.launch {
+            if (!isDemo) {
+                // 真实模式的在线问诊回复以后端/医生端消息为准，本地不生成自动回复。
+                _ui.update { it.copy(messages = emptyList()) }
+                return@launch
+            }
             repo.sendMessage(text)
             val list = repo.messages().toMutableList()
-            // 演示模式：医生自动回复，体现问诊闭环
-            if (list.isNotEmpty()) {
-                val reply = autoReply(text)
-                if (reply != null) {
-                    list.add(reply)
-                    repo.saveMessages(list)
-                }
+            val reply = autoReply(text)
+            if (reply != null) {
+                list.add(reply)
+                repo.saveMessages(list)
             }
             _ui.update { it.copy(messages = list) }
         }
