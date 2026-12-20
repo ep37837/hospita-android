@@ -17,8 +17,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 模拟器访问宿主机：10.0.2.2 即电脑的 127.0.0.1；真机请在 App「我的 → 服务端设置」中改成电脑局域网 IP
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.0.2.2:8080\"")
+        // 默认连这台部署机（电脑当服务器）：手机与电脑同一局域网 / 电脑开热点时直连。
+        // 模拟器场景在 App「我的 → 连接与通用设置」里改成 http://10.0.2.2:8080 即可。
+        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.78.10.89:8080\"")
     }
 
     buildTypes {

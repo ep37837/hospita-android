@@ -56,8 +56,8 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel) {
             Text("后端连接", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "模拟器请使用 10.0.2.2 映射宿主；真机建议先执行 adb reverse tcp:8080 tcp:8080，" +
-                    "再填写 http://127.0.0.1:8080；也可填写 HTTPS 域名。仅 10.0.2.2、127.0.0.1、localhost 允许明文 HTTP。",
+                "填写手机能访问到的服务地址即可，不做限制：如 http://192.168.1.10:8080、" +
+                    "http://192.168.137.1:8080（电脑热点）或 HTTPS 域名。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -151,7 +151,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel) {
                 Text("演示指引", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Spacer(Modifier.height(6.dp))
                 listOf(
-                    "1. 登录页保持「演示模式」→ 使用患者 H001 / 123456。",
+                    "1. 打开上方「演示模式」→ 使用患者 H001 / 123456。",
                     "2. 首页「智能分诊」输入症状，查看推荐科室与置信度。",
                     "3. 挂号预约 → 选科室 → 选医生 → 选时段 → 确认。",
                     "4. 用药提醒中点选打卡，返回看依从率变化。",

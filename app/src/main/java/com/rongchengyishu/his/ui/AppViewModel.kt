@@ -1421,7 +1421,7 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
     fun saveConnection(baseUrl: String, demoMode: Boolean) {
         viewModelScope.launch {
             val normalized = ApiFactory.normalize(baseUrl.trim().ifBlank { _ui.value.config.baseUrl })
-            // 非白名单域名的明文 HTTP 会被系统拦截：给出明确提示，不静默保存失败。
+            // 服务地址不再限制主机，只在格式不合法时提示。
             if (!demoMode) {
                 ApiFactory.cleartextWarning(normalized)?.let { warning ->
                     toast(warning)

@@ -542,10 +542,9 @@ interface HisApi {
 object ApiFactory {
 
     /**
-     * 允许明文 HTTP 的主机白名单，必须与 res/xml/network_security_config.xml 保持一致。
-     * 其余主机只能走 HTTPS，否则系统会直接拦截请求。
+     * 明文 HTTP 已对所有主机放行（见 res/xml/network_security_config.xml），
+     * 手机可以自由填写任意局域网 IP / 主机名，不再受白名单限制。
      */
-    private val cleartextHosts = setOf("10.0.2.2", "127.0.0.1", "localhost")
 
     /** 会话失效（HTTP 401）回调；由 UI 层注册，用于清会话并提示重新登录。 */
     @Volatile
@@ -595,41 +594,28 @@ object ApiFactory {
     }
 
     /**
-     * 规范化服务地址：缺省协议时，白名单主机补 http，其余主机补 https，
-     * 避免给非白名单地址补 http 后被网络安全策略静默拦截。
+     * 规范化服务地址：缺省协议时补 http://，方便直接填手机能访问的局域网 IP。
+     * 明文 HTTP 已对所有地址放行（见 res/xml/network_security_config.xml），不再按白名单挑协议。
      */
     fun normalize(baseUrl: String): String {
         val trimmed = baseUrl.trim()
         if (trimmed.isEmpty()) return "http://10.0.2.2:8080/"
-        val withScheme = when {
-            SCHEME_REGEX.containsMatchIn(trimmed) -> trimmed
-            isCleartextHost(hostOf(trimmed)) -> "http://$trimmed"
-            else -> "https://$trimmed"
-        }
+        val withScheme = if (SCHEME_REGEX.containsMatchIn(trimmed)) trimmed else "http://$trimmed"
         return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
     }
 
     /**
-     * 返回服务地址的明文流量提示；地址合法时返回 null。
-     * 设置页据此给出明确提示，避免保存后才在请求阶段静默失败。
+     * 只校验地址格式；服务地址不再限制主机，任意 IP / 域名（HTTP 或 HTTPS）都可以连。
+     * 返回 null 表示地址可用，设置页据此决定是否拦截保存。
      */
     fun cleartextWarning(baseUrl: String): String? {
         val trimmed = baseUrl.trim()
         if (trimmed.isEmpty()) return null
         val uri = runCatching { URI(normalize(trimmed)) }.getOrNull()
             ?: return "服务地址格式不正确，请检查后重试"
-        if (!uri.scheme.equals("http", true)) return null
-        if (isCleartextHost(uri.host)) return null
-        return "该地址使用明文 HTTP，但 ${uri.host ?: "该域名"} 不在白名单（10.0.2.2 / 127.0.0.1 / localhost）内，" +
-            "Android 会拦截请求。请改用 HTTPS，或执行 adb reverse tcp:8080 tcp:8080 后使用 http://127.0.0.1:8080。"
+        if (uri.host.isNullOrBlank()) return "服务地址缺少主机名或 IP，请检查后重试"
+        return null
     }
-
-    private fun isCleartextHost(host: String?): Boolean =
-        host != null && cleartextHosts.contains(host.lowercase())
-
-    private fun hostOf(raw: String): String? = runCatching {
-        URI(if (SCHEME_REGEX.containsMatchIn(raw)) raw else "http://$raw").host
-    }.getOrNull()
 
     private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
 }

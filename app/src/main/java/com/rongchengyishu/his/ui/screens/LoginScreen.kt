@@ -95,6 +95,7 @@ fun LoginScreen(
     val rememberPrefs = remember { RememberPrefs.get(context) }
     val hasSavedLogin = remember { rememberPrefs.remember && rememberPrefs.loginId.isNotBlank() }
     var rememberPassword by rememberSaveable { mutableStateOf(rememberPrefs.remember) }
+    // 首次安装默认填真实后端账号；演示账号（H001/K001/Y001/A001）仍可离线登录。
     var loginId by rememberSaveable {
         mutableStateOf(if (hasSavedLogin) rememberPrefs.loginId else "patient_liu@hospitalfx.local")
     }
@@ -497,7 +498,13 @@ fun LoginScreen(
                                     } else {
                                         prefs.clear()
                                     }
-                                    vm.login(loginId, password, false, captchaInput.ifBlank { null })
+                                    // 登录一律走真实后端；离线演示只能从「我的 → 连接与通用设置」显式开启。
+                                    vm.login(
+                                        loginId = loginId,
+                                        password = password,
+                                        demoMode = ui.config.demoMode,
+                                        captchaCode = captchaInput.ifBlank { null },
+                                    )
                                 }
                             }
                         },
