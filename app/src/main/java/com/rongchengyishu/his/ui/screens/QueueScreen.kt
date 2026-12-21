@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +66,9 @@ private val Muted2 = Color(0xFF8A968E)
 @Composable
 fun QueueScreen(ui: AppUiState, onRefresh: () -> Unit = {}) {
     val queue = ui.queue
+    // 进入页面就拉一次：否则启动时的旧状态（或首次查询为空）会一直停在「暂无候诊号」，
+    // 必须手动下拉才有数据。
+    LaunchedEffect(Unit) { onRefresh() }
     PullToRefreshBox(
         isRefreshing = ui.queueRefreshing,
         onRefresh = onRefresh,
