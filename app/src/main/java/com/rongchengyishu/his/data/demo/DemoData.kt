@@ -6,6 +6,7 @@ import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.DaySlots
 import com.rongchengyishu.his.data.model.SlotCell
+import com.rongchengyishu.his.data.model.SlotState
 import com.rongchengyishu.his.data.model.StatsOverview
 import java.time.LocalDate
 import java.time.LocalTime
@@ -108,6 +109,11 @@ object DemoData {
                 label = "$time-" + LocalTime.parse(time).plusMinutes(30),
                 remaining = remaining,
                 available = remaining > 0 && !past,
+                state = when {
+                    past -> SlotState.PAST
+                    remaining > 0 -> SlotState.AVAILABLE
+                    else -> SlotState.FULL
+                },
             )
         }
         return DaySlots(date = day.toString(), slots = slots)

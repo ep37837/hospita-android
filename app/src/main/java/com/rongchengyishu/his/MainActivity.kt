@@ -534,7 +534,14 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
             }
             composable("profile-edit") {
                 GuestGuard(ui.guest, nav, rootRoute) {
-                    EditProfileScreen(ui, onBack = { nav.popBackStack() }, onSaved = {})
+                    EditProfileScreen(
+                        ui,
+                        onBack = { nav.popBackStack() },
+                        onSaved = {},
+                        onSave = { profile ->
+                            vm.syncProfileToServer(profile.realName, profile.phone, profile.email)
+                        },
+                    )
                 }
             }
             composable("family") {

@@ -36,6 +36,7 @@ import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.PermissionDto
 import com.rongchengyishu.his.data.model.PharmacyStatsDto
 import com.rongchengyishu.his.data.model.PrescriptionDetailDto
+import com.rongchengyishu.his.data.model.ProfileUpdateDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.RegistrationRecordDto
 import com.rongchengyishu.his.data.model.RolePermissionsDto
@@ -1347,6 +1348,57 @@ class AppViewModel(private val repo: HisRepository) : ViewModel() {
                 captchaId = captchaId,
                 captchaImageBase64 = image,
             )
+        }
+    }
+
+    /**
+     * 本人资料同步：姓名 / 手机号 / 邮箱写回后端账号，并刷新本地会话，
+     * 让「我的」页顶部姓名、首页问候语立刻变成新值（以前只写本地缓存，界面纹丝不动）。
+     */
+    fun syncProfileToServer(
+        realName: String,
+        phone: String,
+        email: String,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        val state = _ui.value
+        val session = state.session ?: run { onDone(false, "请先登录"); return }
+        val name = realName.trim().ifBlank { session.user.realName }
+        val nextPhone = phone.trim().ifBlank { null }
+        val nextEmail = email.trim().ifBlank { null }
+        val localUser = session.user.copy(realName = name, phoneNumber = nextPhone, email = nextEmail)
+        val localSession = session.copy(user = localUser)
+        if (localUser == session.user) {
+            onDone(true, "")
+            return
+        }
+
+        // 先本地生效：断网或后端拒绝时，界面至少显示用户刚填的内容，同时提示未同步。
+        _ui.update { it.copy(session = localSession) }
+
+        if (state.config.demoMode) {
+            viewModelScope.launch { repo.saveSession(localSession) }
+            onDone(true, "")
+            return
+        }
+
+        viewModelScope.launch {
+            repo.saveSession(localSession)
+            runCatching {
+                repo.updateMyProfile(
+                    state.config.baseUrl,
+                    session.token,
+                    ProfileUpdateDto(name, nextPhone, nextEmail),
+                )
+            }.onSuccess { updated ->
+                val fresh = session.copy(user = updated)
+                repo.saveSession(fresh)
+                _ui.update { it.copy(session = fresh, message = "资料已保存") }
+                onDone(true, "")
+            }.onFailure { error ->
+                toast("资料已保存在本机，同步服务器失败：${error.message ?: "网络异常"}")
+                onDone(false, error.message ?: "资料同步失败")
+            }
         }
     }
 

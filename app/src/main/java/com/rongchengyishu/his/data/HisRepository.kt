@@ -28,6 +28,7 @@ import com.rongchengyishu.his.data.model.LoginRequestDto
 import com.rongchengyishu.his.data.model.MedicationPlan
 import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.ProfileUpdateDto
 import com.rongchengyishu.his.data.model.RegistrationCreateDto
 import com.rongchengyishu.his.data.model.isWaiting
 import com.rongchengyishu.his.data.model.toAppointment
@@ -41,6 +42,7 @@ import com.rongchengyishu.his.data.model.QrStatusDto
 import com.rongchengyishu.his.data.model.QueueTicket
 import com.rongchengyishu.his.data.model.Session
 import com.rongchengyishu.his.data.model.SlotCell
+import com.rongchengyishu.his.data.model.SlotState
 import com.rongchengyishu.his.data.model.EmailCodeSendRequestDto
 import com.rongchengyishu.his.data.model.ResetPasswordRequestDto
 import com.rongchengyishu.his.data.model.EmailCodeSendResponseDto
@@ -460,6 +462,26 @@ class HisRepository(
             User.from(env.data ?: throw IllegalStateException("账号数据为空"))
         }
 
+    /**
+     * 本人资料更新：姓名 / 手机号 / 邮箱同步到后端账号。
+     *
+     * <p>后端会校验手机号与邮箱唯一性，冲突时抛出业务提示；医生账号同时更新医生档案姓名。
+     */
+    suspend fun updateMyProfile(baseUrl: String, token: String, body: ProfileUpdateDto): User =
+        withContext(Dispatchers.IO) {
+            val env = try {
+                ApiFactory.api(baseUrl).updateMyProfile(bearer(token), body)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                throw IllegalStateException(apiError(e, "资料保存失败"), e)
+            } catch (e: Exception) {
+                throw IllegalStateException("无法连接服务器（${e.message ?: "网络异常"}）", e)
+            }
+            if (!env.isSuccess) throw IllegalStateException(env.message ?: "资料保存失败")
+            User.from(env.data ?: throw IllegalStateException("资料数据为空"))
+        }
+
     private fun bearer(token: String) = "Bearer $token"
 
     private fun apiError(e: HttpException, fallback: String): String {
@@ -545,14 +567,24 @@ class HisRepository(
         if (online && bearer != null) {
             val remote = runCatching {
                 val data = ApiFactory.api(baseUrl).daySlots(bearer, doctorId, date).data ?: error("无数据")
+                val today = LocalDate.now().toString()
+                val nowHm = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                 val cells = data.slots.orEmpty().mapNotNull { cell ->
                     val time = cell.slotTime ?: return@mapNotNull null
+                    // 三种置灰原因分开：没排班 / 当天该时段已过 / 排了班但号被约满。
+                    val state = when {
+                        cell.scheduleId == null -> SlotState.NOT_SCHEDULED
+                        (data.workDate ?: date) == today && time <= nowHm -> SlotState.PAST
+                        cell.available == true -> SlotState.AVAILABLE
+                        else -> SlotState.FULL
+                    }
                     SlotCell(
                         scheduleId = cell.scheduleId,
                         time = time,
                         label = cell.slotLabel ?: time,
                         remaining = cell.remaining ?: 0,
-                        available = cell.available == true,
+                        available = state == SlotState.AVAILABLE,
+                        state = state,
                     )
                 }
                 if (cells.isEmpty()) error("号源为空")

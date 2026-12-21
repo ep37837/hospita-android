@@ -25,6 +25,7 @@ import com.rongchengyishu.his.data.model.MedicationCheckInDto
 import com.rongchengyishu.his.data.model.MedicationPlanDto
 import com.rongchengyishu.his.data.model.MyAppointmentDto
 import com.rongchengyishu.his.data.model.PageResultDto
+import com.rongchengyishu.his.data.model.ProfileUpdateDto
 import com.rongchengyishu.his.data.model.PatientRegisterDto
 import com.rongchengyishu.his.data.model.XiaorongChatRequestDto
 import com.rongchengyishu.his.data.model.XiaorongChatResponseDto
@@ -415,6 +416,13 @@ interface HisApi {
         @Header("Authorization") bearer: String,
         @Body body: ChangePasswordDto,
     ): ApiEnvelope<Any>
+
+    /** 本人资料：改姓名 / 手机号 / 邮箱，返回最新用户摘要。 */
+    @PUT("/api/v1/users/me/profile")
+    suspend fun updateMyProfile(
+        @Header("Authorization") bearer: String,
+        @Body body: ProfileUpdateDto,
+    ): ApiEnvelope<UserSummaryDto>
 
     @POST("/api/v1/auth/sms-code")
     suspend fun sendSmsCode(

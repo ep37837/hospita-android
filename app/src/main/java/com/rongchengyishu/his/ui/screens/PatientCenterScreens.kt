@@ -96,11 +96,14 @@ private val INSURANCES = listOf("城镇职工医保", "城乡居民医保", "自
 
 private fun seedProfile(user: User?): PatientProfile {
     val saved = PatientCenterStore.profile
+    // 姓名/手机/邮箱以登录会话（后端最新资料）为准，本地旧缓存只在会话缺字段时兜底，
+    // 否则编辑页会显示上一版缓存的名字，保存后又把旧名字写回服务器。
+    val name = user?.realName.orEmpty().ifBlank { saved.realName }.ifBlank { saved.nickname }
     return saved.copy(
-        nickname = saved.nickname.ifBlank { user?.realName.orEmpty() },
-        phone = saved.phone.ifBlank { user?.phoneNumber.orEmpty() },
-        email = saved.email.ifBlank { user?.email.orEmpty() },
-        realName = saved.realName.ifBlank { user?.realName.orEmpty() },
+        nickname = name,
+        phone = user?.phoneNumber.orEmpty().ifBlank { saved.phone },
+        email = user?.email.orEmpty().ifBlank { saved.email },
+        realName = name,
         cardNo = saved.cardNo.ifBlank {
             user?.id?.let { "RC" + it.toString().padStart(8, '0') }.orEmpty()
         },
@@ -134,7 +137,12 @@ private fun CenterPage(title: String, onBack: () -> Unit, content: @Composable (
 /* ------------------------------ 个人资料 ------------------------------ */
 
 @Composable
-fun EditProfileScreen(ui: AppUiState, onBack: () -> Unit, onSaved: () -> Unit) {
+fun EditProfileScreen(
+    ui: AppUiState,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    onSave: (PatientProfile) -> Unit = {},
+) {
     val context = LocalContext.current
     val user = ui.session?.user
     val init = remember { seedProfile(user) }
@@ -233,17 +241,18 @@ fun EditProfileScreen(ui: AppUiState, onBack: () -> Unit, onSaved: () -> Unit) {
             }
             item {
                 HisPrimaryButton(text = "保存资料") {
-                    PatientCenterStore.updateProfile(
-                        init.copy(
-                            nickname = nickname.trim(),
-                            phone = phone.trim(),
-                            email = email.trim(),
-                            realName = realName.trim(),
-                            cardNo = cardNo.trim(),
-                            insurance = insurance,
-                            avatarKey = avatarKey,
-                        ),
+                    val next = init.copy(
+                        nickname = nickname.trim(),
+                        phone = phone.trim(),
+                        email = email.trim(),
+                        realName = realName.trim(),
+                        cardNo = cardNo.trim(),
+                        insurance = insurance,
+                        avatarKey = avatarKey,
                     )
+                    PatientCenterStore.updateProfile(next)
+                    // 姓名 / 手机号 / 邮箱要写回后端账号，否则顶部卡片还显示登录时的旧姓名
+                    onSave(next)
                     Toast.makeText(context, "资料已保存", Toast.LENGTH_SHORT).show()
                     onSaved()
                     onBack()

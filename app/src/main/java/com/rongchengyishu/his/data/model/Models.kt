@@ -75,6 +75,13 @@ data class UserSummaryDto(
     @SerializedName("doctorId") val doctorId: String? = null,
 )
 
+/** 本人资料更新（姓名 / 手机号 / 邮箱）。 */
+data class ProfileUpdateDto(
+    @SerializedName("realName") val realName: String,
+    @SerializedName("phoneNumber") val phoneNumber: String? = null,
+    @SerializedName("email") val email: String? = null,
+)
+
 data class LoginResponseDto(
     @SerializedName("token") val token: String? = null,
     @SerializedName("refreshToken") val refreshToken: String? = null,
@@ -271,8 +278,25 @@ data class SlotCell(
     val label: String,
     val remaining: Int,
     val available: Boolean,
+    /** 格子的具体处境：可约 / 已约满 / 已过时间 / 当天没排班。 */
+    val state: SlotState = if (available) SlotState.AVAILABLE else SlotState.FULL,
 ) {
     val period: String get() = if (time < "12:00") "上午" else "下午"
+}
+
+/** 号源格状态，供挂号页区分「没排班」「已过时间」和「号被约满」三种置灰原因。 */
+enum class SlotState {
+    /** 可预约 */
+    AVAILABLE,
+
+    /** 有排班但余号为 0 */
+    FULL,
+
+    /** 当天该时段已经过去，不允许再挂 */
+    PAST,
+
+    /** 当天该格没有排班记录 */
+    NOT_SCHEDULED,
 }
 
 /** 某医生某天的完整号源日历，包含暂未开放的置灰格。 */

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.rongchengyishu.his.data.demo.PatientCenterStore
 import com.rongchengyishu.his.data.model.Doctor
 import com.rongchengyishu.his.data.model.SlotCell
+import com.rongchengyishu.his.data.model.SlotState
 import com.rongchengyishu.his.ui.AppUiState
 import com.rongchengyishu.his.ui.AppViewModel
 import com.rongchengyishu.his.ui.components.DoctorAvatar
@@ -210,8 +211,10 @@ fun RegistrationScreen(
                     }
                     if (slots.slots.none { it.available }) {
                         item {
+                            val allNotScheduled = slots.slots.all { it.state == SlotState.NOT_SCHEDULED }
                             Text(
-                                "当天号源已约满，建议换个日期",
+                                if (allNotScheduled) "当天医生未排班，建议换个日期或联系管理员排班"
+                                else "当天可约号源已用完（约满或已过时间），建议换个日期",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Muted,
                             )
@@ -420,11 +423,12 @@ private fun SlotCellView(
         cell.available -> LineColor
         else -> LineColor.copy(alpha = 0.35f)
     }
-    // 余号：可约显示剩余数；余量为 0 记作已满，有量但不可约说明当天该时段已过。
-    val remainText = when {
-        cell.available -> "余 ${cell.remaining}"
-        cell.remaining > 0 -> "已过"
-        else -> "已满"
+    // 余号：可约显示剩余数；没排班 / 已过时间 / 号约满分开写，别让患者以为医生号被抢光。
+    val remainText = when (cell.state) {
+        SlotState.AVAILABLE -> "余 ${cell.remaining}"
+        SlotState.PAST -> "已过"
+        SlotState.NOT_SCHEDULED -> "未排班"
+        SlotState.FULL -> "已满"
     }
     val remainColor = when {
         selected -> CreamOnPine.copy(alpha = 0.85f)
