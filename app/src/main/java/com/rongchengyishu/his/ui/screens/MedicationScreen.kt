@@ -262,9 +262,10 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         .mapNotNull { r -> r.at?.let { runCatching { LocalTime.parse(it) }.getOrNull() } }
                         .maxOrNull()
                     val intervalUnlock = lastCheckAt?.plusMinutes(intervalMinutes.toLong())
-                    // 后端真实计划以服务端剂次时点为准（服务端会提前 30 分钟放行），本地演示仍叠加间隔解锁
+                    // 后端真实计划以「每日剂次上限」为约束（服务端一天最多 N 次），不再卡具体时刻，
+                    // 患者按实际服药先后逐次打卡即可；本地演示仍叠加到点与间隔解锁
                     val serverPlan = plan.id.startsWith(HisRepository.HIS_PLAN_PREFIX)
-                    val unlockAt = if (serverPlan) nextSlotAt
+                    val unlockAt = if (serverPlan) null
                         else listOfNotNull(nextSlotAt, intervalUnlock).maxOrNull()
                     val unlockDateTime = unlockAt?.let { LocalDateTime.of(clock.toLocalDate(), it) }
                     val unlocked = nextIndex != null &&
