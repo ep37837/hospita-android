@@ -89,6 +89,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.URI
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -116,6 +117,11 @@ class HisRepository(
     private val store: AppStore,
     private val defaultBaseUrl: String,
 ) {
+
+    /** 探测端口跟随兜底地址，避免地址与端口两处各写一个常量。 */
+    private val serverPort: Int = runCatching {
+        URI(defaultBaseUrl.trim().let { if (it.startsWith("http")) it else "http://$it" }).port
+    }.getOrNull()?.takeIf { it > 0 } ?: 8080
 
     init {
         // 三端共享的就诊流转与咨询会话持久化到本地，重启 App 后自动恢复。
@@ -146,20 +152,20 @@ class HisRepository(
 
     /**
      * 未手动填写服务地址时，不猜手机本机 IP；改为按手机当前 Wi-Fi 网段和常见教室/家庭网段，
-     * 并发探测 8081 健康检查，选中第一个可达的后端。扫描超时返回兜底地址。
+     * 并发探测后端健康检查接口，选中第一个可达的后端。扫描超时返回兜底地址。
      */
     private suspend fun discoverLocalServerUrl(): String = withContext(Dispatchers.IO) {
         val fallback = defaultBaseUrl
         // 主机位分批并发探测，避免一次性给 254 台全部发起请求把启动线程占满。
-        val prefixes = collectWifiPrefixes() + listOf("192.168.1", "192.168.0", "10.84.157")
+        val prefixes = collectWifiPrefixes() + listOf("192.168.1", "192.168.0", "192.168.137")
         val hosts = prefixes.distinct().flatMap { prefix ->
             (1..254).map { "$prefix.$it" }
         }
-        val results = hosts.chunked(24).flatMap { batch ->
+        val results = hosts.chunked(48).flatMap { batch ->
             batch.map { host ->
                 async {
-                    val url = "http://$host:8081"
-                    if (serverReachable(url, 600)) url else null
+                    val url = "http://$host:$serverPort"
+                    if (serverReachable(url, 400)) url else null
                 }
             }.awaitAll()
         }

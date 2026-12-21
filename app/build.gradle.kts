@@ -17,8 +17,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 未手动保存地址时，App 会按当前活动网卡自动探测局域网 IP；这里仅作为探测失败后的兜底端口。
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.0.2.2:8081\"")
+        // 未手动保存地址时，App 会按当前活动网卡自动探测局域网 IP；探测不到的兜底地址见下。
+        // 兜底含义：手机与电脑同一局域网、且探测失败（如网段被隔离）时，仍按此地址尝试；
+        // 电脑 IP 变了就在 App「我的 → 连接与通用设置」里改，或让自动探测重新命中。
+        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.78.10.89:8080\"")
     }
 
     buildTypes {
