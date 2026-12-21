@@ -488,6 +488,11 @@ data class MedicationPlan(
     val dosage: String,
     val timesPerDay: Int,
     val remark: String,
+    /**
+     * 今日应服次数：当天新开出的处方只算开方时刻之后的剂次（与服务端依从性口径一致），
+     * 次日恢复为 [timesPerDay]。
+     */
+    val todaySlots: Int = timesPerDay,
 )
 
 data class CheckInRecord(

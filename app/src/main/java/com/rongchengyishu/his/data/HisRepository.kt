@@ -948,6 +948,27 @@ class HisRepository(
         )
     }
 
+    /**
+     * 今日应服剂次：与服务端 MedicationService.doseTimesForPlanOn 同口径。
+     *
+     * <p>当天开出的计划只算开方时刻之后的剂次；若当天剂次都已过去（晚上发药），
+     * 记 1 次，避免出现「今日 2/7 次、依从率 29%」而服务端是「2/2 次、100%」的错位。
+     */
+    private fun todaySlotsFor(createdAt: String?, perDay: Int): Int {
+        val created = createdAt?.trim().orEmpty()
+        if (created.length < 16) return perDay
+        if (!created.startsWith(LocalDate.now().toString())) return perDay
+        val times = when (perDay.coerceIn(1, 4)) {
+            1 -> listOf("08:00")
+            2 -> listOf("08:00", "20:00")
+            3 -> listOf("08:00", "12:00", "19:00")
+            else -> listOf("07:00", "08:00", "12:30", "19:30")
+        }
+        val createdTime = created.substring(11, 16)
+        val remaining = times.count { it >= createdTime }
+        return if (remaining == 0) 1 else remaining
+    }
+
     /* ---------------- 用药 ---------------- */
 
     /**
@@ -978,6 +999,7 @@ class HisRepository(
                         dosage = extras.joinToString(" · "),
                         timesPerDay = per,
                         remark = p.instructions?.takeIf { it.isNotBlank() } ?: "按医嘱服用",
+                        todaySlots = todaySlotsFor(p.createdAt, per),
                     )
                 }
                 val takenByPlan = adh?.doses.orEmpty()

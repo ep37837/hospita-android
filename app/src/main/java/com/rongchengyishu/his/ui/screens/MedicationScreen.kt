@@ -101,7 +101,7 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
         }
         else -> emptyList()
     }
-    val totalSlots = plans.sumOf { it.timesPerDay }.coerceAtLeast(1)
+    val totalSlots = plans.sumOf { it.todaySlots }.coerceAtLeast(1)
     val doneCount = todayChecks.count { c -> plans.any { it.id == c.planId } }
     val percent = (doneCount * 100f / totalSlots).coerceIn(0f, 100f)
 
@@ -248,8 +248,10 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                         .map { it.slot }
                         .toSet()
                     val done = checkedSlots.size
+                    // 今日应服剂次：当天开方只算开方之后的剂次（与服务端口径一致）
+                    val slots = plan.todaySlots.coerceAtLeast(1)
                     // 下一次可打卡的次数；之前的次数必须全部完成
-                    val nextIndex = (0 until plan.timesPerDay).firstOrNull { it !in checkedSlots }
+                    val nextIndex = (0 until slots).firstOrNull { it !in checkedSlots }
                     val lastChecked = checkedSlots.maxOrNull()
                     // 用药时刻与间隔：下一次只能到点后打卡，且距上次打卡至少间隔「一次用药时间」
                     val slotTimes = MedicationReminder.slotsFor(plan.timesPerDay)
@@ -280,13 +282,13 @@ fun MedicationScreen(ui: AppUiState, vm: AppViewModel, onNavigate: (String) -> U
                                 )
                             }
                             Pill(
-                                text = if (done >= plan.timesPerDay) "已完成" else "进行中",
-                                positive = done >= plan.timesPerDay,
+                                text = if (done >= slots) "已完成" else "进行中",
+                                positive = done >= slots,
                             )
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            repeat(plan.timesPerDay) { index ->
+                            repeat(slots) { index ->
                                 val checked = index in checkedSlots
                                 // 只能点「下一次」；已完成的次数只能从最后一次往回撤销
                                 val enabled = (index == nextIndex && unlocked) || (checked && index == lastChecked)
