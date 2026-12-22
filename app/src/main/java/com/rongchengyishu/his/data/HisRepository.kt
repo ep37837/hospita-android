@@ -83,8 +83,12 @@ import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -121,7 +125,75 @@ class HisRepository(
         PatientCenterStore.attach(store)
     }
 
-    suspend fun config(): AppConfig = AppConfig(store.baseUrl(defaultBaseUrl), store.demoFlag())
+    suspend fun config(): AppConfig {
+        val saved = store.savedBaseUrl()
+        // 手动填过的地址先保留；若已离线（换网段 / 电脑 IP 漂移），重新扫描一次自动发现，
+        // 命中后把新地址落盘，避免每次启动都扫一遍。扫描不到仍用原地址。
+        val base = if (saved != null && serverReachable(saved)) {
+            saved
+        } else {
+            val discovered = discoverLocalServerUrl()
+            if (discovered != defaultBaseUrl && discovered != saved) store.saveBaseUrl(discovered)
+            discovered
+        }
+        // 演示模式不参与后端连通性判断；在线模式下地址仍不可达时，清空旧地址，
+        // 下次启动重新走自动发现，避免把一个已失效的旧 IP 一直留在配置里。
+        if (!store.demoFlag() && !serverReachable(base)) {
+            store.saveBaseUrl(defaultBaseUrl)
+        }
+        return AppConfig(base, store.demoFlag())
+    }
+
+    /**
+     * 未手动填写服务地址时，不猜手机本机 IP；改为按手机当前 Wi-Fi 网段和常见教室/家庭网段，
+     * 并发探测 8081 健康检查，选中第一个可达的后端。扫描超时返回兜底地址。
+     */
+    private suspend fun discoverLocalServerUrl(): String = withContext(Dispatchers.IO) {
+        val fallback = defaultBaseUrl
+        // 主机位分批并发探测，避免一次性给 254 台全部发起请求把启动线程占满。
+        val prefixes = collectWifiPrefixes() + listOf("192.168.1", "192.168.0", "10.84.157")
+        val hosts = prefixes.distinct().flatMap { prefix ->
+            (1..254).map { "$prefix.$it" }
+        }
+        val results = hosts.chunked(24).flatMap { batch ->
+            batch.map { host ->
+                async {
+                    val url = "http://$host:8081"
+                    if (serverReachable(url, 600)) url else null
+                }
+            }.awaitAll()
+        }
+
+        results.firstOrNull() ?: fallback
+    }
+
+    /** 取手机当前活动网卡上的 IPv4 前三段，排除回环、链路本地与常见虚拟网卡。 */
+    private fun collectWifiPrefixes(): List<String> {
+        val candidates = runCatching {
+            NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+                .flatMap { nic ->
+                    val name = nic.displayName.orEmpty()
+                    nic.inetAddresses.toList().filter { it is Inet4Address && !it.isLoopbackAddress }
+                        .map { name to it.hostAddress.orEmpty() }
+                }
+                .filter { (name, ip) ->
+                    ip.isNotBlank() &&
+                        !ip.startsWith("169.254.") &&
+                        !name.contains("VMware", true) &&
+                        !name.contains("vEthernet", true) &&
+                        !name.contains("WSL", true)
+                }
+                .map { (_, ip) -> ip }
+        }.getOrNull().orEmpty()
+
+        return candidates
+            .mapNotNull { ip ->
+                val parts = ip.split(".")
+                if (parts.size == 4) "${parts[0]}.${parts[1]}.${parts[2]}" else null
+            }
+            .distinct()
+    }
 
     suspend fun saveConfig(config: AppConfig) {
         store.saveBaseUrl(config.baseUrl)
@@ -148,9 +220,9 @@ class HisRepository(
         store.saveSession(null, null, false)
     }
 
-    /** 探测后端健康检查接口，2 秒内无响应视为离线。 */
-    suspend fun serverReachable(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
-        withTimeoutOrNull(2500) {
+    /** 探测后端健康检查接口；scanTimeout 用于局域网批量扫描，缩短单台等待避免长时间卡住。 */
+    suspend fun serverReachable(baseUrl: String, scanTimeout: Long = 2500): Boolean = withContext(Dispatchers.IO) {
+        withTimeoutOrNull(scanTimeout) {
             runCatching {
                 val env = ApiFactory.api(baseUrl).health()
                 env.isSuccess

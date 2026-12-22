@@ -529,9 +529,8 @@ fun HisApp(vm: AppViewModel, pendingTarget: String? = null, onTargetConsumed: ()
                 }
             }
             composable("settings") {
-                GuestGuard(ui.guest, nav, rootRoute) {
-                    Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
-                }
+                // 连接设置必须在登录前可达：服务器地址填错导致登录失败时，要能从登录页返回修改。
+                Frame("连接设置", onBack = { nav.popBackStack() }) { SettingsScreen(ui, vm) }
             }
             composable("profile-edit") {
                 GuestGuard(ui.guest, nav, rootRoute) {

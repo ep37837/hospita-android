@@ -17,8 +17,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 默认指向电脑 WLAN 局域网 IP，真机同一 Wi-Fi 可直接连本机后端（8081）；模拟器可在「连接设置」改回 10.0.2.2 映射宿主
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.84.157.227:8081\"")
+        // 未手动保存地址时，App 会按当前活动网卡自动探测局域网 IP；这里仅作为探测失败后的兜底端口。
+        buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.0.2.2:8081\"")
     }
 
     buildTypes {

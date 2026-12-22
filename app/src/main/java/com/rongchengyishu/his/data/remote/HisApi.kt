@@ -611,9 +611,12 @@ object ApiFactory {
     fun cleartextWarning(baseUrl: String): String? {
         val trimmed = baseUrl.trim()
         if (trimmed.isEmpty()) return null
-        val uri = runCatching { URI(normalize(trimmed)) }.getOrNull()
-            ?: return "服务地址格式不正确，请检查后重试"
-        if (uri.host.isNullOrBlank()) return "服务地址缺少主机名或 IP，请检查后重试"
+        val normalized = normalize(trimmed)
+        // 先按标准 URI 解析；Java URI 对非规范 IPv4（如四段中有 >255 的段）会返回 null 主机，
+        // 这里退回解析 authority 段兜底，避免把合法主机名误判成“缺少主机名”。
+        val host = runCatching { URI(normalized).host }.getOrNull()
+            ?: runCatching { URI(normalized).authority?.substringBefore(':') }.getOrNull()
+        if (host.isNullOrBlank()) return "服务地址缺少主机名或 IP，请检查后重试"
         return null
     }
 

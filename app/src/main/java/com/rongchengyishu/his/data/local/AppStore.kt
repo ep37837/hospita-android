@@ -74,8 +74,12 @@ class AppStore(private val context: Context) {
     private suspend fun ownerTag(): String =
         context.dataStore.data.first()[Keys.BIZ_OWNER] ?: "0"
 
+    /** 已手动保存过的服务地址；未保存时返回 null，由上层按当前局域网自动生成。 */
+    suspend fun savedBaseUrl(): String? =
+        context.dataStore.data.first()[Keys.BASE_URL]?.takeIf { it.isNotBlank() }
+
     suspend fun baseUrl(default: String): String =
-        context.dataStore.data.first()[Keys.BASE_URL] ?: default
+        savedBaseUrl() ?: default
 
     suspend fun saveBaseUrl(url: String) {
         context.dataStore.edit { it[Keys.BASE_URL] = url }

@@ -50,6 +50,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -200,6 +203,20 @@ fun LoginScreen(
                     )
                 }
             }
+            // 登录前也能修改后端地址：登录失败时不必先进 App
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = "连接设置",
+                tint = CreamOnPine,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 20.dp, end = 20.dp)
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable { onNavigate("settings") },
+            )
         }
 
         // 纸片登录卡
